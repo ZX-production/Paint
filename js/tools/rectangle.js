@@ -176,12 +176,19 @@ function updateRectanglePreview(event) {
   const scale = state.view.scale;
   const preview = getRectanglePreview();
   const borderWidth = Math.max(1, gesture.thickness * scale);
-  const left = viewport.left + state.view.x + shape.x * scale;
-  const top = viewport.top + state.view.y + shape.y * scale;
-  const width = shape.w * scale;
-  const height = shape.h * scale;
-  const rx = shape.w * shape.degree / 720 * scale;
-  const ry = shape.h * shape.degree / 720 * scale;
+  const pixelOffset = gesture.thickness % 2 === 1 ? 0.5 : 0;
+  const halfStroke = gesture.thickness / 2;
+  const centerlineLeft = viewport.left + state.view.x + (shape.x + pixelOffset) * scale;
+  const centerlineTop = viewport.top + state.view.y + (shape.y + pixelOffset) * scale;
+  // CSS borders normally sit entirely inside their box. Expand the preview
+  // around the rectangle path so its visible stroke is centered on the same
+  // pixel-aligned edge as the committed Canvas stroke.
+  const left = centerlineLeft - halfStroke * scale;
+  const top = centerlineTop - halfStroke * scale;
+  const width = (shape.w + gesture.thickness) * scale;
+  const height = (shape.h + gesture.thickness) * scale;
+  const rx = (shape.w * shape.degree / 720 + halfStroke) * scale;
+  const ry = (shape.h * shape.degree / 720 + halfStroke) * scale;
 
   Object.assign(preview.style, {
     display: 'block',
@@ -373,6 +380,7 @@ document.addEventListener('pointerdown', event => {
   rectangleGesture = {
     pointerId: event.pointerId,
     pointerType: event.pointerType,
+    lastPointerTimeStamp: Number.isFinite(event.timeStamp) ? event.timeStamp : null,
     button: event.button,
     buttonMask: event.button === 2 ? 2 : 1,
     start: point,
@@ -388,10 +396,37 @@ document.addEventListener('pointerdown', event => {
   updateCursor(event);
 }, true);
 
+function latestRectanglePointerSample(event) {
+  let samples = [];
+  try {
+    if (typeof event.getCoalescedEvents === 'function') samples = event.getCoalescedEvents() || [];
+  } catch (_) {}
+  let latest = event;
+  for (const sample of samples) {
+    if (sample?.pointerId !== event.pointerId ||
+        !Number.isFinite(sample.clientX) || !Number.isFinite(sample.clientY)) continue;
+    if (!Number.isFinite(latest.timeStamp) ||
+        (Number.isFinite(sample.timeStamp) && sample.timeStamp > latest.timeStamp)) latest = sample;
+  }
+  return latest;
+}
+
+function trackRectanglePointer(event) {
+  const gesture = rectangleGesture;
+  if (!gesture || event.pointerId !== gesture.pointerId) return;
+  const sample = latestRectanglePointerSample(event);
+  const sampleTime = Number(sample.timeStamp);
+  if (Number.isFinite(sampleTime) && Number.isFinite(gesture.lastPointerTimeStamp) &&
+      sampleTime < gesture.lastPointerTimeStamp) return;
+  if (Number.isFinite(sampleTime)) gesture.lastPointerTimeStamp = sampleTime;
+  updateRectanglePreview(sample);
+}
+
+document.addEventListener('pointerrawupdate', trackRectanglePointer, true);
 document.addEventListener('pointermove', event => {
   const gesture = rectangleGesture;
   if (!gesture || event.pointerId !== gesture.pointerId) return;
-  updateRectanglePreview(event);
+  trackRectanglePointer(event);
   if (gesture.pointerType === 'mouse' && event.pointerType === 'mouse' &&
       typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) === 0) {
     finishRectangleGesture(event);

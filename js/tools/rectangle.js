@@ -1,0 +1,369 @@
+'use strict';
+
+const RECTANGLE_PREVIEW_ID = 'rectangleToolPreview';
+
+function rectanglePointFromEvent(event) {
+  const rect = viewCanvas.getBoundingClientRect();
+  const x = (event.clientX - rect.left - state.view.x) / state.view.scale;
+  const y = (event.clientY - rect.top - state.view.y) / state.view.scale;
+  if (![x, y].every(Number.isFinite)) return null;
+  const snapped = snapGridPointToCanvas({ x, y });
+  return {
+    x: clamp(snapped.x, 0, state.canvasW),
+    y: clamp(snapped.y, 0, state.canvasH),
+  };
+}
+
+function rectangleGeometry(start, end, degree) {
+  const x = Math.min(start.x, end.x);
+  const y = Math.min(start.y, end.y);
+  const w = Math.max(1, Math.abs(end.x - start.x));
+  const h = Math.max(1, Math.abs(end.y - start.y));
+  const normalizedDegree = clamp(Math.round(Number(degree) || 0), 0, 360);
+  return { x, y, w, h, degree: normalizedDegree };
+}
+
+function traceRectanglePath(ctx, shape) {
+  const { x, y, w, h, degree } = shape;
+  ctx.beginPath();
+  if (degree === 0) {
+    ctx.rect(x, y, w, h);
+    return;
+  }
+
+  const rx = w * degree / 720;
+  const ry = h * degree / 720;
+  ctx.moveTo(x + rx, y);
+  ctx.lineTo(x + w - rx, y);
+  ctx.ellipse(x + w - rx, y + ry, rx, ry, 0, -Math.PI / 2, 0);
+  ctx.lineTo(x + w, y + h - ry);
+  ctx.ellipse(x + w - rx, y + h - ry, rx, ry, 0, 0, Math.PI / 2);
+  ctx.lineTo(x + rx, y + h);
+  ctx.ellipse(x + rx, y + h - ry, rx, ry, 0, Math.PI / 2, Math.PI);
+  ctx.lineTo(x, y + ry);
+  ctx.ellipse(x + rx, y + ry, rx, ry, 0, Math.PI, Math.PI * 1.5);
+  ctx.closePath();
+}
+
+function rectangleShapeSamples(shape, spacing) {
+  const { x, y, w, h, degree } = shape;
+  const points = [];
+  const addLine = (x0, y0, x1, y1) => {
+    const distance = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.max(1, Math.ceil(distance / spacing));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      points.push({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t });
+    }
+  };
+  const addArc = (cx, cy, rx, ry, start, end) => {
+    const distance = Math.hypot(rx * (end - start), ry * (end - start));
+    const steps = Math.max(1, Math.ceil(distance / spacing));
+    for (let i = 0; i <= steps; i++) {
+      const angle = start + (end - start) * i / steps;
+      points.push({ x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry });
+    }
+  };
+
+  if (degree === 0) {
+    addLine(x, y, x + w, y);
+    addLine(x + w, y, x + w, y + h);
+    addLine(x + w, y + h, x, y + h);
+    addLine(x, y + h, x, y);
+    return points;
+  }
+
+  const rx = w * degree / 720;
+  const ry = h * degree / 720;
+  addLine(x + rx, y, x + w - rx, y);
+  addArc(x + w - rx, y + ry, rx, ry, -Math.PI / 2, 0);
+  addLine(x + w, y + ry, x + w, y + h - ry);
+  addArc(x + w - rx, y + h - ry, rx, ry, 0, Math.PI / 2);
+  addLine(x + w - rx, y + h, x + rx, y + h);
+  addArc(x + rx, y + h - ry, rx, ry, Math.PI / 2, Math.PI);
+  addLine(x, y + h - ry, x, y + ry);
+  addArc(x + rx, y + ry, rx, ry, Math.PI, Math.PI * 1.5);
+  return points;
+}
+
+function rectangleCandidateTiles(shape, thickness) {
+  const tileSize = HISTORY_TILE_SIZE;
+  const pad = Math.max(1, thickness / 2 + 1);
+  const spacing = Math.max(1, tileSize / 3);
+  const columns = Math.ceil(state.canvasW / tileSize);
+  const rows = Math.ceil(state.canvasH / tileSize);
+  const result = new Set();
+
+  for (const point of rectangleShapeSamples(shape, spacing)) {
+    const tx0 = Math.max(0, Math.floor((point.x - pad) / tileSize));
+    const ty0 = Math.max(0, Math.floor((point.y - pad) / tileSize));
+    const tx1 = Math.min(columns - 1, Math.floor((point.x + pad) / tileSize));
+    const ty1 = Math.min(rows - 1, Math.floor((point.y + pad) / tileSize));
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) result.add(`${tx}:${ty}`);
+    }
+  }
+  return result;
+}
+
+function applyRectangleSelectionClip(ctx, selection, tile) {
+  if (!selection) return true;
+  if (selection.type === 'rect') {
+    if (!(selection.w > 0 && selection.h > 0)) return false;
+    ctx.beginPath();
+    ctx.rect(selection.x, selection.y, selection.w, selection.h);
+    ctx.clip();
+    return true;
+  }
+
+  const bounds = selection.bounds;
+  const left = Math.max(tile.x, Number.isFinite(bounds?.x) ? Math.floor(bounds.x) : tile.x);
+  const top = Math.max(tile.y, Number.isFinite(bounds?.y) ? Math.floor(bounds.y) : tile.y);
+  const right = Math.min(tile.x + tile.w, Number.isFinite(bounds?.x) ? Math.ceil(bounds.x + bounds.w) : tile.x + tile.w);
+  const bottom = Math.min(tile.y + tile.h, Number.isFinite(bounds?.y) ? Math.ceil(bounds.y + bounds.h) : tile.y + tile.h);
+  if (right <= left || bottom <= top) return false;
+
+  ctx.beginPath();
+  let hasSelectedPixel = false;
+  for (let py = top; py < bottom; py++) {
+    let runStart = -1;
+    for (let px = left; px < right; px++) {
+      if (maskHasAt(selection, px, py)) {
+        if (runStart < 0) runStart = px;
+      } else if (runStart >= 0) {
+        ctx.rect(runStart, py, px - runStart, 1);
+        hasSelectedPixel = true;
+        runStart = -1;
+      }
+    }
+    if (runStart >= 0) {
+      ctx.rect(runStart, py, right - runStart, 1);
+      hasSelectedPixel = true;
+    }
+  }
+  if (hasSelectedPixel) ctx.clip();
+  return hasSelectedPixel;
+}
+
+function getRectanglePreview() {
+  let preview = document.getElementById(RECTANGLE_PREVIEW_ID);
+  if (preview) return preview;
+  preview = document.createElement('div');
+  preview.id = RECTANGLE_PREVIEW_ID;
+  Object.assign(preview.style, {
+    position: 'fixed',
+    display: 'none',
+    pointerEvents: 'none',
+    zIndex: '98',
+    boxSizing: 'border-box',
+    background: 'transparent',
+    borderStyle: 'dashed',
+  });
+  document.body.appendChild(preview);
+  return preview;
+}
+
+function updateRectanglePreview(event) {
+  const gesture = rectangleGesture;
+  if (!gesture) return;
+  const point = rectanglePointFromEvent(event);
+  if (!point) return;
+  gesture.current = point;
+
+  const shape = rectangleGeometry(gesture.start, point, gesture.degree);
+  const viewport = viewCanvas.getBoundingClientRect();
+  const scale = state.view.scale;
+  const preview = getRectanglePreview();
+  const borderWidth = Math.max(1, gesture.thickness * scale);
+  const left = viewport.left + state.view.x + shape.x * scale;
+  const top = viewport.top + state.view.y + shape.y * scale;
+  const width = shape.w * scale;
+  const height = shape.h * scale;
+  const rx = shape.w * shape.degree / 720 * scale;
+  const ry = shape.h * shape.degree / 720 * scale;
+
+  Object.assign(preview.style, {
+    display: 'block',
+    left: `${left}px`,
+    top: `${top}px`,
+    width: `${width}px`,
+    height: `${height}px`,
+    borderWidth: `${borderWidth}px`,
+    borderColor: gesture.colorCss,
+    borderRadius: shape.degree === 360 ? '50%' : shape.degree === 0 ? '0' : `${rx}px / ${ry}px`,
+  });
+}
+
+function removeRectanglePreview() {
+  const preview = document.getElementById(RECTANGLE_PREVIEW_ID);
+  if (preview) preview.style.display = 'none';
+}
+
+function drawRectangleOnLayer(gesture) {
+  const layer = gesture.layer;
+  if (!layer?.canvas || !Array.isArray(gesture.color) || gesture.color[3] <= 0) return false;
+  if (state.selection && !selectionHasPixels(state.selection)) return false;
+
+  const shape = rectangleGeometry(gesture.start, gesture.current, gesture.degree);
+  const thickness = Math.max(1, Math.floor(gesture.thickness));
+  const candidates = rectangleCandidateTiles(shape, thickness);
+  if (!candidates.size) return false;
+
+  const ctx = layer.canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Не удалось получить контекст активного слоя.');
+  const transaction = beginDocumentMutation();
+  const dirtyRects = [];
+  let changed = false;
+
+  try {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = layerColorCss(gesture.color);
+    ctx.lineWidth = thickness;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (const key of candidates) {
+      const [tx, ty] = key.split(':').map(Number);
+      const x = tx * HISTORY_TILE_SIZE;
+      const y = ty * HISTORY_TILE_SIZE;
+      const w = Math.min(HISTORY_TILE_SIZE, state.canvasW - x);
+      const h = Math.min(HISTORY_TILE_SIZE, state.canvasH - y);
+      if (w <= 0 || h <= 0) continue;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      if (!applyRectangleSelectionClip(ctx, state.selection, { x, y, w, h })) {
+        ctx.restore();
+        continue;
+      }
+
+      transaction.captureTile(layer, x, y, w, h);
+      transaction.markLayerDirty(layer, { x, y, w, h }, { invalidate: false });
+      traceRectanglePath(ctx, shape);
+      ctx.stroke();
+      ctx.restore();
+      dirtyRects.push({ x, y, w, h });
+      changed = true;
+    }
+    ctx.restore();
+
+    if (!changed) {
+      transaction.rollback();
+      return false;
+    }
+    for (const rect of dirtyRects) invalidateCompositeRect(rect);
+    runDocumentMutation(transaction, () => pushHistory());
+    transaction.commit();
+    updateInfo();
+    renderBase();
+    return true;
+  } catch (error) {
+    try { transaction.rollback(); } catch (rollbackError) {
+      console.error('Не удалось откатить создание прямоугольника:', rollbackError);
+    }
+    throw error;
+  }
+}
+
+function cancelRectangleGesture() {
+  if (!rectangleGesture) return false;
+  const gesture = rectangleGesture;
+  rectangleGesture = null;
+  removeRectanglePreview();
+  try { viewCanvas.releasePointerCapture(gesture.pointerId); } catch (_) {}
+  updateCursor();
+  return true;
+}
+
+function finishRectangleGesture(event = null) {
+  const gesture = rectangleGesture;
+  if (!gesture) return false;
+  if (event) {
+    const point = rectanglePointFromEvent(event);
+    if (point) gesture.current = point;
+  }
+  rectangleGesture = null;
+  removeRectanglePreview();
+  try { viewCanvas.releasePointerCapture(gesture.pointerId); } catch (_) {}
+  try {
+    drawRectangleOnLayer(gesture);
+  } catch (error) {
+    console.error('Не удалось создать прямоугольник:', error);
+    showOperationError('Не удалось создать прямоугольник. Предыдущее состояние документа восстановлено.');
+  }
+  updateCursor();
+  return true;
+}
+
+document.addEventListener('pointerdown', event => {
+  if (state.tool !== 'rectangle' || savingProject || documentRecoveryRequired ||
+      (event.button !== 0 && event.button !== 2) ||
+      !(event.target === viewCanvas || event.composedPath?.().includes(viewCanvas))) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+
+  const point = rectanglePointFromEvent(event);
+  if (!point || point.x < 0 || point.y < 0 || point.x >= state.canvasW || point.y >= state.canvasH) return;
+  if (event.ctrlKey || event.metaKey) {
+    pickColor(point.x, point.y, event.button === 2 ? 2 : 0);
+    return;
+  }
+
+  const layer = activeLayer();
+  if (!layer || (state.selection && !selectionHasPixels(state.selection))) return;
+  const color = event.button === 2 ? state.secondary.slice() : state.primary.slice();
+  rectangleGesture = {
+    pointerId: event.pointerId,
+    pointerType: event.pointerType,
+    button: event.button,
+    buttonMask: event.button === 2 ? 2 : 1,
+    start: point,
+    current: point,
+    layer,
+    color,
+    colorCss: layerColorCss(color),
+    thickness: Math.max(1, Math.floor(state.rectangleThickness)),
+    degree: clamp(Math.round(Number(state.rectangleCornerDegree) || 0), 0, 360),
+  };
+  updateRectanglePreview(event);
+  try { viewCanvas.setPointerCapture(event.pointerId); } catch (_) {}
+  updateCursor(event);
+}, true);
+
+document.addEventListener('pointermove', event => {
+  const gesture = rectangleGesture;
+  if (!gesture || event.pointerId !== gesture.pointerId) return;
+  updateRectanglePreview(event);
+  if (gesture.pointerType === 'mouse' && event.pointerType === 'mouse' &&
+      typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) === 0) {
+    finishRectangleGesture(event);
+  }
+}, true);
+
+document.addEventListener('pointerup', event => {
+  const gesture = rectangleGesture;
+  if (!gesture || event.pointerId !== gesture.pointerId) return;
+  if (gesture.pointerType === 'mouse' && event.pointerType === 'mouse' && event.button !== gesture.button &&
+      typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) !== 0) return;
+  finishRectangleGesture(event);
+}, true);
+
+document.addEventListener('pointercancel', event => {
+  if (rectangleGesture?.pointerId === event.pointerId) cancelRectangleGesture();
+}, true);
+
+viewCanvas.addEventListener('lostpointercapture', event => {
+  if (rectangleGesture?.pointerId === event.pointerId) cancelRectangleGesture();
+});
+
+window.addEventListener('blur', cancelRectangleGesture);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') cancelRectangleGesture();
+});

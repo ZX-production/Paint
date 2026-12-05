@@ -608,10 +608,10 @@ let lastMouseClient = null;
 let panning = null, drawing = null, rectangleGesture = null, selecting = null, pendingSelectionStart = null, movingFloating = null, selectionLiftPending = null;
 let pixelOperationPending = false;
 let canvasResizeGestureActive = false, selectionResizeGestureActive = false, floatingResizeGestureActive = false;
-let floatingRotateGestureActive = false, layerDragActive = false, sensitivityDragActive = false, textGeometryDragActive = false;
+let floatingRotateGestureActive = false, layerDragActive = false, sensitivityDragActive = false, rectangleCornerSliderDragActive = false, textGeometryDragActive = false;
 
 function hasActiveNonPixelDocumentGesture() {
-  return Boolean(drawing || rectangleGesture || selecting || pendingSelectionStart || movingFloating || selectionLiftPending || canvasResizeGestureActive || selectionResizeGestureActive || floatingResizeGestureActive || floatingRotateGestureActive || layerDragActive || sensitivityDragActive || textGeometryDragActive);
+  return Boolean(drawing || rectangleGesture || selecting || pendingSelectionStart || movingFloating || selectionLiftPending || canvasResizeGestureActive || selectionResizeGestureActive || floatingResizeGestureActive || floatingRotateGestureActive || layerDragActive || sensitivityDragActive || rectangleCornerSliderDragActive || textGeometryDragActive);
 }
 
 function hasActiveDocumentGesture() {

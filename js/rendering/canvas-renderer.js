@@ -516,13 +516,22 @@ function drawOverlayLayer(ctx, currentRects, previousRects, fullClear, drawConte
 }
 
 function drawStaticOverlay() {
+  const currentRects = typeof getStaticSelectionOverlayRects === 'function'
+    ? getStaticSelectionOverlayRects()
+    : [];
+  const rectanglePreviewRect = typeof getRectangleGesturePreviewViewRect === 'function'
+    ? getRectangleGesturePreviewViewRect()
+    : null;
+  if (rectanglePreviewRect) currentRects.push(rectanglePreviewRect);
+
   previousStaticOverlayRects = drawOverlayLayer(
     overlayCtx,
-    typeof getStaticSelectionOverlayRects === 'function' ? getStaticSelectionOverlayRects() : [],
+    currentRects,
     previousStaticOverlayRects,
     staticOverlayNeedsFullClear,
     ctx => {
       drawSelectionStatic(ctx);
+      if (typeof drawRectangleGesturePreview === 'function') drawRectangleGesturePreview(ctx);
       if (state.tool === 'arrow') drawCanvasHandles(ctx, canvasHandleRect());
     },
   );

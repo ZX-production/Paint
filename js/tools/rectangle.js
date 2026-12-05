@@ -10,8 +10,9 @@ function rectanglePointFromEvent(event) {
   const snapped = snapGridPointToCanvas({ x, y });
   return {
     // Match the brush: apply grid snapping first, then address the pixel cell.
-    x: clamp(Math.floor(snapped.x), 0, state.canvasW),
-    y: clamp(Math.floor(snapped.y), 0, state.canvasH),
+    // The canvas extent itself is an outer boundary, not a valid pixel index.
+    x: clamp(Math.floor(snapped.x), 0, Math.max(0, state.canvasW - 1)),
+    y: clamp(Math.floor(snapped.y), 0, Math.max(0, state.canvasH - 1)),
   };
 }
 
@@ -140,81 +141,195 @@ function drawRectangleOnePixelContour(ctx, shape) {
   drawPixelLine(samples[samples.length - 1], samples[0]);
 }
 
-function rectangleCandidateTiles(shape, thickness) {
+function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
   const tileSize = HISTORY_TILE_SIZE;
-  const pad = Math.max(1, thickness / 2 + 1);
-  const spacing = Math.max(1, Math.min(tileSize / 3, thickness / 2 + 1));
+  const halfStroke = Math.max(0, thickness / 2);
+  const pad = Math.max(1, halfStroke + 1);
+  const spacing = Math.max(1, Math.min(tileSize / 3, pad));
   const columns = Math.ceil(state.canvasW / tileSize);
   const rows = Math.ceil(state.canvasH / tileSize);
-  const result = new Set();
+  const result = new Map();
+
+  let clipLeft = 0, clipTop = 0, clipRight = state.canvasW, clipBottom = state.canvasH;
+  const selection = state.selection;
+  const selectionBounds = selection?.type === 'rect'
+    ? selection
+    : selection?.type === 'mask' ? selection.bounds : null;
+  if (selectionBounds) {
+    clipLeft = Math.max(clipLeft, Math.floor(selectionBounds.x));
+    clipTop = Math.max(clipTop, Math.floor(selectionBounds.y));
+    clipRight = Math.min(clipRight, Math.ceil(selectionBounds.x + selectionBounds.w));
+    clipBottom = Math.min(clipBottom, Math.ceil(selectionBounds.y + selectionBounds.h));
+  }
+  if (visibleRect) {
+    clipLeft = Math.max(clipLeft, Math.floor(visibleRect.x));
+    clipTop = Math.max(clipTop, Math.floor(visibleRect.y));
+    clipRight = Math.min(clipRight, Math.ceil(visibleRect.x + visibleRect.w));
+    clipBottom = Math.min(clipBottom, Math.ceil(visibleRect.y + visibleRect.h));
+  }
+  if (clipRight <= clipLeft || clipBottom <= clipTop) return result;
+
+  const addRegion = (left, top, right, bottom) => {
+    left = Math.max(left, clipLeft);
+    top = Math.max(top, clipTop);
+    right = Math.min(right, clipRight);
+    bottom = Math.min(bottom, clipBottom);
+    if (right <= left || bottom <= top) return;
+
+    const tx0 = Math.max(0, Math.floor(left / tileSize));
+    const ty0 = Math.max(0, Math.floor(top / tileSize));
+    const tx1 = Math.min(columns - 1, Math.floor((right - 1) / tileSize));
+    const ty1 = Math.min(rows - 1, Math.floor((bottom - 1) / tileSize));
+    for (let ty = ty0; ty <= ty1; ty++) {
+      const tileY = ty * tileSize;
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const tileX = tx * tileSize;
+        const key = `${tx}:${ty}`;
+        const region = {
+          tx, ty,
+          x: tileX, y: tileY,
+          w: Math.min(tileSize, state.canvasW - tileX),
+          h: Math.min(tileSize, state.canvasH - tileY),
+          roiX: Math.max(left, tileX) - tileX,
+          roiY: Math.max(top, tileY) - tileY,
+          roiRight: Math.min(right, tileX + tileSize) - tileX,
+          roiBottom: Math.min(bottom, tileY + tileSize) - tileY,
+        };
+        const previous = result.get(key);
+        if (!previous) {
+          result.set(key, region);
+        } else {
+          previous.roiX = Math.min(previous.roiX, region.roiX);
+          previous.roiY = Math.min(previous.roiY, region.roiY);
+          previous.roiRight = Math.max(previous.roiRight, region.roiRight);
+          previous.roiBottom = Math.max(previous.roiBottom, region.roiBottom);
+        }
+      }
+    }
+  };
 
   for (const point of rectangleShapeSamples(shape, spacing)) {
-    const tx0 = Math.max(0, Math.floor((point.x - pad) / tileSize));
-    const ty0 = Math.max(0, Math.floor((point.y - pad) / tileSize));
-    const tx1 = Math.min(columns - 1, Math.floor((point.x + pad) / tileSize));
-    const ty1 = Math.min(rows - 1, Math.floor((point.y + pad) / tileSize));
-    for (let ty = ty0; ty <= ty1; ty++) {
-      for (let tx = tx0; tx <= tx1; tx++) result.add(`${tx}:${ty}`);
+    // The extra pixel covers rasterization at joins and the 1px pixel-centre path.
+    addRegion(
+      Math.floor(point.x - pad),
+      Math.floor(point.y - pad),
+      Math.ceil(point.x + pad) + 1,
+      Math.ceil(point.y + pad) + 1,
+    );
+    // Once one local stroke neighbourhood spans the complete render domain,
+    // every remaining sample can only repeat the same tile coverage.
+    if (result.size === columns * rows &&
+        clipLeft === 0 && clipTop === 0 &&
+        clipRight === state.canvasW && clipBottom === state.canvasH) {
+      let coversAll = true;
+      for (const region of result.values()) {
+        if (region.roiX !== 0 || region.roiY !== 0 ||
+            region.roiRight !== region.w || region.roiBottom !== region.h) {
+          coversAll = false;
+          break;
+        }
+      }
+      if (coversAll) break;
     }
+  }
+
+  for (const region of result.values()) {
+    region.roiW = region.roiRight - region.roiX;
+    region.roiH = region.roiBottom - region.roiY;
   }
   return result;
 }
 
-function applyRectangleSelectionClip(ctx, selection, tile) {
-  if (!selection) return true;
-  if (selection.type === 'rect') {
-    if (!(selection.w > 0 && selection.h > 0)) return false;
-    ctx.beginPath();
-    ctx.rect(selection.x, selection.y, selection.w, selection.h);
-    ctx.clip();
-    return true;
-  }
+let rectangleScratchCanvas = null;
+let rectangleScratchContext = null;
 
-  const bounds = selection.bounds;
-  const left = Math.max(tile.x, Number.isFinite(bounds?.x) ? Math.floor(bounds.x) : tile.x);
-  const top = Math.max(tile.y, Number.isFinite(bounds?.y) ? Math.floor(bounds.y) : tile.y);
-  const right = Math.min(tile.x + tile.w, Number.isFinite(bounds?.x) ? Math.ceil(bounds.x + bounds.w) : tile.x + tile.w);
-  const bottom = Math.min(tile.y + tile.h, Number.isFinite(bounds?.y) ? Math.ceil(bounds.y + bounds.h) : tile.y + tile.h);
-  if (right <= left || bottom <= top) return false;
-
-  ctx.beginPath();
-  let hasSelectedPixel = false;
-  for (let py = top; py < bottom; py++) {
-    let runStart = -1;
-    for (let px = left; px < right; px++) {
-      if (maskHasAt(selection, px, py)) {
-        if (runStart < 0) runStart = px;
-      } else if (runStart >= 0) {
-        ctx.rect(runStart, py, px - runStart, 1);
-        hasSelectedPixel = true;
-        runStart = -1;
-      }
-    }
-    if (runStart >= 0) {
-      ctx.rect(runStart, py, right - runStart, 1);
-      hasSelectedPixel = true;
+function getRectangleScratch() {
+  const size = HISTORY_TILE_SIZE;
+  if (!rectangleScratchCanvas || rectangleScratchCanvas.width !== size || rectangleScratchCanvas.height !== size) {
+    rectangleScratchCanvas = document.createElement('canvas');
+    rectangleScratchCanvas.width = size;
+    rectangleScratchCanvas.height = size;
+    rectangleScratchContext = rectangleScratchCanvas.getContext('2d', { willReadFrequently: true });
+    if (!rectangleScratchContext) {
+      rectangleScratchCanvas.width = 1;
+      rectangleScratchCanvas.height = 1;
+      rectangleScratchCanvas = null;
+      rectangleScratchContext = null;
+      throw new Error('Не удалось создать временный холст прямоугольника.');
     }
   }
-  if (hasSelectedPixel) ctx.clip();
-  return hasSelectedPixel;
+  return { canvas: rectangleScratchCanvas, ctx: rectangleScratchContext };
 }
 
-function getRectanglePreview() {
-  let preview = document.getElementById(RECTANGLE_PREVIEW_ID);
-  if (preview) return preview;
-  preview = document.createElement('div');
-  preview.id = RECTANGLE_PREVIEW_ID;
-  Object.assign(preview.style, {
-    position: 'fixed',
-    display: 'none',
-    pointerEvents: 'none',
-    zIndex: '98',
-    boxSizing: 'border-box',
-    background: 'transparent',
-    borderStyle: 'solid',
-  });
-  document.body.appendChild(preview);
-  return preview;
+
+function applyRectangleSelectionClip(ctx, selection, tile) {
+  if (!selection || selection.type !== 'rect') return true;
+  if (!(selection.w > 0 && selection.h > 0)) return false;
+  const left = Math.max(tile.x, selection.x);
+  const top = Math.max(tile.y, selection.y);
+  const right = Math.min(tile.x + tile.w, selection.x + selection.w);
+  const bottom = Math.min(tile.y + tile.h, selection.y + selection.h);
+  if (right <= left || bottom <= top) return false;
+  ctx.beginPath();
+  ctx.rect(selection.x, selection.y, selection.w, selection.h);
+  ctx.clip();
+  return true;
+}
+
+
+function getRectangleGestureShape() {
+  const gesture = rectangleGesture;
+  return gesture
+    ? rectangleGeometry(gesture.start, gesture.current, gesture.degree, gesture.square)
+    : null;
+}
+
+function getRectangleGesturePreviewViewRect() {
+  const gesture = rectangleGesture;
+  const shape = getRectangleGestureShape();
+  if (!gesture || !shape || !Number.isFinite(state.view.scale) || state.view.scale <= 0 ||
+      !(viewW > 0 && viewH > 0)) return null;
+  const scale = state.view.scale;
+  const padding = Math.max(2, gesture.thickness * 0.75 + 2);
+  const left = Math.max(0, state.view.x + (shape.x - padding) * scale);
+  const top = Math.max(0, state.view.y + (shape.y - padding) * scale);
+  const right = Math.min(viewW, state.view.x + (shape.x + shape.w + padding) * scale);
+  const bottom = Math.min(viewH, state.view.y + (shape.y + shape.h + padding) * scale);
+  return right > left && bottom > top ? { x: left, y: top, w: right - left, h: bottom - top } : null;
+}
+
+function drawRectangleGesturePreview(ctx) {
+  const gesture = rectangleGesture;
+  const shape = getRectangleGestureShape();
+  const scale = state.view.scale;
+  if (!gesture || !shape || !Number.isFinite(scale) || scale <= 0 || !(viewW > 0 && viewH > 0)) return;
+
+  const visibleRect = {
+    x: Math.max(0, -state.view.x / scale),
+    y: Math.max(0, -state.view.y / scale),
+    w: Math.max(0, Math.min(state.canvasW, (viewW - state.view.x) / scale) -
+      Math.max(0, -state.view.x / scale)),
+    h: Math.max(0, Math.min(state.canvasH, (viewH - state.view.y) / scale) -
+      Math.max(0, -state.view.y / scale)),
+  };
+  if (!(visibleRect.w > 0 && visibleRect.h > 0)) return;
+
+  const candidates = rectangleCandidateTiles(shape, gesture.thickness, visibleRect);
+  if (!candidates.size) return;
+  const scratch = getRectangleScratch();
+
+  ctx.save();
+  try {
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(state.view.x, state.view.y);
+    ctx.scale(scale, scale);
+    for (const tile of candidates.values()) {
+      if (!renderRectangleScratchTile(scratch.ctx, shape, gesture, tile)) continue;
+      ctx.drawImage(scratch.canvas, 0, 0, tile.w, tile.h, tile.x, tile.y, tile.w, tile.h);
+    }
+  } finally {
+    ctx.restore();
+  }
 }
 
 function updateRectanglePreview(event) {
@@ -223,78 +338,97 @@ function updateRectanglePreview(event) {
   const point = rectanglePointFromEvent(event);
   if (!point) return;
   gesture.current = point;
-
   gesture.lastClientX = event.clientX;
   gesture.lastClientY = event.clientY;
   gesture.square = Boolean(event.shiftKey);
-
-  const shape = rectangleGeometry(gesture.start, point, gesture.degree, gesture.square);
-  const viewport = viewCanvas.getBoundingClientRect();
-  const scale = state.view.scale;
-  const preview = getRectanglePreview();
-  const borderWidth = Math.max(1, gesture.thickness * scale);
-  const pixelOffset = gesture.thickness % 2 === 1 ? 0.5 : 0;
-  const halfStroke = gesture.thickness / 2;
-  const centerlineLeft = viewport.left + state.view.x + (shape.x + pixelOffset) * scale;
-  const centerlineTop = viewport.top + state.view.y + (shape.y + pixelOffset) * scale;
-  // CSS borders normally sit entirely inside their box. Expand the preview
-  // around the rectangle path so its visible stroke is centered on the same
-  // pixel-aligned edge as the committed Canvas stroke.
-  const left = centerlineLeft - halfStroke * scale;
-  const top = centerlineTop - halfStroke * scale;
-  const width = (shape.w + gesture.thickness) * scale;
-  const height = (shape.h + gesture.thickness) * scale;
-  const rx = (shape.w * shape.degree / 720 + halfStroke) * scale;
-  const ry = (shape.h * shape.degree / 720 + halfStroke) * scale;
-
-  Object.assign(preview.style, {
-    display: 'block',
-    left: `${left}px`,
-    top: `${top}px`,
-    width: `${width}px`,
-    height: `${height}px`,
-    borderWidth: `${borderWidth}px`,
-    borderColor: gesture.colorCss,
-    borderRadius: shape.degree === 360 ? '50%' : shape.degree === 0 ? '0' : `${rx}px / ${ry}px`,
-  });
+  renderOverlay();
 }
 
 function removeRectanglePreview() {
-  const preview = document.getElementById(RECTANGLE_PREVIEW_ID);
-  if (preview) preview.style.display = 'none';
+  document.getElementById('rectangleToolPreview')?.remove();
+  // The overlay renderer uses previous/current preview bounds to clear stale pixels.
+  renderOverlay();
 }
 
-function makeRectanglePixelsCrisp(imageData, color) {
+
+function makeRectanglePixelsCrisp(imageData, color, selection = null, originX = 0, originY = 0) {
   const data = imageData?.data;
   if (!data || !Array.isArray(color) || color.length < 4 || color[3] <= 0) return false;
   let hasVisiblePixels = false;
-  for (let index = 0; index < data.length; index += 4) {
-    // Treat the native Canvas rasterization only as a coverage mask. Keep or
-    // discard each destination pixel completely instead of storing fractional
-    // edge coverage, then apply the exact selected RGBA color.
-    if (data[index + 3] >= 128) {
-      data[index] = color[0];
-      data[index + 1] = color[1];
-      data[index + 2] = color[2];
-      data[index + 3] = color[3];
-      hasVisiblePixels = true;
-    } else {
-      data[index] = 0;
-      data[index + 1] = 0;
-      data[index + 2] = 0;
-      data[index + 3] = 0;
+  for (let y = 0; y < imageData.height; y++) {
+    for (let x = 0; x < imageData.width; x++) {
+      const index = (y * imageData.width + x) * 4;
+      const selected = !selection || maskHasAt(selection, originX + x, originY + y);
+      if (data[index + 3] >= 128 && selected) {
+        data[index] = color[0];
+        data[index + 1] = color[1];
+        data[index + 2] = color[2];
+        data[index + 3] = color[3];
+        hasVisiblePixels = true;
+      } else {
+        data[index] = 0;
+        data[index + 1] = 0;
+        data[index + 2] = 0;
+        data[index + 3] = 0;
+      }
     }
   }
   return hasVisiblePixels;
 }
 
+function renderRectangleScratchTile(scratchCtx, shape, gesture, tile) {
+  const size = HISTORY_TILE_SIZE;
+  scratchCtx.setTransform(1, 0, 0, 1, 0, 0);
+  scratchCtx.clearRect(0, 0, size, size);
+  scratchCtx.imageSmoothingEnabled = false;
+  scratchCtx.globalAlpha = 1;
+  scratchCtx.globalCompositeOperation = 'source-over';
+
+  scratchCtx.save();
+  try {
+    scratchCtx.setTransform(1, 0, 0, 1, -tile.x, -tile.y);
+    scratchCtx.strokeStyle = '#FFFFFF';
+    scratchCtx.fillStyle = '#FFFFFF';
+    scratchCtx.lineWidth = gesture.thickness;
+    scratchCtx.lineCap = 'butt';
+    scratchCtx.lineJoin = 'miter';
+
+    if (!applyRectangleSelectionClip(scratchCtx, state.selection, tile)) return false;
+    const pixelOffset = gesture.thickness % 2 === 1 ? 0.5 : 0;
+    const pixelAlignedShape = {
+      ...shape,
+      x: shape.x + pixelOffset,
+      y: shape.y + pixelOffset,
+    };
+    if (gesture.thickness === 1) {
+      drawRectangleOnePixelContour(scratchCtx, pixelAlignedShape);
+    } else {
+      traceRectanglePath(scratchCtx, pixelAlignedShape);
+      scratchCtx.stroke();
+    }
+  } finally {
+    scratchCtx.restore();
+  }
+
+  const roi = scratchCtx.getImageData(tile.roiX, tile.roiY, tile.roiW, tile.roiH);
+  const mask = state.selection?.type === 'mask' ? state.selection : null;
+  if (!makeRectanglePixelsCrisp(roi, gesture.color, mask, tile.x + tile.roiX, tile.y + tile.roiY)) return false;
+  scratchCtx.putImageData(roi, tile.roiX, tile.roiY);
+  return true;
+}
+
+
 function drawRectangleOnLayer(gesture) {
   const layer = gesture.layer;
-  if (!layer?.canvas || !Array.isArray(gesture.color) || gesture.color[3] <= 0) return false;
+  if (!layer?.canvas || !Array.isArray(gesture.color) || gesture.color.length < 4 || gesture.color[3] <= 0) return false;
   if (state.selection && !selectionHasPixels(state.selection)) return false;
 
   const shape = rectangleGeometry(gesture.start, gesture.current, gesture.degree, gesture.square);
-  const thickness = Math.max(1, Math.floor(gesture.thickness));
+  const thicknessValue = Number(gesture.thickness);
+  if (!Number.isSafeInteger(thicknessValue) || thicknessValue < 1) {
+    throw new RangeError('Толщина контура должна быть положительным целым числом.');
+  }
+  const thickness = thicknessValue;
   const candidates = rectangleCandidateTiles(shape, thickness);
   if (!candidates.size) return false;
 
@@ -305,66 +439,33 @@ function drawRectangleOnLayer(gesture) {
   let changed = false;
 
   try {
-    layerCtx.globalAlpha = 1;
-    layerCtx.globalCompositeOperation = 'source-over';
+    const scratch = getRectangleScratch();
+    layerCtx.save();
+    try {
+      // LayerSurfaceContext is shared. Never inherit a transform, alpha or
+      // composite mode from a preceding document operation.
+      layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+      layerCtx.globalAlpha = 1;
+      layerCtx.globalCompositeOperation = 'source-over';
+      layerCtx.imageSmoothingEnabled = false;
 
-    for (const key of candidates) {
-      const [tx, ty] = key.split(':').map(Number);
-      const x = tx * HISTORY_TILE_SIZE;
-      const y = ty * HISTORY_TILE_SIZE;
-      const w = Math.min(HISTORY_TILE_SIZE, state.canvasW - x);
-      const h = Math.min(HISTORY_TILE_SIZE, state.canvasH - y);
-      if (w <= 0 || h <= 0) continue;
+      for (const tile of candidates.values()) {
+        if (!renderRectangleScratchTile(scratch.ctx, shape, gesture, tile)) continue;
 
-      // LayerSurfaceContext is intentionally a tile-oriented wrapper and does
-      // not implement Canvas path APIs. Render each affected tile to a native
-      // offscreen canvas, then composite that tile through its supported drawImage API.
-      const scratch = document.createElement('canvas');
-      scratch.width = w;
-      scratch.height = h;
-      const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
-      if (!scratchCtx) throw new Error('Не удалось подготовить временный холст прямоугольника.');
-
-      scratchCtx.imageSmoothingEnabled = false;
-      scratchCtx.save();
-      try {
-        scratchCtx.setTransform(1, 0, 0, 1, -x, -y);
-        // Draw an opaque coverage mask first. It will be thresholded to whole
-        // pixels below, so Canvas anti-aliasing cannot leave soft edge pixels.
-        scratchCtx.strokeStyle = '#FFFFFF';
-        scratchCtx.fillStyle = '#FFFFFF';
-        scratchCtx.lineWidth = thickness;
-        scratchCtx.lineCap = 'butt';
-        scratchCtx.lineJoin = 'miter';
-
-        if (!applyRectangleSelectionClip(scratchCtx, state.selection, { x, y, w, h })) continue;
-        // Odd-width strokes are centered on pixel centers, just like brush stamps.
-        const pixelOffset = thickness % 2 === 1 ? 0.5 : 0;
-        const pixelAlignedShape = {
-          ...shape,
-          x: shape.x + pixelOffset,
-          y: shape.y + pixelOffset,
-        };
-        if (thickness === 1) {
-          drawRectangleOnePixelContour(scratchCtx, pixelAlignedShape);
-        } else {
-          traceRectanglePath(scratchCtx, pixelAlignedShape);
-          scratchCtx.stroke();
-        }
-      } finally {
-        scratchCtx.restore();
+        // Capture the complete history tile before its first mutation, while
+        // only copying the affected ROI into the reusable scratch surface.
+        transaction.captureTile(layer, tile.x, tile.y, tile.w, tile.h);
+        transaction.markLayerDirty(layer, { x: tile.x, y: tile.y, w: tile.w, h: tile.h }, { invalidate: false });
+        layerCtx.drawImage(
+          scratch.canvas,
+          0, 0, tile.w, tile.h,
+          tile.x, tile.y, tile.w, tile.h,
+        );
+        dirtyRects.push({ x: tile.x, y: tile.y, w: tile.w, h: tile.h });
+        changed = true;
       }
-
-      const rectanglePixels = scratchCtx.getImageData(0, 0, w, h);
-      if (!makeRectanglePixelsCrisp(rectanglePixels, gesture.color)) continue;
-      scratchCtx.putImageData(rectanglePixels, 0, 0);
-
-      // Capture and register the previous pixels before mutating the layer.
-      transaction.captureTile(layer, x, y, w, h);
-      transaction.markLayerDirty(layer, { x, y, w, h }, { invalidate: false });
-      layerCtx.drawImage(scratch, x, y);
-      dirtyRects.push({ x, y, w, h });
-      changed = true;
+    } finally {
+      layerCtx.restore();
     }
 
     if (!changed) {
@@ -378,14 +479,19 @@ function drawRectangleOnLayer(gesture) {
     transaction.commit();
     updateInfo();
     renderBase();
+    renderOverlay();
     return true;
   } catch (error) {
-    try { transaction.rollback(); } catch (rollbackError) {
+    try {
+      if (transaction.rollback() === false) setDocumentRecoveryRequired(true);
+    } catch (rollbackError) {
       console.error('Не удалось откатить создание прямоугольника:', rollbackError);
+      setDocumentRecoveryRequired(true);
     }
     throw error;
   }
 }
+
 
 function cancelRectangleGesture() {
   if (!rectangleGesture) return false;
@@ -403,6 +509,9 @@ function finishRectangleGesture(event = null) {
   if (event) {
     const point = rectanglePointFromEvent(event);
     if (point) gesture.current = point;
+    gesture.square = Boolean(event.shiftKey);
+    gesture.lastClientX = event.clientX;
+    gesture.lastClientY = event.clientY;
   }
   rectangleGesture = null;
   removeRectanglePreview();
@@ -454,7 +563,8 @@ document.addEventListener('pointerdown', event => {
     layer,
     color,
     colorCss: layerColorCss(color),
-    thickness: Math.max(1, Math.floor(state.rectangleThickness)),
+    thickness: Number.isSafeInteger(Number(state.rectangleThickness)) && Number(state.rectangleThickness) >= 1
+      ? Number(state.rectangleThickness) : 1,
     degree: clamp(Math.round(Number(state.rectangleCornerDegree) || 0), 0, 360),
   };
   updateRectanglePreview(event);

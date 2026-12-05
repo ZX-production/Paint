@@ -89,7 +89,7 @@ function rectangleShapeSamples(shape, spacing) {
 function rectangleCandidateTiles(shape, thickness) {
   const tileSize = HISTORY_TILE_SIZE;
   const pad = Math.max(1, thickness / 2 + 1);
-  const spacing = Math.max(1, tileSize / 3);
+  const spacing = Math.max(1, Math.min(tileSize / 3, thickness / 2 + 1));
   const columns = Math.ceil(state.canvasW / tileSize);
   const rows = Math.ceil(state.canvasH / tileSize);
   const result = new Set();
@@ -318,6 +318,10 @@ document.addEventListener('pointerdown', event => {
     pickColor(point.x, point.y, event.button === 2 ? 2 : 0);
     return;
   }
+
+  const focused = document.activeElement;
+  if (focused && focused !== document.body &&
+      (focused.tagName === 'INPUT' || focused.tagName === 'TEXTAREA' || focused.isContentEditable)) focused.blur();
 
   const layer = activeLayer();
   if (!layer || (state.selection && !selectionHasPixels(state.selection))) return;

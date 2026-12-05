@@ -97,6 +97,49 @@ function rectangleShapeSamples(shape, spacing) {
   return points;
 }
 
+function drawRectangleOnePixelContour(ctx, shape) {
+  // A 1px Canvas stroke is coverage-antialiased. Thresholding that coverage
+  // can discard isolated arc pixels, leaving visible breaks in circles.
+  // Rasterize the sampled outline as a connected chain of whole pixels instead.
+  const samples = rectangleShapeSamples(shape, 0.5);
+  if (samples.length < 2) return;
+
+  ctx.fillStyle = '#FFFFFF';
+
+  const drawPixelLine = (start, end) => {
+    let x0 = Math.floor(start.x);
+    let y0 = Math.floor(start.y);
+    const x1 = Math.floor(end.x);
+    const y1 = Math.floor(end.y);
+    const dx = Math.abs(x1 - x0);
+    const sx = x0 < x1 ? 1 : -1;
+    const dy = -Math.abs(y1 - y0);
+    const sy = y0 < y1 ? 1 : -1;
+    let error = dx + dy;
+
+    while (true) {
+      ctx.fillRect(x0, y0, 1, 1);
+      if (x0 === x1 && y0 === y1) break;
+      const twiceError = error * 2;
+      if (twiceError >= dy) {
+        error += dy;
+        x0 += sx;
+      }
+      if (twiceError <= dx) {
+        error += dx;
+        y0 += sy;
+      }
+    }
+  };
+
+  for (let index = 1; index < samples.length; index++) {
+    drawPixelLine(samples[index - 1], samples[index]);
+  }
+  // Explicitly close the final raster segment, including for a one-sample
+  // degenerate curve where the first and last positions coincide.
+  drawPixelLine(samples[samples.length - 1], samples[0]);
+}
+
 function rectangleCandidateTiles(shape, thickness) {
   const tileSize = HISTORY_TILE_SIZE;
   const pad = Math.max(1, thickness / 2 + 1);
@@ -289,6 +332,7 @@ function drawRectangleOnLayer(gesture) {
         // Draw an opaque coverage mask first. It will be thresholded to whole
         // pixels below, so Canvas anti-aliasing cannot leave soft edge pixels.
         scratchCtx.strokeStyle = '#FFFFFF';
+        scratchCtx.fillStyle = '#FFFFFF';
         scratchCtx.lineWidth = thickness;
         scratchCtx.lineCap = 'butt';
         scratchCtx.lineJoin = 'miter';
@@ -296,12 +340,17 @@ function drawRectangleOnLayer(gesture) {
         if (!applyRectangleSelectionClip(scratchCtx, state.selection, { x, y, w, h })) continue;
         // Odd-width strokes are centered on pixel centers, just like brush stamps.
         const pixelOffset = thickness % 2 === 1 ? 0.5 : 0;
-        traceRectanglePath(scratchCtx, {
+        const pixelAlignedShape = {
           ...shape,
           x: shape.x + pixelOffset,
           y: shape.y + pixelOffset,
-        });
-        scratchCtx.stroke();
+        };
+        if (thickness === 1) {
+          drawRectangleOnePixelContour(scratchCtx, pixelAlignedShape);
+        } else {
+          traceRectanglePath(scratchCtx, pixelAlignedShape);
+          scratchCtx.stroke();
+        }
       } finally {
         scratchCtx.restore();
       }

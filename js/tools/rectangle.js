@@ -57,54 +57,49 @@ function traceRectanglePath(ctx, shape) {
   ctx.closePath();
 }
 
-function rectangleShapeSamples(shape, spacing) {
+function* rectangleShapeSamples(shape, spacing) {
   const { x, y, w, h, degree } = shape;
-  const points = [];
-  const addLine = (x0, y0, x1, y1) => {
+  const addLine = function* (x0, y0, x1, y1) {
     const distance = Math.hypot(x1 - x0, y1 - y0);
     const steps = Math.max(1, Math.ceil(distance / spacing));
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
-      points.push({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t });
+      yield { x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t };
     }
   };
-  const addArc = (cx, cy, rx, ry, start, end) => {
+  const addArc = function* (cx, cy, rx, ry, start, end) {
     const distance = Math.hypot(rx * (end - start), ry * (end - start));
     const steps = Math.max(1, Math.ceil(distance / spacing));
     for (let i = 0; i <= steps; i++) {
       const angle = start + (end - start) * i / steps;
-      points.push({ x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry });
+      yield { x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry };
     }
   };
 
   if (degree === 0) {
-    addLine(x, y, x + w, y);
-    addLine(x + w, y, x + w, y + h);
-    addLine(x + w, y + h, x, y + h);
-    addLine(x, y + h, x, y);
-    return points;
+    yield* addLine(x, y, x + w, y);
+    yield* addLine(x + w, y, x + w, y + h);
+    yield* addLine(x + w, y + h, x, y + h);
+    yield* addLine(x, y + h, x, y);
+    return;
   }
 
   const rx = w * degree / 720;
   const ry = h * degree / 720;
-  addLine(x + rx, y, x + w - rx, y);
-  addArc(x + w - rx, y + ry, rx, ry, -Math.PI / 2, 0);
-  addLine(x + w, y + ry, x + w, y + h - ry);
-  addArc(x + w - rx, y + h - ry, rx, ry, 0, Math.PI / 2);
-  addLine(x + w - rx, y + h, x + rx, y + h);
-  addArc(x + rx, y + h - ry, rx, ry, Math.PI / 2, Math.PI);
-  addLine(x, y + h - ry, x, y + ry);
-  addArc(x + rx, y + ry, rx, ry, Math.PI, Math.PI * 1.5);
-  return points;
+  yield* addLine(x + rx, y, x + w - rx, y);
+  yield* addArc(x + w - rx, y + ry, rx, ry, -Math.PI / 2, 0);
+  yield* addLine(x + w, y + ry, x + w, y + h - ry);
+  yield* addArc(x + w - rx, y + h - ry, rx, ry, 0, Math.PI / 2);
+  yield* addLine(x + w - rx, y + h, x + rx, y + h);
+  yield* addArc(x + rx, y + h - ry, rx, ry, Math.PI / 2, Math.PI);
+  yield* addLine(x, y + h - ry, x, y + ry);
+  yield* addArc(x + rx, y + ry, rx, ry, Math.PI, Math.PI * 1.5);
 }
 
 function drawRectangleOnePixelContour(ctx, shape) {
   // A 1px Canvas stroke is coverage-antialiased. Thresholding that coverage
   // can discard isolated arc pixels, leaving visible breaks in circles.
   // Rasterize the sampled outline as a connected chain of whole pixels instead.
-  const samples = rectangleShapeSamples(shape, 0.5);
-  if (samples.length < 2) return;
-
   ctx.fillStyle = '#FFFFFF';
 
   const drawPixelLine = (start, end) => {
@@ -133,12 +128,24 @@ function drawRectangleOnePixelContour(ctx, shape) {
     }
   };
 
-  for (let index = 1; index < samples.length; index++) {
-    drawPixelLine(samples[index - 1], samples[index]);
+  let first = null;
+  let previous = null;
+  let sampleCount = 0;
+  for (const point of rectangleShapeSamples(shape, 0.5)) {
+    if (!first) {
+      first = point;
+      previous = point;
+      sampleCount++;
+      continue;
+    }
+    drawPixelLine(previous, point);
+    previous = point;
+    sampleCount++;
   }
-  // Explicitly close the final raster segment, including for a one-sample
-  // degenerate curve where the first and last positions coincide.
-  drawPixelLine(samples[samples.length - 1], samples[0]);
+  if (sampleCount < 2) return;
+  // Explicitly close the final raster segment without retaining a full
+  // perimeter-sized array of samples in memory.
+  drawPixelLine(previous, first);
 }
 
 function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
@@ -235,7 +242,6 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
       ? Math.min(Math.PI / 4, Math.sqrt(8 * sagitta / maxRadius))
       : Math.PI / 4;
     const steps = Math.max(1, Math.ceil(Math.abs(end - start) / maxStep));
-    let previousAngle = start;
     let previousX = cx + Math.cos(start) * rx;
     let previousY = cy + Math.sin(start) * ry;
     for (let index = 1; index <= steps; index++) {
@@ -250,7 +256,6 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
         Math.max(previousX, nextX) + reach,
         Math.max(previousY, nextY) + reach,
       );
-      previousAngle = angle;
       previousX = nextX;
       previousY = nextY;
     }
@@ -504,7 +509,12 @@ function drawRectangleOnLayer(gesture) {
           0, 0, tile.w, tile.h,
           tile.x, tile.y, tile.w, tile.h,
         );
-        dirtyRects.push({ x: tile.x, y: tile.y, w: tile.w, h: tile.h });
+        dirtyRects.push({
+          x: tile.x + tile.roiX,
+          y: tile.y + tile.roiY,
+          w: tile.roiW,
+          h: tile.roiH,
+        });
         changed = true;
       }
     } finally {

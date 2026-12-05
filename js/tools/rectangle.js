@@ -393,7 +393,7 @@ function updateRectanglePreview(event) {
 }
 
 function removeRectanglePreview() {
-  document.getElementById('rectangleToolPreview')?.remove();
+  document.getElementById(RECTANGLE_PREVIEW_ID)?.remove();
   // The overlay renderer uses previous/current preview bounds to clear stale pixels.
   renderOverlay();
 }
@@ -662,7 +662,7 @@ function updateRectangleSquareConstraint(event) {
   updateRectanglePreview({
     clientX: gesture.lastClientX,
     clientY: gesture.lastClientY,
-    shiftKey: event.type === 'keydown',
+    shiftKey: Boolean(event.shiftKey),
   });
 }
 

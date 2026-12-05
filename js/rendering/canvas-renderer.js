@@ -531,7 +531,10 @@ function drawStaticOverlay() {
     staticOverlayNeedsFullClear,
     ctx => {
       drawSelectionStatic(ctx);
-      if (typeof drawRectangleGesturePreview === 'function') drawRectangleGesturePreview(ctx);
+      if (typeof drawRectangleGesturePreview === 'function') {
+        try { drawRectangleGesturePreview(ctx); }
+        catch (error) { console.error('Не удалось обновить предпросмотр прямоугольника:', error); }
+      }
       if (state.tool === 'arrow') drawCanvasHandles(ctx, canvasHandleRect());
     },
   );

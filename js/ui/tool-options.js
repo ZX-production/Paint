@@ -187,7 +187,12 @@ function buildExtra() {
     cornerDegree.addEventListener('pointerdown', startRectangleCornerDrag);
     cornerDegree.addEventListener('contextmenu', event => event.preventDefault());
     cornerDegree.addEventListener('keydown', rectangleCornerSliderKeydown);
-    grp.append(thickness, cornerDegree);
+    grp.append(
+      thickness,
+      btn('remove', () => setRectangleCornerDegree(state.rectangleCornerDegree - 1), false, 'Уменьшить градус скругления на 1'),
+      cornerDegree,
+      btn('add', () => setRectangleCornerDegree(state.rectangleCornerDegree + 1), false, 'Увеличить градус скругления на 1'),
+    );
     updateRectangleCornerSlider();
     updateRectangleToolIcon();
   } else if (state.tool === 'text') {

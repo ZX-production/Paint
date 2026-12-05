@@ -6,6 +6,8 @@ function updateRectangleToolIcon() {
   const icon = $('#rectangleToolIcon');
   if (!icon) return;
   const degree = clamp(Math.round(Number(state.rectangleCornerDegree) || 0), 0, 360);
+  const degreeField = $('#rectangleCornerDegree');
+  if (degreeField) degreeField.style.background = sensGradient(degree * 100 / 360);
   if (degree === 0) {
     icon.innerHTML = '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3"/>';
   } else if (degree === 360) {
@@ -101,9 +103,11 @@ function buildExtra() {
       updateRectangleToolIcon();
       return true;
     }, 0, 'Градус скругления углов от 0 до 360', true, '0 — острые углы; 360 — эллипс. Промежуточные значения плавно скругляют углы.');
+    cornerDegree.id = 'rectangleCornerDegree';
     cornerDegree.max = '360';
     cornerDegree.classList.add('wide', 'sensitivitySlider');
     grp.append(thickness, cornerDegree);
+    updateRectangleToolIcon();
   } else if (state.tool === 'text') {
     const sel = document.createElement('div');
     sel.className = 'field wide'; sel.id = 'fontSelect';

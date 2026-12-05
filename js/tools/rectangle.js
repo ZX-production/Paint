@@ -15,11 +15,21 @@ function rectanglePointFromEvent(event) {
   };
 }
 
-function rectangleGeometry(start, end, degree) {
-  const x = Math.min(start.x, end.x);
-  const y = Math.min(start.y, end.y);
-  const w = Math.max(1, Math.abs(end.x - start.x));
-  const h = Math.max(1, Math.abs(end.y - start.y));
+function rectangleGeometry(start, end, degree, square = false) {
+  let endX = end.x;
+  let endY = end.y;
+  if (square) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const side = Math.max(1, Math.abs(dx), Math.abs(dy));
+    // Keep the drag quadrant while matching both sides to the longer delta.
+    endX = start.x + (dx < 0 ? -side : side);
+    endY = start.y + (dy < 0 ? -side : side);
+  }
+  const x = Math.min(start.x, endX);
+  const y = Math.min(start.y, endY);
+  const w = Math.max(1, Math.abs(endX - start.x));
+  const h = Math.max(1, Math.abs(endY - start.y));
   const normalizedDegree = clamp(Math.round(Number(degree) || 0), 0, 360);
   return { x, y, w, h, degree: normalizedDegree };
 }
@@ -171,7 +181,11 @@ function updateRectanglePreview(event) {
   if (!point) return;
   gesture.current = point;
 
-  const shape = rectangleGeometry(gesture.start, point, gesture.degree);
+  gesture.lastClientX = event.clientX;
+  gesture.lastClientY = event.clientY;
+  gesture.square = Boolean(event.shiftKey);
+
+  const shape = rectangleGeometry(gesture.start, point, gesture.degree, gesture.square);
   const viewport = viewCanvas.getBoundingClientRect();
   const scale = state.view.scale;
   const preview = getRectanglePreview();
@@ -236,7 +250,7 @@ function drawRectangleOnLayer(gesture) {
   if (!layer?.canvas || !Array.isArray(gesture.color) || gesture.color[3] <= 0) return false;
   if (state.selection && !selectionHasPixels(state.selection)) return false;
 
-  const shape = rectangleGeometry(gesture.start, gesture.current, gesture.degree);
+  const shape = rectangleGeometry(gesture.start, gesture.current, gesture.degree, gesture.square);
   const thickness = Math.max(1, Math.floor(gesture.thickness));
   const candidates = rectangleCandidateTiles(shape, thickness);
   if (!candidates.size) return false;
@@ -385,6 +399,9 @@ document.addEventListener('pointerdown', event => {
     buttonMask: event.button === 2 ? 2 : 1,
     start: point,
     current: point,
+    square: Boolean(event.shiftKey),
+    lastClientX: event.clientX,
+    lastClientY: event.clientY,
     layer,
     color,
     colorCss: layerColorCss(color),
@@ -423,6 +440,23 @@ function trackRectanglePointer(event) {
 }
 
 document.addEventListener('pointerrawupdate', trackRectanglePointer, true);
+
+// Shift can be pressed or released without moving the pointer. Recompute the
+// preview from the most recent pointer location so the constraint responds at once.
+function updateRectangleSquareConstraint(event) {
+  const gesture = rectangleGesture;
+  if (!gesture || event.key !== 'Shift' ||
+      !Number.isFinite(gesture.lastClientX) || !Number.isFinite(gesture.lastClientY)) return;
+  updateRectanglePreview({
+    clientX: gesture.lastClientX,
+    clientY: gesture.lastClientY,
+    shiftKey: event.type === 'keydown',
+  });
+}
+
+document.addEventListener('keydown', updateRectangleSquareConstraint, true);
+document.addEventListener('keyup', updateRectangleSquareConstraint, true);
+
 document.addEventListener('pointermove', event => {
   const gesture = rectangleGesture;
   if (!gesture || event.pointerId !== gesture.pointerId) return;

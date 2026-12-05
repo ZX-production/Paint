@@ -2,12 +2,84 @@
 
 const sensGradient = p => `linear-gradient(to right, #3F3F3F 0%, #3F3F3F ${p}%, #000 ${p}%, #000 100%)`;
 
+function updateRectangleCornerSlider() {
+  const field = $('#rectangleCornerDegree');
+  if (!field) return;
+  const degree = clamp(Math.round(Number(state.rectangleCornerDegree) || 0), 0, 360);
+  field.textContent = String(degree);
+  field.setAttribute('aria-valuenow', String(degree));
+  field.setAttribute('aria-valuetext', `${degree}°`);
+  field.style.background = sensGradient(degree * 100 / 360);
+}
+
+function setRectangleCornerDegree(value) {
+  const degree = clamp(Math.round(Number(value) || 0), 0, 360);
+  state.rectangleCornerDegree = degree;
+  updateRectangleCornerSlider();
+  updateRectangleToolIcon();
+}
+
+function rectangleCornerSliderKeydown(event) {
+  let delta = 0;
+  let absoluteTarget = null;
+  if (event.key === 'ArrowRight' || event.key === 'ArrowUp') delta = event.shiftKey ? 10 : 1;
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') delta = event.shiftKey ? -10 : -1;
+  else if (event.key === 'PageUp') delta = 10;
+  else if (event.key === 'PageDown') delta = -10;
+  else if (event.key === 'Home') absoluteTarget = 0;
+  else if (event.key === 'End') absoluteTarget = 360;
+  else return;
+
+  event.preventDefault();
+  const current = clamp(Math.round(Number(state.rectangleCornerDegree) || 0), 0, 360);
+  setRectangleCornerDegree(absoluteTarget === null ? current + delta : absoluteTarget);
+}
+
+function startRectangleCornerDrag(event) {
+  if (event.button !== 0 || savingProject || documentRecoveryRequired || hasActiveDocumentGesture()) return;
+  event.preventDefault();
+  const field = event.currentTarget;
+  const bounds = field.getBoundingClientRect();
+  const pointerId = event.pointerId;
+  const setFromPointer = clientX => {
+    if (!Number.isFinite(clientX) || bounds.width <= 0) return;
+    const fraction = clamp((clientX - bounds.left) / bounds.width, 0, 1);
+    setRectangleCornerDegree(Math.round(fraction * 360));
+  };
+  const cleanup = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', finish);
+    window.removeEventListener('pointercancel', cancel);
+    window.removeEventListener('blur', cancel);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
+  const move = nextEvent => {
+    if (nextEvent.pointerId !== pointerId) return;
+    setFromPointer(nextEvent.clientX);
+  };
+  const finish = nextEvent => {
+    if (nextEvent.pointerId !== pointerId) return;
+    setFromPointer(nextEvent.clientX);
+    cleanup();
+  };
+  const cancel = () => cleanup();
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') cancel();
+  };
+
+  field.focus({ preventScroll: true });
+  setFromPointer(event.clientX);
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', finish);
+  window.addEventListener('pointercancel', cancel);
+  window.addEventListener('blur', cancel);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+}
+
 function updateRectangleToolIcon() {
   const icon = $('#rectangleToolIcon');
   if (!icon) return;
   const degree = clamp(Math.round(Number(state.rectangleCornerDegree) || 0), 0, 360);
-  const degreeField = $('#rectangleCornerDegree');
-  if (degreeField) degreeField.style.background = sensGradient(degree * 100 / 360);
   if (degree === 0) {
     icon.innerHTML = '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3"/>';
   } else if (degree === 360) {
@@ -97,16 +169,24 @@ function buildExtra() {
     grp.appendChild(num(() => state.stylusSize, v => { state.stylusSize = v; refreshBrushCursor(); }, 1, 'Размер кисти в пикселях', true, 'Размер квадратного отпечатка кисти в пикселях.'));
   } else if (state.tool === 'rectangle') {
     const thickness = num(() => state.rectangleThickness, v => { state.rectangleThickness = v; return true; }, 1, 'Толщина контура прямоугольника в пикселях', true, 'Толщина контура создаваемого прямоугольника в пикселях.');
-    const cornerDegree = num(() => state.rectangleCornerDegree, v => {
-      if (v > 360) return false;
-      state.rectangleCornerDegree = v;
-      updateRectangleToolIcon();
-      return true;
-    }, 0, 'Градус скругления углов от 0 до 360', true, '0 — острые углы; 360 — эллипс. Промежуточные значения плавно скругляют углы.');
+    const cornerDegree = document.createElement('div');
+    cornerDegree.className = 'field wide sensitivitySlider';
     cornerDegree.id = 'rectangleCornerDegree';
-    cornerDegree.max = '360';
-    cornerDegree.classList.add('wide', 'sensitivitySlider');
+    cornerDegree.setAttribute('role', 'slider');
+    cornerDegree.setAttribute('tabindex', '0');
+    cornerDegree.setAttribute('aria-orientation', 'horizontal');
+    cornerDegree.setAttribute('aria-valuemin', '0');
+    cornerDegree.setAttribute('aria-valuemax', '360');
+    cornerDegree.setAttribute('aria-valuestep', '1');
+    cornerDegree.setAttribute('aria-label', 'Градус скругления углов прямоугольника');
+    cornerDegree.setAttribute('aria-description', 'Перетащите по шкале для выбора значения от 0 до 360. Стрелки изменяют на 1, Shift+стрелки и PageUp/PageDown — на 10, Home/End — минимум/максимум. 0 — острые углы; 360 — эллипс.');
+    cornerDegree.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown PageUp PageDown Home End');
+    cornerDegree.title = 'Скругление углов: 0–360°. Перетащите шкалу или используйте стрелки. 0 — прямоугольник; 360 — эллипс.';
+    cornerDegree.addEventListener('pointerdown', startRectangleCornerDrag);
+    cornerDegree.addEventListener('contextmenu', event => event.preventDefault());
+    cornerDegree.addEventListener('keydown', rectangleCornerSliderKeydown);
     grp.append(thickness, cornerDegree);
+    updateRectangleCornerSlider();
     updateRectangleToolIcon();
   } else if (state.tool === 'text') {
     const sel = document.createElement('div');

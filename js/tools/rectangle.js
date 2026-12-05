@@ -454,6 +454,11 @@ function renderRectangleScratchTile(scratchCtx, shape, gesture, tile) {
       drawRectangleOnePixelContour(scratchCtx, pixelAlignedShape);
     } else {
       traceRectanglePath(scratchCtx, pixelAlignedShape);
+      // When the stroke reaches the shape's minimum inradius, its inner hole
+      // has collapsed. Fill the path as well as stroking it so Canvas edge
+      // coverage cannot leave a spurious isolated transparent pixel inside
+      // tiny circles or rounded rectangles.
+      if (gesture.thickness >= Math.min(shape.w, shape.h)) scratchCtx.fill();
       scratchCtx.stroke();
     }
   } finally {

@@ -615,7 +615,7 @@ window.addEventListener('keydown', e => {
   }
 
   if (e.shiftKey || e.altKey) return;
-  const tools = { Digit1: 'arrow', Digit2: 'select', Digit3: 'wand', Digit4: 'colors', Digit5: 'stylus', Digit6: 'text' };
+  const tools = { Digit1: 'arrow', Digit2: 'select', Digit3: 'wand', Digit4: 'colors', Digit5: 'stylus', Digit6: 'rectangle', Digit7: 'text' };
   if (tools[code]) { e.preventDefault(); setTool(tools[code]); }
 });
 

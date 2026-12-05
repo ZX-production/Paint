@@ -2,6 +2,20 @@
 
 const sensGradient = p => `linear-gradient(to right, #3F3F3F 0%, #3F3F3F ${p}%, #000 ${p}%, #000 100%)`;
 
+function updateRectangleToolIcon() {
+  const icon = $('#rectangleToolIcon');
+  if (!icon) return;
+  const degree = clamp(Math.round(Number(state.rectangleCornerDegree) || 0), 0, 360);
+  if (degree === 0) {
+    icon.innerHTML = '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3"/>';
+  } else if (degree === 360) {
+    icon.innerHTML = '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3"/>';
+  } else {
+    const radius = (9 * degree / 360).toFixed(3);
+    icon.innerHTML = `<rect x="3" y="3" width="18" height="18" rx="${radius}" ry="${radius}" fill="none" stroke="currentColor" stroke-width="3"/>`;
+  }
+}
+
 function updateFontSelectTooltip(element = $('#fontSelect')) {
   if (!element) return;
   const family = resolveFontFamily(state.fontFamily);
@@ -20,6 +34,7 @@ function buildExtra() {
     grp.style.display = sep.style.display = 'none'; return;
   }
   grp.style.display = 'flex'; sep.style.display = '';
+  updateRectangleToolIcon();
 
   const btn = (icon, click, active, tooltip = TOOLTIP_LABELS.icon[icon] || icon.replaceAll('_', ' ')) => {
     const b = document.createElement('button');
@@ -78,6 +93,17 @@ function buildExtra() {
     );
   } else if (state.tool === 'stylus') {
     grp.appendChild(num(() => state.stylusSize, v => { state.stylusSize = v; refreshBrushCursor(); }, 1, 'Размер кисти в пикселях', true, 'Размер квадратного отпечатка кисти в пикселях.'));
+  } else if (state.tool === 'rectangle') {
+    const thickness = num(() => state.rectangleThickness, v => { state.rectangleThickness = v; return true; }, 1, 'Толщина контура прямоугольника в пикселях', true, 'Толщина контура создаваемого прямоугольника в пикселях.');
+    const cornerDegree = num(() => state.rectangleCornerDegree, v => {
+      if (v > 360) return false;
+      state.rectangleCornerDegree = v;
+      updateRectangleToolIcon();
+      return true;
+    }, 0, 'Градус скругления углов от 0 до 360', true, '0 — острые углы; 360 — эллипс. Промежуточные значения плавно скругляют углы.');
+    cornerDegree.max = '360';
+    cornerDegree.classList.add('wide', 'sensitivitySlider');
+    grp.append(thickness, cornerDegree);
   } else if (state.tool === 'text') {
     const sel = document.createElement('div');
     sel.className = 'field wide'; sel.id = 'fontSelect';

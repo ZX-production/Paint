@@ -90,6 +90,8 @@ function snapshotDocumentLoadSettings() {
     multiplier: state.multiplier,
     sensitivity: state.sensitivity,
     stylusSize: state.stylusSize,
+    rectangleThickness: state.rectangleThickness,
+    rectangleCornerDegree: state.rectangleCornerDegree,
     gridEnabled: state.gridEnabled,
     fontFamily: state.fontFamily,
     fontSize: state.fontSize,
@@ -110,6 +112,8 @@ function documentLoadSettingsChanged(previous) {
   return !sameArray(currentPrimary, previous.primary) || !sameArray(currentSecondary, previous.secondary) ||
     state.gridSize !== previous.gridSize || state.multiplier !== previous.multiplier ||
     state.sensitivity !== previous.sensitivity || state.stylusSize !== previous.stylusSize ||
+    state.rectangleThickness !== previous.rectangleThickness ||
+    state.rectangleCornerDegree !== previous.rectangleCornerDegree ||
     state.gridEnabled !== previous.gridEnabled || state.fontFamily !== previous.fontFamily ||
     state.fontSize !== previous.fontSize || state.tool !== previous.tool ||
     JSON.stringify(current) !== JSON.stringify(previous.textStyle);
@@ -386,6 +390,7 @@ const state = {
   primary: [255, 255, 255, 255], secondary: [0, 0, 0, 255],
   gridEnabled: false, gridSize: 10,
   multiplier: 4, sensitivity: 128, stylusSize: 1,
+  rectangleThickness: 1, rectangleCornerDegree: 0,
   fontFamily: DEFAULT_FONT_FAMILY, fontSize: 25,
   textStyle: { bold: false, italic: false, underline: false, strike: false, smooth: false, align: 'left' },
   selection: null, floating: null, lastFill: null, lastWand: null,
@@ -600,13 +605,13 @@ function setDocumentRecoveryRequired(required) {
 
 let lastMouseClient = null;
 
-let panning = null, drawing = null, selecting = null, pendingSelectionStart = null, movingFloating = null, selectionLiftPending = null;
+let panning = null, drawing = null, rectangleGesture = null, selecting = null, pendingSelectionStart = null, movingFloating = null, selectionLiftPending = null;
 let pixelOperationPending = false;
 let canvasResizeGestureActive = false, selectionResizeGestureActive = false, floatingResizeGestureActive = false;
 let floatingRotateGestureActive = false, layerDragActive = false, sensitivityDragActive = false, textGeometryDragActive = false;
 
 function hasActiveNonPixelDocumentGesture() {
-  return Boolean(drawing || selecting || pendingSelectionStart || movingFloating || selectionLiftPending || canvasResizeGestureActive || selectionResizeGestureActive || floatingResizeGestureActive || floatingRotateGestureActive || layerDragActive || sensitivityDragActive || textGeometryDragActive);
+  return Boolean(drawing || rectangleGesture || selecting || pendingSelectionStart || movingFloating || selectionLiftPending || canvasResizeGestureActive || selectionResizeGestureActive || floatingResizeGestureActive || floatingRotateGestureActive || layerDragActive || sensitivityDragActive || textGeometryDragActive);
 }
 
 function hasActiveDocumentGesture() {

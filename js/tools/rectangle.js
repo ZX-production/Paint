@@ -157,7 +157,7 @@ function getRectanglePreview() {
     zIndex: '98',
     boxSizing: 'border-box',
     background: 'transparent',
-    borderStyle: 'dashed',
+    borderStyle: 'solid',
   });
   document.body.appendChild(preview);
   return preview;
@@ -199,24 +199,11 @@ function removeRectanglePreview() {
   if (preview) preview.style.display = 'none';
 }
 
-function rectangleTileChanged(currentData, previous) {
-  if (!currentData || !previous) return false;
-  if (previous.kind === 'solid') {
-    const color = previous.solidColor;
-    for (let index = 0; index < currentData.length; index += 4) {
-      if (currentData[index] !== color[0] || currentData[index + 1] !== color[1] ||
-          currentData[index + 2] !== color[2] || currentData[index + 3] !== color[3]) return true;
-    }
-    return false;
-  }
-  if (previous.kind === 'empty') {
-    for (let index = 0; index < currentData.length; index++) if (currentData[index] !== 0) return true;
-    return false;
-  }
-  const beforePixels = previous.kind === 'pixels' ? previous.data : previous.data || previous;
-  if (!beforePixels || beforePixels.length !== currentData.length) return true;
-  for (let index = 0; index < currentData.length; index++) {
-    if (currentData[index] !== beforePixels[index]) return true;
+function hasVisibleRectanglePixels(imageData) {
+  const data = imageData?.data;
+  if (!data) return false;
+  for (let index = 3; index < data.length; index += 4) {
+    if (data[index] > 0) return true;
   }
   return false;
 }
@@ -231,23 +218,15 @@ function drawRectangleOnLayer(gesture) {
   const candidates = rectangleCandidateTiles(shape, thickness);
   if (!candidates.size) return false;
 
-  const ctx = layer.canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('Не удалось получить контекст активного слоя.');
+  const layerCtx = layer.canvas.getContext('2d', { willReadFrequently: true });
+  if (!layerCtx) throw new Error('Не удалось получить контекст активного слоя.');
   const transaction = beginDocumentMutation();
   const dirtyRects = [];
   let changed = false;
 
-  let outerContextSaved = false;
   try {
-    ctx.save();
-    outerContextSaved = true;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = layerColorCss(gesture.color);
-    ctx.lineWidth = thickness;
-    ctx.lineCap = 'butt';
-    ctx.lineJoin = 'miter';
+    layerCtx.globalAlpha = 1;
+    layerCtx.globalCompositeOperation = 'source-over';
 
     for (const key of candidates) {
       const [tx, ty] = key.split(':').map(Number);
@@ -257,30 +236,45 @@ function drawRectangleOnLayer(gesture) {
       const h = Math.min(HISTORY_TILE_SIZE, state.canvasH - y);
       if (w <= 0 || h <= 0) continue;
 
-      ctx.save();
-      try {
-        ctx.beginPath();
-        ctx.rect(x, y, w, h);
-        ctx.clip();
-        if (!applyRectangleSelectionClip(ctx, state.selection, { x, y, w, h })) continue;
+      // LayerSurfaceContext is intentionally a tile-oriented wrapper and does
+      // not implement Canvas path APIs. Render each affected tile to a native
+      // offscreen canvas, then composite that tile through its supported drawImage API.
+      const scratch = document.createElement('canvas');
+      scratch.width = w;
+      scratch.height = h;
+      const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
+      if (!scratchCtx) throw new Error('Не удалось подготовить временный холст прямоугольника.');
 
-        const before = transaction.captureTile(layer, x, y, w, h);
-        traceRectanglePath(ctx, shape);
-        ctx.stroke();
-        const current = ctx.getImageData(x, y, w, h).data;
-        if (!rectangleTileChanged(current, before)) continue;
-        transaction.markLayerDirty(layer, { x, y, w, h }, { invalidate: false });
-        dirtyRects.push({ x, y, w, h });
-        changed = true;
+      scratchCtx.save();
+      try {
+        scratchCtx.setTransform(1, 0, 0, 1, -x, -y);
+        scratchCtx.strokeStyle = layerColorCss(gesture.color);
+        scratchCtx.lineWidth = thickness;
+        scratchCtx.lineCap = 'butt';
+        scratchCtx.lineJoin = 'miter';
+
+        if (!applyRectangleSelectionClip(scratchCtx, state.selection, { x, y, w, h })) continue;
+        traceRectanglePath(scratchCtx, shape);
+        scratchCtx.stroke();
       } finally {
-        ctx.restore();
+        scratchCtx.restore();
       }
+
+      if (!hasVisibleRectanglePixels(scratchCtx.getImageData(0, 0, w, h))) continue;
+
+      // Capture and register the previous pixels before mutating the layer.
+      transaction.captureTile(layer, x, y, w, h);
+      transaction.markLayerDirty(layer, { x, y, w, h }, { invalidate: false });
+      layerCtx.drawImage(scratch, x, y);
+      dirtyRects.push({ x, y, w, h });
+      changed = true;
     }
 
     if (!changed) {
       transaction.rollback();
       return false;
     }
+
     for (const rect of dirtyRects) invalidateCompositeRect(rect);
     runDocumentMutation(transaction, () => pushHistory());
     transaction.commit();
@@ -292,8 +286,6 @@ function drawRectangleOnLayer(gesture) {
       console.error('Не удалось откатить создание прямоугольника:', rollbackError);
     }
     throw error;
-  } finally {
-    if (outerContextSaved) ctx.restore();
   }
 }
 

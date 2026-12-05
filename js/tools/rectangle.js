@@ -276,6 +276,7 @@ function drawRectangleOnLayer(gesture) {
     }
 
     for (const rect of dirtyRects) invalidateCompositeRect(rect);
+    invalidateFill();
     runDocumentMutation(transaction, () => pushHistory());
     transaction.commit();
     updateInfo();

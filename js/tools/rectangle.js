@@ -215,8 +215,10 @@ function drawRectangleOnLayer(gesture) {
   const dirtyRects = [];
   let changed = false;
 
+  let outerContextSaved = false;
   try {
     ctx.save();
+    outerContextSaved = true;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -234,23 +236,22 @@ function drawRectangleOnLayer(gesture) {
       if (w <= 0 || h <= 0) continue;
 
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
-      ctx.clip();
-      if (!applyRectangleSelectionClip(ctx, state.selection, { x, y, w, h })) {
-        ctx.restore();
-        continue;
-      }
+      try {
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        if (!applyRectangleSelectionClip(ctx, state.selection, { x, y, w, h })) continue;
 
-      transaction.captureTile(layer, x, y, w, h);
-      transaction.markLayerDirty(layer, { x, y, w, h }, { invalidate: false });
-      traceRectanglePath(ctx, shape);
-      ctx.stroke();
-      ctx.restore();
-      dirtyRects.push({ x, y, w, h });
-      changed = true;
+        transaction.captureTile(layer, x, y, w, h);
+        transaction.markLayerDirty(layer, { x, y, w, h }, { invalidate: false });
+        traceRectanglePath(ctx, shape);
+        ctx.stroke();
+        dirtyRects.push({ x, y, w, h });
+        changed = true;
+      } finally {
+        ctx.restore();
+      }
     }
-    ctx.restore();
 
     if (!changed) {
       transaction.rollback();
@@ -267,6 +268,8 @@ function drawRectangleOnLayer(gesture) {
       console.error('Не удалось откатить создание прямоугольника:', rollbackError);
     }
     throw error;
+  } finally {
+    if (outerContextSaved) ctx.restore();
   }
 }
 

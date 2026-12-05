@@ -510,6 +510,7 @@ function zoomFit() {
 }
 
 function cancelActiveDocumentGesture() {
+  if (rectangleGesture && cancelRectangleGesture()) return true;
   if (panning && cancelPanning()) return true;
   if (cancelActivePointerDrag()) return true;
   if (movingFloating && cancelMovingFloating()) return true;

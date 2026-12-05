@@ -301,7 +301,7 @@ function finishRectangleGesture(event = null) {
 }
 
 document.addEventListener('pointerdown', event => {
-  if (state.tool !== 'rectangle' || savingProject || documentRecoveryRequired ||
+  if (state.tool !== 'rectangle' || savingProject || documentRecoveryRequired || hasActiveDocumentGesture() ||
       (event.button !== 0 && event.button !== 2) ||
       !(event.target === viewCanvas || event.composedPath?.().includes(viewCanvas))) return;
 

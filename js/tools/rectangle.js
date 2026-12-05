@@ -143,9 +143,9 @@ function drawRectangleOnePixelContour(ctx, shape) {
 
 function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
   const tileSize = HISTORY_TILE_SIZE;
-  const halfStroke = Math.max(0, thickness / 2);
-  const pad = Math.max(1, halfStroke + 1);
-  const spacing = Math.max(1, Math.min(tileSize / 3, pad));
+  // A 90° miter can extend to sqrt(2) * halfWidth from its vertex.
+  // Include that reach and a small coverage margin, without capping thickness.
+  const pad = Math.max(1, thickness * Math.SQRT1_2 + 2);
   const columns = Math.ceil(state.canvasW / tileSize);
   const rows = Math.ceil(state.canvasH / tileSize);
   const result = new Map();
@@ -170,10 +170,10 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
   if (clipRight <= clipLeft || clipBottom <= clipTop) return result;
 
   const addRegion = (left, top, right, bottom) => {
-    left = Math.max(left, clipLeft);
-    top = Math.max(top, clipTop);
-    right = Math.min(right, clipRight);
-    bottom = Math.min(bottom, clipBottom);
+    left = Math.max(Math.floor(left), clipLeft);
+    top = Math.max(Math.floor(top), clipTop);
+    right = Math.min(Math.ceil(right) + 1, clipRight);
+    bottom = Math.min(Math.ceil(bottom) + 1, clipBottom);
     if (right <= left || bottom <= top) return;
 
     const tx0 = Math.max(0, Math.floor(left / tileSize));
@@ -208,29 +208,71 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
     }
   };
 
-  for (const point of rectangleShapeSamples(shape, spacing)) {
-    // The extra pixel covers rasterization at joins and the 1px pixel-centre path.
-    addRegion(
-      Math.floor(point.x - pad),
-      Math.floor(point.y - pad),
-      Math.ceil(point.x + pad) + 1,
-      Math.ceil(point.y + pad) + 1,
-    );
-    // Once one local stroke neighbourhood spans the complete render domain,
-    // every remaining sample can only repeat the same tile coverage.
-    if (result.size === columns * rows &&
-        clipLeft === 0 && clipTop === 0 &&
-        clipRight === state.canvasW && clipBottom === state.canvasH) {
-      let coversAll = true;
-      for (const region of result.values()) {
-        if (region.roiX !== 0 || region.roiY !== 0 ||
-            region.roiRight !== region.w || region.roiBottom !== region.h) {
-          coversAll = false;
-          break;
-        }
-      }
-      if (coversAll) break;
+  const addLine = (x0, y0, x1, y1) => {
+    const distance = Math.hypot(x1 - x0, y1 - y0);
+    if (!Number.isFinite(distance) || distance === 0) return;
+    const steps = Math.max(1, Math.ceil(distance / (tileSize / 3)));
+    let previousX = x0, previousY = y0;
+    for (let index = 1; index <= steps; index++) {
+      const t = index / steps;
+      const nextX = x0 + (x1 - x0) * t;
+      const nextY = y0 + (y1 - y0) * t;
+      addRegion(
+        Math.min(previousX, nextX) - pad,
+        Math.min(previousY, nextY) - pad,
+        Math.max(previousX, nextX) + pad,
+        Math.max(previousY, nextY) + pad,
+      );
+      previousX = nextX;
+      previousY = nextY;
     }
+  };
+
+  const addArc = (cx, cy, rx, ry, start, end) => {
+    const maxRadius = Math.max(rx, ry);
+    const sagitta = Math.max(0.25, Math.min(2, pad * 0.5));
+    const maxStep = maxRadius > 0
+      ? Math.min(Math.PI / 4, Math.sqrt(8 * sagitta / maxRadius))
+      : Math.PI / 4;
+    const steps = Math.max(1, Math.ceil(Math.abs(end - start) / maxStep));
+    let previousAngle = start;
+    let previousX = cx + Math.cos(start) * rx;
+    let previousY = cy + Math.sin(start) * ry;
+    for (let index = 1; index <= steps; index++) {
+      const angle = start + (end - start) * index / steps;
+      const nextX = cx + Math.cos(angle) * rx;
+      const nextY = cy + Math.sin(angle) * ry;
+      // The ellipse arc stays within 'sagitta' of this chord.
+      const reach = pad + sagitta;
+      addRegion(
+        Math.min(previousX, nextX) - reach,
+        Math.min(previousY, nextY) - reach,
+        Math.max(previousX, nextX) + reach,
+        Math.max(previousY, nextY) + reach,
+      );
+      previousAngle = angle;
+      previousX = nextX;
+      previousY = nextY;
+    }
+  };
+
+  const { x, y, w, h, degree } = shape;
+  if (degree === 0) {
+    addLine(x, y, x + w, y);
+    addLine(x + w, y, x + w, y + h);
+    addLine(x + w, y + h, x, y + h);
+    addLine(x, y + h, x, y);
+  } else {
+    const rx = w * degree / 720;
+    const ry = h * degree / 720;
+    addLine(x + rx, y, x + w - rx, y);
+    addArc(x + w - rx, y + ry, rx, ry, -Math.PI / 2, 0);
+    addLine(x + w, y + ry, x + w, y + h - ry);
+    addArc(x + w - rx, y + h - ry, rx, ry, 0, Math.PI / 2);
+    addLine(x + w - rx, y + h, x + rx, y + h);
+    addArc(x + rx, y + h - ry, rx, ry, Math.PI / 2, Math.PI);
+    addLine(x, y + h - ry, x, y + ry);
+    addArc(x + rx, y + ry, rx, ry, Math.PI, Math.PI * 1.5);
   }
 
   for (const region of result.values()) {
@@ -239,6 +281,7 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
   }
   return result;
 }
+
 
 let rectangleScratchCanvas = null;
 let rectangleScratchContext = null;

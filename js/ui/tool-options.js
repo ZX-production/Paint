@@ -47,6 +47,7 @@ function startRectangleCornerDrag(event) {
     setRectangleCornerDegree(Math.round(fraction * 360));
   };
   const cleanup = () => {
+    rectangleCornerSliderDragActive = false;
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', finish);
     window.removeEventListener('pointercancel', cancel);
@@ -67,6 +68,7 @@ function startRectangleCornerDrag(event) {
     if (document.visibilityState === 'hidden') cancel();
   };
 
+  rectangleCornerSliderDragActive = true;
   field.focus({ preventScroll: true });
   setFromPointer(event.clientX);
   window.addEventListener('pointermove', move);

@@ -369,6 +369,8 @@ function drawRectangleGesturePreview(ctx) {
   ctx.save();
   try {
     ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
     ctx.translate(state.view.x, state.view.y);
     ctx.scale(scale, scale);
     for (const tile of candidates.values()) {

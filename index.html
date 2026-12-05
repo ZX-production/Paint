@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paint</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<div id="topPanel" role="group" aria-label="Панель инструментов и управления">
+  <div class="group">
+    <button type="button" class="btn" data-act="new"><span class="material-symbols-outlined" data-icon="note_add" aria-hidden="true">note_add</span></button>
+    <button type="button" class="btn" data-act="open"><span class="material-symbols-outlined" data-icon="folder_open" aria-hidden="true">folder_open</span></button>
+    <div class="sep" aria-hidden="true"></div>
+    <button type="button" class="btn" data-act="save"><span class="material-symbols-outlined" data-icon="save" aria-hidden="true">save</span></button>
+    <button type="button" class="btn" data-act="saveProject"><span class="material-symbols-outlined" data-icon="file_save" aria-hidden="true">file_save</span></button>
+  </div>
+  <div class="sep"></div>
+  <div class="group">
+    <button type="button" class="btn" data-act="togglePalette"><span class="material-symbols-outlined" data-icon="palette" aria-hidden="true">palette</span></button>
+    <input class="field" id="multiplierInput" type="number" min="1" max="32" step="1" value="4" aria-label="Количество оттенков от базового цвета до каждого края палитры" aria-description="Значение от 1 до 32 задаёт число оттенков от базового цвета к каждому краю, включая базовый. В каждой строке отображается 2 × значение − 1 оттенков." title="Количество оттенков от базового цвета до каждого края (1–32, включая базовый цвет). В строке отображается 2 × значение − 1 оттенков.">
+    <button type="button" class="btn" data-act="toggleLayers"><span class="material-symbols-outlined" data-icon="layers" aria-hidden="true">layers</span></button>
+  </div>
+  <div class="sep"></div>
+  <div class="group">
+    <button type="button" class="btn" data-act="toggleGrid"><span class="material-symbols-outlined" data-icon="grid_3x3" aria-hidden="true">grid_3x3</span></button>
+    <input class="field" id="gridSizeInput" type="number" min="1" step="1" value="10" aria-label="Шаг сетки в пикселях" aria-description="Шаг сетки и привязки операций в пикселях." title="Шаг между линиями сетки в пикселях.">
+    <button type="button" class="btn" data-act="zoomFit"><span class="material-symbols-outlined" data-icon="zoom_in_map" aria-hidden="true">zoom_in_map</span></button>
+  </div>
+  <div class="sep"></div>
+  <div class="group">
+    <button type="button" class="btn disabled" data-act="undo"><span class="material-symbols-outlined" data-icon="undo" aria-hidden="true">undo</span></button>
+    <button type="button" class="btn disabled" data-act="redo"><span class="material-symbols-outlined" data-icon="redo" aria-hidden="true">redo</span></button>
+  </div>
+  <div class="sep"></div>
+  <div class="group" id="toolsGroup">
+    <button type="button" class="btn" data-tool="arrow"><span class="material-symbols-outlined" data-icon="arrow_selector_tool" aria-hidden="true">arrow_selector_tool</span></button>
+    <button type="button" class="btn" data-tool="select"><span class="material-symbols-outlined" data-icon="select" aria-hidden="true">select</span></button>
+    <button type="button" class="btn" data-tool="wand"><span class="material-symbols-outlined" data-icon="wand_stars" aria-hidden="true">wand_stars</span></button>
+    <button type="button" class="btn" data-tool="colors"><span class="material-symbols-outlined" data-icon="colors" aria-hidden="true">colors</span></button>
+    <button type="button" class="btn" data-tool="stylus"><span class="material-symbols-outlined" data-icon="stylus" aria-hidden="true">stylus</span></button>
+    <button type="button" class="btn" data-tool="text"><span class="material-symbols-outlined" data-icon="text_fields" aria-hidden="true">text_fields</span></button>
+  </div>
+  <div class="sep" id="extraSep" style="display:none"></div>
+  <div class="group" id="extraGroup" style="display:none"></div>
+  <div class="group" id="infoGroup">
+    <div class="infoItem" id="infoSize"></div>
+    <div class="sep"></div>
+    <div class="infoItem" id="infoCoord">-,-</div>
+    <div class="sep"></div>
+    <div class="infoItem">
+      <span id="zoomDisplay">100%</span>
+      <input class="field" id="zoomInput" type="number" step="any" aria-label="Масштаб холста в процентах" aria-description="Введите масштаб в процентах. Enter применяет значение; Escape отменяет ввод." title="Масштаб холста в процентах. Enter применяет значение; Escape отменяет ввод." style="display:none">
+    </div>
+  </div>
+</div>
+<div id="saveStatus" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="saveProgressOverlay" aria-hidden="true">
+  <div id="saveProgressPanel" role="dialog" aria-modal="true" aria-label="Сохранение файла" tabindex="-1">
+    <div id="saveProgressMessage" role="status" aria-live="polite" aria-atomic="true">Подготовка файла…</div>
+    <progress id="saveProgressValue" max="100" aria-label="Ход сохранения файла"></progress>
+    <button id="saveProgressCancel" type="button">Отмена</button>
+  </div>
+</div>
+<div id="documentLoadOverlay" aria-hidden="true">
+  <div id="documentLoadPanel" role="dialog" aria-modal="true" aria-label="Открытие файла" tabindex="-1">
+    <div id="documentLoadMessage" role="status" aria-live="polite" aria-atomic="true">Открытие файла…</div>
+    <progress id="documentLoadProgress" max="100" aria-label="Ход открытия файла"></progress>
+    <button id="documentLoadCancel" type="button">Отмена</button>
+  </div>
+</div>
+
+<main id="workspace">
+  <canvas id="view" tabindex="0" aria-label="Холст рисунка" aria-description="Колесо мыши изменяет масштаб, сохраняя точку под указателем. Средняя кнопка мыши и перетаскивание перемещают холст. Клавиши 1–6 выбирают инструменты; Ctrl/Cmd+A выделяет весь холст; Ctrl/Cmd+Shift+X обрезает холст по выделению. В инструменте курсора перетаскивайте маркер выделения для его трансформации; если он совпадает с маркером холста, удерживайте Alt для изменения размера холста." aria-keyshortcuts="1 2 3 4 5 6 Control+A Meta+A Control+Shift+X Meta+Shift+X"></canvas>
+  <canvas id="overlay" aria-hidden="true"></canvas>
+  <canvas id="ants" aria-hidden="true"></canvas>
+  <div id="brushCursor"></div>
+</main>
+
+<div id="palettePanel" role="region" aria-label="Палитра цветов">
+  <div class="paletteLeft">
+    <input class="field pf right" id="prInput" type="number" min="0" max="255" step="1" value="255" aria-label="Красный канал основного цвета" title="Красный канал основного цвета: целое число от 0 до 255">
+    <input class="field pf right" id="pgInput" type="number" min="0" max="255" step="1" value="255" aria-label="Зелёный канал основного цвета" title="Зелёный канал основного цвета: целое число от 0 до 255">
+    <input class="field pf right" id="pbInput" type="number" min="0" max="255" step="1" value="255" aria-label="Синий канал основного цвета" title="Синий канал основного цвета: целое число от 0 до 255">
+    <input class="field pf right" id="paInput" type="number" min="0" max="255" step="1" value="255" aria-label="Альфа-канал основного цвета" title="Прозрачность основного цвета: целое число от 0 до 255. 0 — полностью прозрачно, 255 — полностью непрозрачно">
+    <input class="field pf" id="phexInput" type="text" maxlength="7" value="FFFFFF" aria-label="Hex-код основного цвета" placeholder="RRGGBB" title="Шестнадцатеричный RGB-код основного цвета в формате RRGGBB или #RRGGBB. Прозрачность задаётся отдельно в поле Alpha">
+    <div class="colorRow">
+      <button class="swatchWrap" id="swapColors" type="button" aria-label="Поменять основной и дополнительный цвета местами" aria-keyshortcuts="Enter Space">
+        <span class="swatch sec" id="swSec" aria-hidden="true"></span>
+        <span class="swatch pri" id="swPri" aria-hidden="true"></span>
+      </button>
+      <div class="swatchCol">
+        <div class="swatchSmall" data-color="000000FF" data-rgb="0,0,0" style="background:#000"></div>
+        <div class="swatchSmall" data-color="FFFFFFFF" data-rgb="255,255,255" style="background:#fff"></div>
+      </div>
+    </div>
+  </div>
+  <div class="paletteRight" id="paletteRight"></div>
+</div>
+
+<div id="layersPanel" role="region" aria-label="Слои документа">
+  <div class="lpButtons">
+    <button type="button" class="btn" data-lp="add"><span class="material-symbols-outlined" data-icon="add" aria-hidden="true">add</span></button>
+    <button type="button" class="btn" data-lp="stack"><span class="material-symbols-outlined" data-icon="stack" aria-hidden="true">stack</span></button>
+    <button type="button" class="btn" data-lp="remove"><span class="material-symbols-outlined" data-icon="remove" aria-hidden="true">remove</span></button>
+  </div>
+  <div id="layerList"></div>
+</div>
+
+<div id="fontsPanel"></div>
+
+<div id="canvasSetupBackdrop"></div>
+<div id="canvasSetupPanel" role="dialog" aria-modal="true" aria-label="Создание холста" aria-hidden="true" tabindex="-1">
+  <input class="field" type="number" id="confW" aria-label="Ширина холста в пикселях" placeholder="Ширина" value="1890" min="1" step="1" required inputmode="numeric">
+  <input class="field" type="number" id="confH" aria-label="Высота холста в пикселях" placeholder="Высота" value="945" min="1" step="1" required inputmode="numeric">
+  <input class="field" type="text" id="confColor" aria-label="Цвет фона в формате RGBA" placeholder="Цвет RGBA" value="000000FF">
+  <div class="confirmRow">
+    <button id="confClose" type="button" aria-label="Отменить создание холста"><span class="material-symbols-outlined" data-icon="close" aria-hidden="true">close</span></button>
+    <button id="confCheck" type="button" aria-label="Создать холст"><span class="material-symbols-outlined" data-icon="check" aria-hidden="true">check</span></button>
+  </div>
+</div>
+
+<div id="pasteConfirmBackdrop"></div>
+<div id="pasteConfirmPanel" role="dialog" aria-modal="true" aria-label="Подтверждение вставки" aria-hidden="true" tabindex="-1">
+  <button class="pasteConfirmBtn" data-pact="close" type="button" aria-label="Отменить вставку"><span class="material-symbols-outlined" data-icon="close" aria-hidden="true">close</span></button>
+  <button class="pasteConfirmBtn" data-pact="transform" type="button" aria-label="Расширить холст, чтобы вместить изображение"><span class="material-symbols-outlined" data-icon="transform" aria-hidden="true">transform</span></button>
+  <button class="pasteConfirmBtn" data-pact="check" type="button" aria-label="Подтвердить вставку"><span class="material-symbols-outlined" data-icon="check" aria-hidden="true">check</span></button>
+</div>
+
+<div id="tfLayer"></div>
+<input type="file" id="fileOpen" accept="image/*,.paint,.sfp,application/x-single-file-paint" style="display:none">
+
+<script src="./js/ui/accessibility.js"></script>
+<script src="./js/document/selection-mask.js"></script>
+<script src="./js/tools/font-catalog.js"></script>
+<script src="./js/core.js"></script>
+<script src="./js/document/layers.js"></script>
+<script src="./js/document/history.js"></script>
+<script src="./js/rendering/composite-cache.js"></script>
+<script src="./js/rendering/canvas-renderer.js"></script>
+<script src="./js/rendering/selection-renderer.js"></script>
+<script src="./js/rendering/viewport.js"></script>
+<script src="./js/pixel-core.js"></script>
+<script src="./js/tools/tool-controller.js"></script>
+<script src="./js/tools/pixel-operations.js"></script>
+<script src="./js/tools/selection.js"></script>
+<script src="./js/tools/text.js"></script>
+<script src="./js/tools/brush.js"></script>
+<script src="./js/io/project-writer.js"></script>
+<script src="./js/io/project-serializer.js"></script>
+<script src="./js/io/project.js"></script>
+<script src="./js/io/image.js"></script>
+<script src="./js/io/clipboard.js"></script>
+<script src="./js/ui/palette.js"></script>
+<script src="./js/ui/layers-panel.js"></script>
+<script src="./js/ui/tool-options.js"></script>
+<script src="./js/ui/canvas-interaction.js"></script>
+<script src="./js/ui/controls.js"></script>
+<script src="./js/ui/bootstrap.js"></script>
+</body>
+</html>

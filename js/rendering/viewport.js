@@ -1073,7 +1073,7 @@ function updateCursor(event = null) {
   } else {
     const brushPositionKnown = !!lastMouseClient &&
       Number.isFinite(lastMouseClient.clientX) && Number.isFinite(lastMouseClient.clientY);
-    let cursor = t === 'select' || t === 'wand' || t === 'colors' ? 'crosshair'
+    let cursor = t === 'select' || t === 'wand' || t === 'colors' || t === 'rectangle' ? 'crosshair'
       : t === 'stylus' ? (brushPositionKnown ? 'none' : 'default')
       : t === 'text' ? 'text' : 'default';
     if (lastMouseClient && (t === 'arrow' || t === 'select')) {

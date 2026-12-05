@@ -199,6 +199,28 @@ function removeRectanglePreview() {
   if (preview) preview.style.display = 'none';
 }
 
+function rectangleTileChanged(currentData, previous) {
+  if (!currentData || !previous) return false;
+  if (previous.kind === 'solid') {
+    const color = previous.solidColor;
+    for (let index = 0; index < currentData.length; index += 4) {
+      if (currentData[index] !== color[0] || currentData[index + 1] !== color[1] ||
+          currentData[index + 2] !== color[2] || currentData[index + 3] !== color[3]) return true;
+    }
+    return false;
+  }
+  if (previous.kind === 'empty') {
+    for (let index = 0; index < currentData.length; index++) if (currentData[index] !== 0) return true;
+    return false;
+  }
+  const beforePixels = previous.kind === 'pixels' ? previous.data : previous.data || previous;
+  if (!beforePixels || beforePixels.length !== currentData.length) return true;
+  for (let index = 0; index < currentData.length; index++) {
+    if (currentData[index] !== beforePixels[index]) return true;
+  }
+  return false;
+}
+
 function drawRectangleOnLayer(gesture) {
   const layer = gesture.layer;
   if (!layer?.canvas || !Array.isArray(gesture.color) || gesture.color[3] <= 0) return false;
@@ -224,8 +246,8 @@ function drawRectangleOnLayer(gesture) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.strokeStyle = layerColorCss(gesture.color);
     ctx.lineWidth = thickness;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
 
     for (const key of candidates) {
       const [tx, ty] = key.split(':').map(Number);
@@ -242,10 +264,12 @@ function drawRectangleOnLayer(gesture) {
         ctx.clip();
         if (!applyRectangleSelectionClip(ctx, state.selection, { x, y, w, h })) continue;
 
-        transaction.captureTile(layer, x, y, w, h);
-        transaction.markLayerDirty(layer, { x, y, w, h }, { invalidate: false });
+        const before = transaction.captureTile(layer, x, y, w, h);
         traceRectanglePath(ctx, shape);
         ctx.stroke();
+        const current = ctx.getImageData(x, y, w, h).data;
+        if (!rectangleTileChanged(current, before)) continue;
+        transaction.markLayerDirty(layer, { x, y, w, h }, { invalidate: false });
         dirtyRects.push({ x, y, w, h });
         changed = true;
       } finally {

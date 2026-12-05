@@ -9,8 +9,9 @@ function rectanglePointFromEvent(event) {
   if (![x, y].every(Number.isFinite)) return null;
   const snapped = snapGridPointToCanvas({ x, y });
   return {
-    x: clamp(snapped.x, 0, state.canvasW),
-    y: clamp(snapped.y, 0, state.canvasH),
+    // Match the brush: apply grid snapping first, then address the pixel cell.
+    x: clamp(Math.floor(snapped.x), 0, state.canvasW),
+    y: clamp(Math.floor(snapped.y), 0, state.canvasH),
   };
 }
 
@@ -199,13 +200,28 @@ function removeRectanglePreview() {
   if (preview) preview.style.display = 'none';
 }
 
-function hasVisibleRectanglePixels(imageData) {
+function makeRectanglePixelsCrisp(imageData, color) {
   const data = imageData?.data;
-  if (!data) return false;
-  for (let index = 3; index < data.length; index += 4) {
-    if (data[index] > 0) return true;
+  if (!data || !Array.isArray(color) || color.length < 4 || color[3] <= 0) return false;
+  let hasVisiblePixels = false;
+  for (let index = 0; index < data.length; index += 4) {
+    // Treat the native Canvas rasterization only as a coverage mask. Keep or
+    // discard each destination pixel completely instead of storing fractional
+    // edge coverage, then apply the exact selected RGBA color.
+    if (data[index + 3] >= 128) {
+      data[index] = color[0];
+      data[index + 1] = color[1];
+      data[index + 2] = color[2];
+      data[index + 3] = color[3];
+      hasVisiblePixels = true;
+    } else {
+      data[index] = 0;
+      data[index + 1] = 0;
+      data[index + 2] = 0;
+      data[index + 3] = 0;
+    }
   }
-  return false;
+  return hasVisiblePixels;
 }
 
 function drawRectangleOnLayer(gesture) {
@@ -245,22 +261,33 @@ function drawRectangleOnLayer(gesture) {
       const scratchCtx = scratch.getContext('2d', { willReadFrequently: true });
       if (!scratchCtx) throw new Error('Не удалось подготовить временный холст прямоугольника.');
 
+      scratchCtx.imageSmoothingEnabled = false;
       scratchCtx.save();
       try {
         scratchCtx.setTransform(1, 0, 0, 1, -x, -y);
-        scratchCtx.strokeStyle = layerColorCss(gesture.color);
+        // Draw an opaque coverage mask first. It will be thresholded to whole
+        // pixels below, so Canvas anti-aliasing cannot leave soft edge pixels.
+        scratchCtx.strokeStyle = '#FFFFFF';
         scratchCtx.lineWidth = thickness;
         scratchCtx.lineCap = 'butt';
         scratchCtx.lineJoin = 'miter';
 
         if (!applyRectangleSelectionClip(scratchCtx, state.selection, { x, y, w, h })) continue;
-        traceRectanglePath(scratchCtx, shape);
+        // Odd-width strokes are centered on pixel centers, just like brush stamps.
+        const pixelOffset = thickness % 2 === 1 ? 0.5 : 0;
+        traceRectanglePath(scratchCtx, {
+          ...shape,
+          x: shape.x + pixelOffset,
+          y: shape.y + pixelOffset,
+        });
         scratchCtx.stroke();
       } finally {
         scratchCtx.restore();
       }
 
-      if (!hasVisibleRectanglePixels(scratchCtx.getImageData(0, 0, w, h))) continue;
+      const rectanglePixels = scratchCtx.getImageData(0, 0, w, h);
+      if (!makeRectanglePixelsCrisp(rectanglePixels, gesture.color)) continue;
+      scratchCtx.putImageData(rectanglePixels, 0, 0);
 
       // Capture and register the previous pixels before mutating the layer.
       transaction.captureTile(layer, x, y, w, h);

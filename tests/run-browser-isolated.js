@@ -9,7 +9,7 @@ const DEFAULT_ISOLATED_TIMEOUT_MS = 2100000;
 
 function parseIsolatedTimeout(value) {
   if (value === undefined || value === '') return DEFAULT_ISOLATED_TIMEOUT_MS;
-  if (!/^\\d+$/.test(String(value).trim())) {
+  if (!/^\d+$/.test(String(value).trim())) {
     throw new Error('PAINT_TEST_ISOLATED_TIMEOUT_MS must be a positive integer.');
   }
   const timeout = Number(value);
@@ -25,7 +25,7 @@ async function main() {
     PAINT_TEST_ISOLATION: 'each',
   };
   const timeoutMs = parseIsolatedTimeout(environment.PAINT_TEST_ISOLATED_TIMEOUT_MS);
-  process.stdout.write(`Running the complete Chromium suite with a fresh application page per scenario (watchdog: ${timeoutMs} ms).\\n`);
+  process.stdout.write(`Running the complete Chromium suite with a fresh application page per scenario (watchdog: ${timeoutMs} ms).\n`);
 
   const result = await runChildProcess(process.execPath, ['--test', browserTestFile], {
     cwd: root,
@@ -36,13 +36,13 @@ async function main() {
   });
 
   if (result.error) {
-    process.stderr.write(`Unable to launch isolated browser tests: ${result.error.message}\\n`);
+    process.stderr.write(`Unable to launch isolated browser tests: ${result.error.message}\n`);
     process.exitCode = 1;
   } else if (result.timedOut) {
-    process.stderr.write(`Isolated browser tests exceeded ${timeoutMs} ms; the complete child-process tree was terminated.\\n`);
+    process.stderr.write(`Isolated browser tests exceeded ${timeoutMs} ms; the complete child-process tree was terminated.\n`);
     process.exitCode = 1;
   } else if (result.signal) {
-    process.stderr.write(`Isolated browser tests terminated by signal ${result.signal}.\\n`);
+    process.stderr.write(`Isolated browser tests terminated by signal ${result.signal}.\n`);
     process.exitCode = 1;
   } else {
     process.exitCode = result.code ?? 1;
@@ -50,6 +50,6 @@ async function main() {
 }
 
 main().catch(error => {
-  process.stderr.write(`${error.stack || error.message}\\n`);
+  process.stderr.write(`${error.stack || error.message}\n`);
   process.exitCode = 1;
 });

@@ -13,7 +13,7 @@ const DEFAULT_CHILD_TIMEOUT_MS = 1800000;
 
 function parseChildTimeout(value) {
   if (value === undefined || value === '') return DEFAULT_CHILD_TIMEOUT_MS;
-  if (!/^\\d+$/.test(String(value).trim())) {
+  if (!/^\d+$/.test(String(value).trim())) {
     throw new Error('PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS must be a positive integer.');
   }
   const timeout = Number(value);
@@ -24,7 +24,7 @@ function parseChildTimeout(value) {
 }
 
 async function run(label, args, environment, timeoutMs) {
-  process.stdout.write(`\\n=== ${label} ===\\n`);
+  process.stdout.write(`\n=== ${label} ===\n`);
   const result = await runChildProcess(process.execPath, args, {
     cwd: root,
     env: environment,
@@ -49,7 +49,7 @@ async function main() {
   };
 
   fs.rmSync(paths.directory, { recursive: true, force: true });
-  process.stdout.write(`Coverage run uses Chromium V8 Precise Coverage; browser order seed: ${seed}; child timeout: ${timeoutMs} ms.\\n`);
+  process.stdout.write(`Coverage run uses Chromium V8 Precise Coverage; browser order seed: ${seed}; child timeout: ${timeoutMs} ms.\n`);
 
   for (let index = 1; index <= shardCount; index++) {
     await run(`browser coverage shard ${index}/${shardCount}`, [
@@ -74,6 +74,6 @@ async function main() {
 }
 
 main().catch(error => {
-  process.stderr.write(`${error.stack || error.message}\\n`);
+  process.stderr.write(`${error.stack || error.message}\n`);
   process.exitCode = 1;
 });

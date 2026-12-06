@@ -71,7 +71,10 @@ test('child process runner streams output while retaining captured diagnostics',
 });
 
 test('child process runner terminates a stalled process tree at its watchdog deadline', async t => {
-  if (process.platform === 'win32') t.skip('Process-group termination is validated on POSIX; Windows uses taskkill /T.');
+  if (process.platform === 'win32') {
+    t.skip('Process-group termination is validated on POSIX; Windows uses taskkill /T.');
+    return;
+  }
   const grandchildScript = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)';
   const parentScript = [
     'const { spawn } = require("node:child_process");',
@@ -99,7 +102,10 @@ test('child process runner terminates a stalled process tree at its watchdog dea
 });
 
 test('watchdog terminates a detached descendant after its parent exits and the descendant is reparented', async t => {
-  if (process.platform === 'win32') t.skip('Detached process tracking is validated on POSIX.');
+  if (process.platform === 'win32') {
+    t.skip('Detached process tracking is validated on POSIX.');
+    return;
+  }
   const grandchildScript = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)';
   const parentScript = [
     'const { spawn } = require("node:child_process");',
@@ -126,7 +132,10 @@ test('watchdog terminates a detached descendant after its parent exits and the d
 });
 
 test('child process runner cleans up detached descendants when the parent exits normally', async t => {
-  if (process.platform === 'win32') t.skip('Detached process tracking is validated on POSIX.');
+  if (process.platform === 'win32') {
+    t.skip('Detached process tracking is validated on POSIX.');
+    return;
+  }
   const grandchildScript = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)';
   const parentScript = [
     'const { spawn } = require("node:child_process");',

@@ -55,8 +55,8 @@ test('each active analyzer rule reports its intended diagnostic without fixture 
 
 test('constant-false loop conditions are reported while deliberate true loops remain allowed', async () => {
   const source = `
-    while (false) { doWork(); }
-    for (; 0;) doWork();
+    while (false) { void 0; }
+    for (; 0;) { void 0; }
     while (true) { break; }
     for (;;) { break; }
   `;

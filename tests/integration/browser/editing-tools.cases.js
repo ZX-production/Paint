@@ -5450,6 +5450,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     },
   },
   {
+    freshPage: true,
     name: 'floating movement starts its transaction only after movement and ends when its initiating mouse button is released',
     run: async browser => {
       const result = await browser.evaluate(`(() => {

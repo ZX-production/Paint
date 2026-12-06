@@ -209,19 +209,8 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
   if (clipRight <= clipLeft || clipBottom <= clipTop) return result;
 
   const arcSagitta = Math.max(0.25, Math.min(tileSize / 3, pad * 0.5));
-  const candidateLeft = Math.max(Math.floor(shape.x - pad - arcSagitta), clipLeft);
-  const candidateTop = Math.max(Math.floor(shape.y - pad - arcSagitta), clipTop);
-  const candidateRight = Math.min(Math.ceil(shape.x + shape.w + pad + arcSagitta) + 1, clipRight);
-  const candidateBottom = Math.min(Math.ceil(shape.y + shape.h + pad + arcSagitta) + 1, clipBottom);
-  if (candidateRight <= candidateLeft || candidateBottom <= candidateTop) return result;
-  const candidateTx0 = Math.max(0, Math.floor(candidateLeft / tileSize));
-  const candidateTy0 = Math.max(0, Math.floor(candidateTop / tileSize));
-  const candidateTx1 = Math.min(columns - 1, Math.floor((candidateRight - 1) / tileSize));
-  const candidateTy1 = Math.min(rows - 1, Math.floor((candidateBottom - 1) / tileSize));
-  const candidateTileCount = (candidateTx1 - candidateTx0 + 1) * (candidateTy1 - candidateTy0 + 1);
 
   const addRegion = (left, top, right, bottom) => {
-    if (result.size >= candidateTileCount) return;
     left = Math.max(Math.floor(left), clipLeft);
     top = Math.max(Math.floor(top), clipTop);
     right = Math.min(Math.ceil(right) + 1, clipRight);
@@ -268,12 +257,7 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
     return result;
   };
 
-  // Once the stroke reaches the shape's smaller dimension, its inner hole is
-  // filled by renderRectangleScratchTile(). At that point every tile in the
-  // expanded shape bounds is a real candidate. Enumerate that clipped box
-  // directly instead of repeatedly visiting the same tiles along every edge.
-  // This keeps arbitrarily thick contours practical without imposing a limit.
-  if (thickness >= Math.min(shape.w, shape.h)) {
+  if (thickness + tileSize >= Math.min(shape.w, shape.h)) {
     addRegion(
       shape.x - pad,
       shape.y - pad,

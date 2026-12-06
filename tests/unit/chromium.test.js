@@ -88,6 +88,49 @@ function createSession(t) {
   return { session, websocket, child, profileDirectory };
 }
 
+test('ChromiumSession.focusPage retries transient headless focus activation failures', async t => {
+  const { session } = createSession(t);
+  const commands = [];
+  let focusChecks = 0;
+  session.send = async method => {
+    commands.push(method);
+    return {};
+  };
+  session.waitFor = async (expression, timeout) => {
+    assert.equal(expression, 'document.hasFocus() === true');
+    assert.equal(timeout, 25);
+    focusChecks++;
+    if (focusChecks < 3) throw new Error('document is not focused yet');
+    return true;
+  };
+
+  assert.equal(await session.focusPage({ attempts: 4, timeoutPerAttempt: 25, retryDelay: 0 }), true);
+  assert.equal(focusChecks, 3);
+  assert.deepEqual(commands, ['Page.bringToFront', 'Page.bringToFront', 'Page.bringToFront']);
+});
+
+test('ChromiumSession.focusPage reports persistent focus failures with page diagnostics', async t => {
+  const { session } = createSession(t);
+  let focusChecks = 0;
+  session.send = async () => ({});
+  session.waitFor = async () => {
+    focusChecks++;
+    throw new Error('focus denied');
+  };
+  session.evaluate = async () => ({ hasFocus: false, visibilityState: 'visible' });
+
+  await assert.rejects(
+    session.focusPage({ attempts: 2, timeoutPerAttempt: 25, retryDelay: 0 }),
+    error => {
+      assert.match(error.message, /did not receive focus after 2 attempts/);
+      assert.match(error.message, /"hasFocus":false/);
+      assert.match(error.cause?.message || '', /focus denied/);
+      return true;
+    },
+  );
+  assert.equal(focusChecks, 2);
+});
+
 test('fetchDevToolsJson aborts stalled local DevTools requests instead of hanging indefinitely', async () => {
   let receivedSignal;
   await assert.rejects(fetchDevToolsJson('http://127.0.0.1:9222/json/list', {

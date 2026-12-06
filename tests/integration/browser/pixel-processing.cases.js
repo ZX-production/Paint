@@ -409,6 +409,7 @@ module.exports = [
           yieldEvery: 4096,
           yieldEveryTiles: 32,
           yieldsPerSlice: 8,
+          sliceBudgetMs: 1,
         });
         clearTimeout(timer);
         let abortChecks = 0;
@@ -419,6 +420,7 @@ module.exports = [
             yieldEvery: 4096,
             yieldEveryTiles: 32,
             yieldsPerSlice: 8,
+          sliceBudgetMs: 1,
           });
         } catch (error) {
           cancelName = error.name;

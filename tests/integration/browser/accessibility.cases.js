@@ -1276,4 +1276,34 @@ module.exports = [
     },
   },
 
+  {
+    freshPage: true,
+    name: 'numeric tool shortcuts activate all seven tools and match accessible shortcut labels',
+    run: async browser => {
+      const expected = [
+        ['arrow', '1'],
+        ['select', '2'],
+        ['wand', '3'],
+        ['colors', '4'],
+        ['stylus', '5'],
+        ['rectangle', '6'],
+        ['text', '7'],
+      ];
+      const shortcuts = await browser.evaluate(`Array.from(
+        document.querySelectorAll('#toolsGroup [data-tool]'),
+        button => [button.dataset.tool, button.getAttribute('aria-keyshortcuts')]
+      )`);
+      assert.deepEqual(shortcuts, expected);
+
+      await browser.evaluate("setTool('text')");
+      for (let index = 0; index < expected.length; index++) {
+        const [tool, shortcut] = expected[index];
+        const digit = Number(shortcut);
+        await browser.press(shortcut, `Digit${shortcut}`, 48 + digit);
+        await browser.waitFor(`state.tool === ${JSON.stringify(tool)}`, 3000);
+      }
+
+      assert.equal(await browser.evaluate('state.tool'), 'text');
+    },
+  },
 ];

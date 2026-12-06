@@ -1755,6 +1755,10 @@ module.exports = [
         canvasContext: !!viewCanvas.getContext('2d'),
         overlayContext: !!overlayCanvas.getContext('2d'),
         toolCount: document.querySelectorAll('#toolsGroup [data-tool]').length,
+        toolShortcuts: [...document.querySelectorAll('#toolsGroup [data-tool]')].map(button => [
+          button.dataset.tool,
+          button.getAttribute('aria-keyshortcuts'),
+        ]),
         toolbarControlsAccessible: [...document.querySelectorAll('#topPanel .btn')].every(el => el.tagName === 'BUTTON' && el.type === 'button' && el.getAttribute('role') !== 'presentation'),
         workspaceLandmark: document.querySelectorAll('main#workspace').length === 1 && [...document.querySelectorAll('#workspace > canvas')].length === 3,
         toolbarGroupLabel: document.querySelector('#topPanel')?.getAttribute('aria-label') || '',
@@ -1767,7 +1771,16 @@ module.exports = [
       assert.equal(startup.layers, 1);
       assert.equal(startup.canvasContext, true);
       assert.equal(startup.overlayContext, true);
-      assert.equal(startup.toolCount, 6);
+      assert.equal(startup.toolCount, 7);
+      assert.deepEqual(startup.toolShortcuts, [
+        ['arrow', '1'],
+        ['select', '2'],
+        ['wand', '3'],
+        ['colors', '4'],
+        ['stylus', '5'],
+        ['rectangle', '6'],
+        ['text', '7'],
+      ]);
       assert.equal(startup.toolbarControlsAccessible, true);
       assert.equal(startup.workspaceLandmark, true);
       assert.equal(startup.toolbarGroupLabel, 'Панель инструментов и управления');

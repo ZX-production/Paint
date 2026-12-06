@@ -5342,7 +5342,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     },
   },
   {
-    name: 'floating move and resize that return to their origin do not create history entries',
+    name: 'floating move that returns to its origin does not create a history entry',
     run: async browser => {
       const result = await browser.evaluate(`(() => {
         initCanvas(40, 30, '00000000');
@@ -5354,6 +5354,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
         state.selection = { type: 'rect', x: 10, y: 10, w: 10, h: 10 };
         const before = state.historyIndex;
         const pid = 9912;
+        refreshCanvasRect();
         const sx = viewCanvasRect.left + state.view.x + 15;
         const sy = viewCanvasRect.top + state.view.y + 15;
         __sendPointer(viewCanvas, 'pointerdown', sx, sy, pid, 0);
@@ -5362,7 +5363,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
         __sendPointer(document, 'pointerup', sx, sy, pid, 0);
         return { before, after: state.historyIndex, position: [state.floating.x, state.floating.y], active: hasActiveDocumentGesture() };
       })()`);
-      assert.equal(result.after, result.before);
+      assert.equal(result.after, result.before, `Returning a floating object to its origin must not commit history: ${JSON.stringify(result)}`);
       assert.deepEqual(result.position, [10, 10]);
       assert.equal(result.active, false);
     },

@@ -107,7 +107,7 @@ const TOOLTIP_KEYSHORTCUTS = {
     redo: 'Control+Shift+Z Meta+Shift+Z',
   },
   tool: {
-    arrow: '1', select: '2', wand: '3', colors: '4', stylus: '5', text: '6',
+    arrow: '1', select: '2', wand: '3', colors: '4', stylus: '5', rectangle: '6', text: '7',
   },
 };
 
@@ -120,7 +120,7 @@ const TOOLTIP_ACCESSIBLE_NAMES = {
   },
   tool: {
     arrow: 'Перемещение и трансформация', select: 'Прямоугольное выделение',
-    wand: 'Волшебная палочка', colors: 'Заливка', stylus: 'Кисть', text: 'Текст',
+    wand: 'Волшебная палочка', colors: 'Заливка', stylus: 'Кисть', rectangle: 'Прямоугольник', text: 'Текст',
   },
   lp: { add: 'Добавить слой', stack: 'Объединить видимые слои', remove: 'Удалить активный слой' },
   pact: { close: 'Отменить вставку', transform: 'Расширить холст для вставки', check: 'Подтвердить вставку' },

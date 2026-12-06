@@ -573,8 +573,7 @@ class ChromiumSession {
         if (result !== true) throw new Error('Application document did not initialize.');
       }
       await session.waitFor('typeof state === "object" && state.layers.length === 1 && viewCanvas.width > 0', 20000);
-      await session.send('Page.bringToFront');
-      if (await session.evaluate('document.hasFocus()') !== true) throw new Error('Chromium application page did not receive focus after initialization.');
+      await session.focusPage();
       await delay(100);
       return session;
     } catch (error) {
@@ -845,6 +844,41 @@ class ChromiumSession {
     return { scripts: this.coverageSnapshots.slice(), sources: { ...this.coverageSources } };
   }
 
+  async focusPage({ attempts = 4, timeoutPerAttempt = 1500, retryDelay = 50 } = {}) {
+    if (!Number.isSafeInteger(attempts) || attempts < 1 || attempts > 10) {
+      throw new RangeError('Chromium focus attempts must be an integer between 1 and 10.');
+    }
+    if (!Number.isFinite(timeoutPerAttempt) || timeoutPerAttempt < 1 || timeoutPerAttempt > 10000) {
+      throw new RangeError('Chromium focus timeout must be between 1 and 10000 milliseconds.');
+    }
+    if (!Number.isFinite(retryDelay) || retryDelay < 0 || retryDelay > 1000) {
+      throw new RangeError('Chromium focus retry delay must be between 0 and 1000 milliseconds.');
+    }
+
+    let lastError = null;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        await this.send('Page.bringToFront');
+        await this.waitFor('document.hasFocus() === true', timeoutPerAttempt);
+        return true;
+      } catch (error) {
+        lastError = error;
+        if (attempt < attempts && retryDelay > 0) await delay(retryDelay * attempt);
+      }
+    }
+
+    const pageState = await this.evaluate(
+      '({ hasFocus: document.hasFocus(), visibilityState: document.visibilityState })',
+    ).catch(() => null);
+    const detail = pageState
+      ? ` Final page state: ${JSON.stringify(pageState)}.`
+      : '';
+    throw new Error(
+      `Chromium application page did not receive focus after ${attempts} attempts.${detail}`,
+      lastError ? { cause: lastError } : undefined,
+    );
+  }
+
   async resetApplication() {
     if (this.coverageStarted) await this.takeCoverage();
     if (!this.applicationDocument) throw new Error('This Chromium session has no application document to reset.');
@@ -873,8 +907,7 @@ class ChromiumSession {
     })()`, { timeout: 20000 });
     if (written !== true) throw new Error('The isolated application document could not be restored.');
     await this.waitFor('typeof state === "object" && state.layers.length === 1 && viewCanvas.width > 0', 20000);
-    await this.send('Page.bringToFront');
-    if (await this.evaluate('document.hasFocus()') !== true) throw new Error('Chromium application page did not receive focus after reset.');
+    await this.focusPage();
     await delay(30);
   }
 

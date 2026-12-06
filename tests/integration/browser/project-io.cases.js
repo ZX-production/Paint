@@ -4413,10 +4413,14 @@ module.exports = [
 
         const invalidSinkPrepared = await PngStreamExport.prepareFlattenedPng(snapshot);
         let invalidSinkCode = '';
+        let invalidSinkName = '';
+        let invalidSinkMessage = '';
         try {
           await invalidSinkPrepared.writeTo({});
         } catch (error) {
           invalidSinkCode = error.code || '';
+          invalidSinkName = error.name;
+          invalidSinkMessage = error.message;
         }
         invalidSinkPrepared.dispose();
 
@@ -4432,7 +4436,7 @@ module.exports = [
           stages, monotonicProgress: progress.every((value, index) => index === 0 || value >= progress[index - 1]),
           reusedMessage, disposedMessage,
           invalidCode, abortedPreparation,
-          sinkAborted, encoderFailureCode, invalidSinkCode,
+          sinkAborted, encoderFailureCode, invalidSinkCode, invalidSinkName, invalidSinkMessage,
           tilesBeforeRelease, tilesAfterRelease: release.tiles.size,
         };
       })()`);
@@ -4450,7 +4454,9 @@ module.exports = [
       assert.equal(result.abortedPreparation, 'AbortError');
       assert.equal(result.sinkAborted, true);
       assert.equal(result.encoderFailureCode, 'SAVE_PNG_ENCODER_FAILED');
-      assert.equal(result.invalidSinkCode, 'SAVE_PNG_ENCODER_FAILED');
+      assert.equal(result.invalidSinkCode, '');
+      assert.equal(result.invalidSinkName, 'TypeError');
+      assert.match(result.invalidSinkMessage, /поток вывода PNG/i);
       assert.equal(result.tilesBeforeRelease, 2);
       assert.equal(result.tilesAfterRelease, 0);
     },

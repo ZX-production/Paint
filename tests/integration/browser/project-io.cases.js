@@ -2512,6 +2512,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'project metadata serialization preserves document-change errors and aborts the incomplete file',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {

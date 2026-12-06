@@ -76,7 +76,7 @@ async function waitForDevToolsPort(portFile, {
       }
     } catch (_) {}
 
-    if (attempt + 1 < attempts) await sleep(intervalMs);
+    if (attempt + 1 < attempts && !shouldAbort()) await sleep(intervalMs);
   }
   return null;
 }

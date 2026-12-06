@@ -263,6 +263,10 @@ module.exports = [
         const width = 1536;
         const height = 1024;
         initCanvas(width, height, '00000000');
+        // This scenario asserts free pointer movement; other browser cases may
+        // leave grid snapping enabled because initCanvas preserves preferences.
+        state.gridEnabled = false;
+        state.gridSize = 1;
         state.view = { x: 180, y: 120, scale: 1 };
         const layer = activeLayer();
         const context = layer.canvas.getContext('2d');
@@ -308,6 +312,8 @@ module.exports = [
           timerTicks,
           elapsed: performance.now() - beganAt,
           floatingPosition: state.floating ? [state.floating.x, state.floating.y] : null,
+          gridEnabled: state.gridEnabled,
+          gridSize: state.gridSize,
           sourcePixels,
           floatingPixels,
           historyIndex: state.historyIndex,

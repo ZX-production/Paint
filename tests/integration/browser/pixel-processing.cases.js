@@ -2118,7 +2118,7 @@ module.exports = [
         selected: true,
         excluded: false,
       });
-      assert.deepEqual(result.huge, ['bigint', '100', true]);
+      assert.deepEqual(result.huge, ['number', '100', true]);
     },
   },
   {

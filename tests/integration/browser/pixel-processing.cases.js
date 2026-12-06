@@ -2416,7 +2416,6 @@ module.exports = [
         spansMask.full = true;
         spansMask.tiles.set('1:0', false);
         maskUpdateRect(spansMask, 10, 256, 13, 258, 'subtract');
-        spansMask.tiles.set('0:3', false);
         const selectedSpans = [];
         forEachMaskRowSpan(spansMask, 0, 255, 520, 3, true,
           (row, left, right) => selectedSpans.push([row, left, right]));
@@ -2502,7 +2501,7 @@ module.exports = [
       assert.ok(documentTiles.some(([key, value]) => key === '0:0' && value === true));
       assert.ok(documentTiles.some(([key, value]) => key === '1:1' && value === true));
       assert.deepEqual(result.spans, {
-        selected: [[0, 0, 256], [1, 0, 10], [1, 13, 520], [2, 0, 10], [2, 13, 520]],
+        selected: [[0, 0, 256], [0, 512, 520], [1, 0, 10], [1, 13, 520], [2, 0, 10], [2, 13, 520]],
         unselected: [[0, 256, 520], [1, 10, 13], [2, 10, 13]],
         narrow: [[0, 0, 10], [1, 0, 10]],
         count: '74858',

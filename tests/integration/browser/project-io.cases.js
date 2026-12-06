@@ -115,10 +115,98 @@ module.exports = [
           const decodedAlpha = await decodeAlpha(file);
           results.push({ name: fixture.name, detectedOpaque, dispatchedOpaque, decodedAlpha, expectedOpaque: fixture.expectedOpaque, expectedAlpha: fixture.expectedAlpha });
         }
+        const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+        const makeHeader = (length = 13, colorType = 2) => {
+          const bytes = new Uint8Array(29);
+          bytes.set(signature, 0);
+          new DataView(bytes.buffer).setUint32(8, length, false);
+          bytes.set([73, 72, 68, 82], 12);
+          bytes[25] = colorType;
+          return bytes;
+        };
+        const shortFile = new File([new Uint8Array(10)], 'short.png', { type: 'image/png' });
+        const invalidSignature = makeHeader();
+        invalidSignature[0] = 0;
+        const invalidIhdrLength = makeHeader(12);
+        const invalidColorType = makeHeader(13, 4);
+        const oversizedChunk = new Uint8Array(41);
+        oversizedChunk.set(makeHeader());
+        new DataView(oversizedChunk.buffer).setUint32(33, 200, false);
+        oversizedChunk.set([73, 68, 65, 84], 37);
+        const endChunk = new Uint8Array(45);
+        endChunk.set(makeHeader());
+        endChunk.set([0, 0, 0, 0, 73, 69, 78, 68], 33);
+        const malformed = await Promise.all([
+          isOpaquePngFile(shortFile),
+          isOpaquePngFile(new File([invalidSignature], 'bad-signature.png')),
+          isOpaquePngFile(new File([invalidIhdrLength], 'bad-length.png')),
+          isOpaquePngFile(new File([invalidColorType], 'bad-color.png')),
+          isOpaquePngFile(new File([oversizedChunk], 'bad-chunk.png')),
+          isOpaquePngFile(new File([endChunk], 'empty-end.png')),
+        ]);
+        const abortController = new AbortController();
+        abortController.abort(new DOMException('probe cancelled', 'AbortError'));
+        let abortedProbeName = '';
+        try {
+          await isOpaquePngFile(new File([fixtures[0].bytes], 'aborted.png'), abortController.signal);
+        } catch (error) {
+          abortedProbeName = error.name;
+        }
+        const jpegSignature = new Uint8Array([0xff, 0xd8, 0xff, 0x00]);
+        const jpegOpaque = await isKnownOpaqueRasterSource(new File([jpegSignature], 'opaque.jpg'), jpegSignature);
+        const unknownSignature = new Uint8Array([0x00, 0x01, 0x02, 0x03]);
+        const unknownOpaque = await isKnownOpaqueRasterSource(new File([unknownSignature], 'unknown.bin'), unknownSignature);
+        const cycle = new Error('ordinary image failure');
+        cycle.cause = cycle;
+        const imageMessages = {
+          conflict: imageOpenErrorMessage({ code: 'DOCUMENT_LOAD_CONFLICT' }, 'decode'),
+          rollback: imageOpenErrorMessage({ code: 'IMAGE_OPEN_ROLLBACK_FAILED' }, 'commit'),
+          memoryName: imageOpenErrorMessage(new DOMException('memory pressure', 'QuotaExceededError'), 'decode'),
+          memoryMessage: imageOpenErrorMessage(new Error('failed to allocate canvas memory'), 'import'),
+          memoryCause: imageOpenErrorMessage(new Error('wrapper', { cause: new DOMException('context unavailable', 'CanvasContextUnavailableError') }), 'prepare'),
+          cycleFallback: imageOpenErrorMessage(cycle, 'read'),
+          decode: imageOpenErrorMessage(new Error('decode'), 'decode'),
+          commit: imageOpenErrorMessage(new Error('commit'), 'commit'),
+          import: imageOpenErrorMessage(new Error('import'), 'import'),
+          fallback: imageOpenErrorMessage(new Error('generic'), 'prepare'),
+        };
+        const importSource = document.createElement('canvas');
+        importSource.width = 300;
+        importSource.height = 300;
+        importSource.getContext('2d').fillRect(0, 0, 300, 300);
+        const importToken = beginDocumentLoadToken();
+        const importProgress = [];
+        let importFailure = '';
+        try {
+          await importRasterSourceToLayerSurface(importSource, 300, 300, importToken, false, (processed, total) => {
+            importProgress.push([processed, total]);
+            if (processed === 1) throw new Error('intentional tile import failure');
+          });
+        } catch (error) {
+          importFailure = error.message;
+        }
+        results.push({ diagnostics: { malformed, abortedProbeName, jpegOpaque, unknownOpaque, imageMessages, importProgress, importFailure } });
         return results;
       })()`);
-      assert.equal(result.length, fixtures.length);
-      for (const item of result) {
+      assert.equal(result.length, fixtures.length + 1);
+      const diagnostics = result[fixtures.length].diagnostics;
+      assert.deepEqual(diagnostics.malformed, [false, false, false, false, false, false]);
+      assert.equal(diagnostics.abortedProbeName, 'AbortError');
+      assert.equal(diagnostics.jpegOpaque, true);
+      assert.equal(diagnostics.unknownOpaque, false);
+      assert.match(diagnostics.imageMessages.conflict, /документ изменился/i);
+      assert.match(diagnostics.imageMessages.rollback, /восстановить предыдущий документ/i);
+      assert.match(diagnostics.imageMessages.memoryName, /не хватило памяти/i);
+      assert.match(diagnostics.imageMessages.memoryMessage, /не хватило памяти/i);
+      assert.match(diagnostics.imageMessages.memoryCause, /не хватило памяти/i);
+      assert.match(diagnostics.imageMessages.cycleFallback, /не удалось подготовить изображение/i);
+      assert.match(diagnostics.imageMessages.decode, /декодировать изображение/i);
+      assert.match(diagnostics.imageMessages.commit, /применить его не удалось/i);
+      assert.match(diagnostics.imageMessages.import, /подготовить пиксели/i);
+      assert.match(diagnostics.imageMessages.fallback, /не удалось подготовить изображение/i);
+      assert.deepEqual(diagnostics.importProgress, [[1, 4]]);
+      assert.match(diagnostics.importFailure, /intentional tile import failure/);
+      for (const item of result.slice(0, fixtures.length)) {
         assert.equal(item.detectedOpaque, item.expectedOpaque, `${item.name}: opacity probe result`);
         assert.equal(item.dispatchedOpaque, item.expectedOpaque, `${item.name}: raster format dispatch result`);
         assert.deepEqual(item.decodedAlpha, item.expectedAlpha, `${item.name}: decoded alpha values`);

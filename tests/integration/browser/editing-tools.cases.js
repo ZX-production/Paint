@@ -1088,6 +1088,47 @@ module.exports = [
       assert.equal(cut.historyAdvanced, true);
       await browser.evaluate('undo()');
       assert.deepEqual(await browser.evaluate('Array.from(activeLayer().canvas.getContext("2d").getImageData(1, 1, 1, 1).data)'), [180, 40, 70, 255]);
+      const guards = await browser.evaluate(`(() => {
+        const originalSaving = savingProject;
+        const originalRecovery = documentRecoveryRequired;
+        const originalSelection = state.selection;
+        const originalFloating = state.floating;
+        const originalFocus = document.activeElement;
+        const invoke = cut => {
+          let prevented = false;
+          handleClipboard(cut, { preventDefault() { prevented = true; } });
+          return prevented;
+        };
+        savingProject = true;
+        const blockedWhileSaving = invoke(false);
+        savingProject = originalSaving;
+        documentRecoveryRequired = true;
+        const blockedForRecovery = invoke(false);
+        documentRecoveryRequired = originalRecovery;
+        const input = document.createElement('input');
+        document.body.append(input);
+        input.focus();
+        const ignoredInInput = invoke(false);
+        input.remove();
+        if (originalFocus?.isConnected) originalFocus.focus?.();
+        state.selection = null;
+        state.floating = null;
+        const ignoredEmptyCut = invoke(true);
+        state.selection = { type: 'rect', x: state.canvasW + 10, y: 0, w: 2, h: 2 };
+        const ignoredOutsideCopy = invoke(false);
+        state.selection = originalSelection;
+        state.floating = originalFloating;
+        savingProject = originalSaving;
+        documentRecoveryRequired = originalRecovery;
+        return { blockedWhileSaving, blockedForRecovery, ignoredInInput, ignoredEmptyCut, ignoredOutsideCopy };
+      })()`);
+      assert.deepEqual(guards, {
+        blockedWhileSaving: true,
+        blockedForRecovery: true,
+        ignoredInInput: false,
+        ignoredEmptyCut: false,
+        ignoredOutsideCopy: false,
+      });
     },
   },
   {

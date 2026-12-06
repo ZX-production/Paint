@@ -92,6 +92,6 @@ The check verifies that all browser case modules are imported and represented in
 
 ## CI details
 
-The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 24 and 26. Browser tests and coverage use Node 26 with the current stable Chrome for Testing; the installed Chromium version is printed in the job log.
+The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 22, 24 and 26. Browser tests and coverage use Node 26 with the current stable Chrome for Testing; the installed Chromium version is printed in the job log.
 
 GitHub Actions dependencies are pinned to full commit SHAs. Dependabot checks for action updates weekly; review its update pull requests rather than following moving tags.

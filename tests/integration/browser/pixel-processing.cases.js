@@ -2493,7 +2493,7 @@ module.exports = [
       assert.deepEqual(result.dense, {
         denseAdd: 20, denseSubtract: -4, denseInvert: 0, count: 16,
         pixels: [true, false, true, true],
-        spans: [[0, 0, 4], [1, 4, 10]],
+        spans: [[0, 0, 4], [0, 6, 10], [1, 0, 6], [1, 8, 10]],
       });
       assert.deepEqual(result.document, {
         documentAdd: '140400', documentSubtract: '-140400', documentInvert: '140400',

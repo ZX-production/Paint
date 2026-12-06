@@ -4747,8 +4747,8 @@ module.exports = [
         assert.deepEqual(item.dimensions, [8, 6]);
         assert.equal(item.closed, true);
         assert.equal(item.aborted, null);
-        assert.match(item.consumedError, /already used/);
-        assert.match(item.disposedError, /already.*released|already.*freed/i);
+        assert.match(item.consumedError, /уже использован/);
+        assert.match(item.disposedError, /уже освобождена/);
         assert.ok(item.stages.includes('prepare'));
         assert.ok(item.stages.includes('encode'));
         assert.ok(item.stages.includes('finalize'));

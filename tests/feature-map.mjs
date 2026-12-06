@@ -6,19 +6,48 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { browserCaseModules, compareBrowserCaseFiles } = require('./support/browser-case-modules');
-const manifestPath = path.join(root, 'tests', 'feature-map.json');
+const testsDirectory = path.join(root, 'tests');
+const manifestPath = path.join(testsDirectory, 'feature-map.json');
 const markdownPath = path.join(root, 'tests', 'FEATURE-MAP.md');
+
+function isWithinDirectory(directory, candidate) {
+  const relative = path.relative(directory, candidate);
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
 
 function resolveTestFile(relativePath) {
   if (typeof relativePath !== 'string' || !relativePath.startsWith('tests/')) {
     throw new Error(`Feature map paths must be project-relative tests paths: ${relativePath}`);
   }
   const absolutePath = path.resolve(root, relativePath);
-  const relative = path.relative(root, absolutePath);
-  if (relative.startsWith('..') || path.isAbsolute(relative) || !fs.existsSync(absolutePath) || !fs.statSync(absolutePath).isFile()) {
+  if (!isWithinDirectory(testsDirectory, absolutePath) ||
+      !fs.existsSync(absolutePath) ||
+      !fs.statSync(absolutePath).isFile()) {
     throw new Error(`Feature map references a missing or unsafe test file: ${relativePath}`);
   }
-  return absolutePath;
+
+  // Reject symlinks inside tests/ that resolve to files outside the test tree.
+  const realTestsDirectory = fs.realpathSync(testsDirectory);
+  const realFile = fs.realpathSync(absolutePath);
+  if (!isWithinDirectory(realTestsDirectory, realFile)) {
+    throw new Error(`Feature map references a missing or unsafe test file: ${relativePath}`);
+  }
+  return realFile;
+}
+
+function verifyTestPathTraversalIsRejected() {
+  for (const relativePath of ['tests/../package.json', 'tests/../../README.md']) {
+    let rejected = false;
+    try {
+      resolveTestFile(relativePath);
+    } catch (error) {
+      if (!error.message.startsWith('Feature map references a missing or unsafe test file:')) throw error;
+      rejected = true;
+    }
+    if (!rejected) {
+      throw new Error(`Feature map path validation accepted a path outside tests/: ${relativePath}`);
+    }
+  }
 }
 
 function loadBrowserCases(relativePath, cache) {
@@ -64,7 +93,7 @@ function validateManifest(manifest) {
     }
   }
 
-  const browserCaseDirectory = path.join(root, 'tests', 'integration', 'browser');
+  const browserCaseDirectory = path.join(testsDirectory, 'integration', 'browser');
   const allBrowserCaseFiles = fs.readdirSync(browserCaseDirectory)
     .filter(filename => filename.endsWith('.cases.js'))
     .map(filename => `tests/integration/browser/${filename}`);
@@ -121,6 +150,7 @@ function renderMarkdown(manifest, stats) {
 }
 
 try {
+  verifyTestPathTraversalIsRejected();
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const stats = validateManifest(manifest);
   const markdown = renderMarkdown(manifest, stats);

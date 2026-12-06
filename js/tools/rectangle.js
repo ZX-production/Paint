@@ -251,6 +251,10 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
 
   const finishRegions = () => {
     for (const region of result.values()) {
+      region.roiX = Math.max(0, clipLeft - region.x);
+      region.roiY = Math.max(0, clipTop - region.y);
+      region.roiRight = Math.min(region.w, clipRight - region.x);
+      region.roiBottom = Math.min(region.h, clipBottom - region.y);
       region.roiW = region.roiRight - region.roiX;
       region.roiH = region.roiBottom - region.roiY;
     }

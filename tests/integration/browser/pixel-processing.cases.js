@@ -2269,7 +2269,6 @@ module.exports = [
       assert.deepEqual(result.floodAbort, { name: 'AbortError', code: 'ABORT' });
     },
   },
-,
 
   {
     freshPage: true,
@@ -2377,13 +2376,12 @@ module.exports = [
       assert.equal(result.invalidRangeThrows, true);
     },
   },
-,
 
   {
     freshPage: true,
     name: 'sparse mask updates cover dense packed rows, full-document inversion, tile compression and both traversal strategies',
     run: async browser => {
-      const result = await browser.evaluate(`() => {
+      const result = await browser.evaluate(`(() => {
         const sparse = createEmptySelectionMask(520, 270);
         const tileAdd = maskUpdateRect(sparse, 0, 0, 256, 256, 'add');
         const tileValueAfterAdd = sparse.tiles.get('0:0');
@@ -2485,7 +2483,7 @@ module.exports = [
             hugeRangeError,
           },
         };
-      }`);
+      })()`);
       assert.deepEqual(result.sparse, {
         tileAdd: 65536, tileValueAfterAdd: true, tileInvert: -65536, tileRemovedAfterInvert: true,
         partialAdd: 8, partialCount: 8, partialInvert: -8, partialTilesRemoved: true,

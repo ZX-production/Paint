@@ -4335,7 +4335,6 @@ module.exports = [
       assert.deepEqual(result.asyncProgress, [[0, 2, 0], [2, 2, 1]]);
     },
   },
-,
 
   {
     freshPage: true,
@@ -4461,7 +4460,6 @@ module.exports = [
       assert.equal(result.tilesAfterRelease, 0);
     },
   },
-,
 
   {
     freshPage: true,
@@ -4661,7 +4659,6 @@ module.exports = [
       assert.equal(result.emptyMaskSelection, null);
     },
   },
-,
 
   {
     freshPage: true,

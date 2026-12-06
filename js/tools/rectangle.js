@@ -208,7 +208,20 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
   }
   if (clipRight <= clipLeft || clipBottom <= clipTop) return result;
 
+  const arcSagitta = Math.max(0.25, Math.min(tileSize / 3, pad * 0.5));
+  const candidateLeft = Math.max(Math.floor(shape.x - pad - arcSagitta), clipLeft);
+  const candidateTop = Math.max(Math.floor(shape.y - pad - arcSagitta), clipTop);
+  const candidateRight = Math.min(Math.ceil(shape.x + shape.w + pad + arcSagitta) + 1, clipRight);
+  const candidateBottom = Math.min(Math.ceil(shape.y + shape.h + pad + arcSagitta) + 1, clipBottom);
+  if (candidateRight <= candidateLeft || candidateBottom <= candidateTop) return result;
+  const candidateTx0 = Math.max(0, Math.floor(candidateLeft / tileSize));
+  const candidateTy0 = Math.max(0, Math.floor(candidateTop / tileSize));
+  const candidateTx1 = Math.min(columns - 1, Math.floor((candidateRight - 1) / tileSize));
+  const candidateTy1 = Math.min(rows - 1, Math.floor((candidateBottom - 1) / tileSize));
+  const candidateTileCount = (candidateTx1 - candidateTx0 + 1) * (candidateTy1 - candidateTy0 + 1);
+
   const addRegion = (left, top, right, bottom) => {
+    if (result.size >= candidateTileCount) return;
     left = Math.max(Math.floor(left), clipLeft);
     top = Math.max(Math.floor(top), clipTop);
     right = Math.min(Math.ceil(right) + 1, clipRight);
@@ -273,7 +286,8 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
   const addLine = (x0, y0, x1, y1) => {
     const distance = Math.hypot(x1 - x0, y1 - y0);
     if (!Number.isFinite(distance) || distance === 0) return;
-    const steps = Math.max(1, Math.ceil(distance / (tileSize / 3)));
+    const stepLength = Math.max(tileSize / 3, Math.min(2 * pad, Math.max(shape.w, shape.h)));
+    const steps = Math.max(1, Math.ceil(distance / stepLength));
     let previousX = x0, previousY = y0;
     for (let index = 1; index <= steps; index++) {
       const t = index / steps;
@@ -292,7 +306,7 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
 
   const addArc = (cx, cy, rx, ry, start, end) => {
     const maxRadius = Math.max(rx, ry);
-    const sagitta = Math.max(0.25, Math.min(2, pad * 0.5));
+    const sagitta = arcSagitta;
     const maxStep = maxRadius > 0
       ? Math.min(Math.PI / 4, Math.sqrt(8 * sagitta / maxRadius))
       : Math.PI / 4;
@@ -396,19 +410,36 @@ function releaseRectangleScratch() {
 // Compare the exact source-over result on a scratch surface before mutating the
 // document. Identical pixels are skipped, so drawing the same opaque contour
 // twice does not create an empty Undo entry or invalidate document caches.
-function rectangleTileWouldChange(layerCtx, scratchCanvas, tile) {
+function rectangleTileWouldChange(layerCtx, scratchCanvas, tile, color, scratchPixels) {
   const before = layerCtx.getImageData(
     tile.x + tile.roiX,
     tile.y + tile.roiY,
     tile.roiW,
     tile.roiH,
   );
+  const original = before.data;
+  const source = scratchPixels?.data;
+  if (color?.[3] === 255 && source && source.length === original.length) {
+    let canCompareDirectly = true;
+    for (let index = 0; index < source.length; index += 4) {
+      const alpha = source[index + 3];
+      if (alpha === 0) continue;
+      if (alpha !== 255) {
+        canCompareDirectly = false;
+        break;
+      }
+      if (source[index] !== original[index] ||
+          source[index + 1] !== original[index + 1] ||
+          source[index + 2] !== original[index + 2] ||
+          source[index + 3] !== original[index + 3]) return true;
+    }
+    if (canCompareDirectly) return false;
+  }
+
   let comparison;
   try {
     comparison = getRectangleCompareScratch();
   } catch (error) {
-    // The comparison surface is an optimization, not a prerequisite for
-    // drawing. Under memory pressure, preserve drawing functionality.
     console.warn('Сравнение пикселей прямоугольника недоступно; операция будет продолжена:', error);
     return true;
   }
@@ -418,7 +449,6 @@ function rectangleTileWouldChange(layerCtx, scratchCanvas, tile) {
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, HISTORY_TILE_SIZE, HISTORY_TILE_SIZE);
   ctx.putImageData(before, 0, 0);
   ctx.drawImage(
     scratchCanvas,
@@ -427,7 +457,6 @@ function rectangleTileWouldChange(layerCtx, scratchCanvas, tile) {
   );
 
   const after = ctx.getImageData(0, 0, tile.roiW, tile.roiH).data;
-  const original = before.data;
   if (after.length !== original.length) return true;
   for (let index = 0; index < after.length; index++) {
     if (after[index] !== original[index]) return true;
@@ -611,9 +640,9 @@ function renderRectangleScratchTile(scratchCtx, shape, gesture, tile) {
 
   const roi = scratchCtx.getImageData(tile.roiX, tile.roiY, tile.roiW, tile.roiH);
   const mask = state.selection?.type === 'mask' ? state.selection : null;
-  if (!makeRectanglePixelsCrisp(roi, gesture.color, mask, tile.x + tile.roiX, tile.y + tile.roiY)) return false;
+  if (!makeRectanglePixelsCrisp(roi, gesture.color, mask, tile.x + tile.roiX, tile.y + tile.roiY)) return null;
   scratchCtx.putImageData(roi, tile.roiX, tile.roiY);
-  return true;
+  return roi;
 }
 
 
@@ -641,19 +670,16 @@ function drawRectangleOnLayer(gesture) {
     const scratch = getRectangleScratch();
     layerCtx.save();
     try {
-      // LayerSurfaceContext is shared. Never inherit a transform, alpha or
-      // composite mode from a preceding document operation.
       layerCtx.setTransform(1, 0, 0, 1, 0, 0);
       layerCtx.globalAlpha = 1;
       layerCtx.globalCompositeOperation = 'source-over';
       layerCtx.imageSmoothingEnabled = false;
 
       for (const tile of candidates.values()) {
-        if (!renderRectangleScratchTile(scratch.ctx, shape, gesture, tile)) continue;
-        if (!rectangleTileWouldChange(layerCtx, scratch.canvas, tile)) continue;
+        const scratchPixels = renderRectangleScratchTile(scratch.ctx, shape, gesture, tile);
+        if (!scratchPixels) continue;
+        if (!rectangleTileWouldChange(layerCtx, scratch.canvas, tile, gesture.color, scratchPixels)) continue;
 
-        // A no-op is rejected before creating a document transaction. For a
-        // real mutation, capture and journal the complete history tile first.
         if (!transaction) transaction = beginDocumentMutation();
         transaction.captureTile(layer, tile.x, tile.y, tile.w, tile.h);
         transaction.markLayerDirty(layer, {
@@ -663,8 +689,6 @@ function drawRectangleOnLayer(gesture) {
           h: tile.roiH,
         }, { invalidate: false });
 
-        // Copy only the affected ROI. Pixels outside it are deliberately not
-        // allowed to leak from the temporary raster surface into the layer.
         layerCtx.drawImage(
           scratch.canvas,
           tile.roiX, tile.roiY, tile.roiW, tile.roiH,
@@ -687,24 +711,45 @@ function drawRectangleOnLayer(gesture) {
     for (const rect of dirtyRects) invalidateCompositeRect(rect);
     invalidateFill();
     runDocumentMutation(transaction, () => pushHistory());
-    transaction.commit();
-    updateInfo();
-    renderBase();
-    renderOverlay();
-    return true;
+    transaction.commit({ markRevision: false });
   } catch (error) {
-    if (transaction) {
+    let restored = true;
+    if (transaction && !transaction.settled) {
       try {
-        if (transaction.rollback() === false) setDocumentRecoveryRequired(true);
+        restored = transaction.rollback() !== false;
       } catch (rollbackError) {
         console.error('Не удалось откатить создание прямоугольника:', rollbackError);
-        setDocumentRecoveryRequired(true);
+        restored = false;
       }
+    }
+    if (!restored) {
+      try { setDocumentRecoveryRequired(true); } catch (_) {}
+      error.documentRecoveryRequired = true;
     }
     throw error;
   }
-}
 
+  const refreshFailures = [];
+  for (const [label, refresh] of [
+    ['информации документа', updateInfo],
+    ['отображения поверхностей', renderOverlay],
+  ]) {
+    try {
+      refresh();
+    } catch (error) {
+      refreshFailures.push({ label, error });
+      console.error(`Не удалось обновить ${label} после создания прямоугольника:`, error);
+    }
+  }
+  if (refreshFailures.length) {
+    try {
+      showOperationError('Прямоугольник создан, но интерфейс обновился не полностью. Повторите обновление отображения.');
+    } catch (error) {
+      console.error('Не удалось сообщить об ошибке обновления интерфейса прямоугольника:', error);
+    }
+  }
+  return true;
+}
 
 function cancelRectangleGesture() {
   if (!rectangleGesture) return false;
@@ -733,7 +778,9 @@ function finishRectangleGesture(event = null) {
     drawRectangleOnLayer(gesture);
   } catch (error) {
     console.error('Не удалось создать прямоугольник:', error);
-    showOperationError('Не удалось создать прямоугольник. Предыдущее состояние документа восстановлено.');
+    showOperationError(error.documentRecoveryRequired
+      ? 'Не удалось создать прямоугольник и полностью восстановить документ. Сохраните доступную версию проекта и перезагрузите редактор.'
+      : 'Не удалось создать прямоугольник. Предыдущее состояние документа восстановлено.');
   }
   updateCursor();
   return true;

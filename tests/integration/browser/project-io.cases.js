@@ -1049,9 +1049,11 @@ module.exports = [
   },
   {
     name: 'project export locks new edits until completion and releases the lock after errors',
+    freshPage: true,
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(32, 32, '00000000');
+        state.view = { x: 180, y: 140, scale: 1 };
         const context = activeLayer().canvas.getContext('2d');
         context.fillStyle = 'rgb(120, 30, 60)';
         context.fillRect(3, 4, 4, 4);
@@ -1064,6 +1066,7 @@ module.exports = [
         const entered = new Promise(resolve => { enteredResolve = resolve; });
         const gate = new Promise(resolve => { releaseResolve = resolve; });
         let savedFileBlob = null;
+        let savePromise = null;
         canvasToBlob = async (...args) => {
           enteredResolve();
           await gate;
@@ -1073,14 +1076,19 @@ module.exports = [
         showOperationError = () => {};
         console.error = () => {};
         try {
-          const savePromise = saveProject();
+          savePromise = saveProject();
           await entered;
           const historyLength = state.history.length;
           const layerCount = state.layers.length;
           const nameElement = document.querySelector('#layerList .layerItem .name');
           const renameStarted = beginRename(activeLayer(), nameElement);
           layerAction('add');
-          const bounds = getDocumentClientRect().documentBounds;
+          refreshCanvasRect();
+          const documentRect = getDocumentClientRect();
+          if (!documentRect?.documentBounds) {
+            throw new Error('The canvas viewport has no usable document bounds while project export is locked.');
+          }
+          const bounds = documentRect.documentBounds;
           __sendPointer(viewCanvas, 'pointerdown', bounds.left + 10, bounds.top + 10, 2402, 0);
           __sendPointer(document, 'pointerup', bounds.left + 10, bounds.top + 10, 2402, 0);
           const editBlocked = !renameStarted && !drawing && state.layers.length === layerCount && state.history.length === historyLength;
@@ -1097,6 +1105,10 @@ module.exports = [
           const editingResumed = state.layers.length === layerCountBeforeNewEdit + 1;
           return { editBlocked, successReleased, failureReleased, editingResumed };
         } finally {
+          releaseResolve();
+          if (savePromise) {
+            try { await savePromise; } catch (_) {}
+          }
           canvasToBlob = originalCanvasToBlob;
           onTestFileSaved = originalSavedFileObserver;
           showOperationError = originalError;

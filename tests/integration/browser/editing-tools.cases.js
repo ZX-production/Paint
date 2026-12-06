@@ -5443,6 +5443,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
         state.floating = { x: 10, y: 10, w: 8, h: 8, angle: 0, layerIndex: state.activeLayer, canvas, mask: null };
         state.selection = { type: 'rect', x: 10, y: 10, w: 8, h: 8 };
         const before = state.historyIndex;
+        refreshCanvasRect();
         const point = (x, y) => [viewCanvasRect.left + state.view.x + x, viewCanvasRect.top + state.view.y + y];
         const [clickX, clickY] = point(12, 12);
         __sendPointer(viewCanvas, 'pointerdown', clickX, clickY, 99141, 0);
@@ -5783,6 +5784,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
         const originalLift = liftSelectionAsync;
         liftSelectionAsync = () => new Promise(resolve => { resolveLift = resolve; });
         const pointerId = 9931;
+        refreshCanvasRect();
         const startX = viewCanvasRect.left + state.view.x + 10;
         const startY = viewCanvasRect.top + state.view.y + 15;
         const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId, pointerType: 'mouse', button: 0, buttons: 1, clientX: startX, clientY: startY });

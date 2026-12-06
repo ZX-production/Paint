@@ -2446,6 +2446,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'project file-write failure reports an error and releases the saving lock',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -2453,6 +2454,7 @@ module.exports = [
         const originalError = showOperationError;
         const originalConsoleError = console.error;
         const errors = [];
+        const startedWithSavingLock = savingProject;
         let abortCalls = 0;
         window.showSaveFilePicker = async () => ({
           name: 'canvas.paint',
@@ -2471,9 +2473,10 @@ module.exports = [
           if (pickerDescriptor) Object.defineProperty(window, 'showSaveFilePicker', pickerDescriptor);
           else delete window.showSaveFilePicker;
         }
-        return { errors, saving: savingProject, abortCalls };
+        return { errors, saving: savingProject, abortCalls, startedWithSavingLock };
       })()`);
-      assert.equal(result.errors.length, 1);
+      assert.equal(result.startedWithSavingLock, false, `The save-failure test must start unlocked: ${JSON.stringify(result)}`);
+      assert.equal(result.errors.length, 1, `The simulated disk failure must be reported: ${JSON.stringify(result)}`);
       assert.equal(result.abortCalls, 1);
       assert.match(result.errors[0], /Не удалось передать данные проекта \.paint в выбранный файл/);
       assert.equal(result.saving, false);

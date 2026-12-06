@@ -125,7 +125,7 @@ module.exports = [
         if (icon) { icon.title = 'Устаревшая подсказка вложенной иконки'; setStaticIcon(icon, icon.dataset.icon); }
         const act = name => document.querySelector('[data-act="' + name + '"]');
         return {
-          tools: Object.fromEntries(['arrow', 'select', 'wand', 'colors', 'stylus', 'text'].map(name => [name, {
+          tools: Object.fromEntries(['arrow', 'select', 'wand', 'colors', 'stylus', 'rectangle', 'text'].map(name => [name, {
             title: tool(name)?.title || '',
             label: tool(name)?.getAttribute('aria-label') || '',
             shortcuts: tool(name)?.getAttribute('aria-keyshortcuts') || '',
@@ -153,11 +153,12 @@ module.exports = [
       assert.match(result.tools.wand.title, /активного слоя/i);
       assert.match(result.tools.colors.title, /Ctrl\/Cmd\+ЛКМ\/ПКМ.*видимого изображения/i);
       assert.match(result.tools.stylus.title, /основной цвет.*вторичный/i);
+      assert.match(result.tools.rectangle.title, /Прямоугольник/i);
       assert.match(result.tools.text.title, /Shift\+Enter.*новая строка/i);
       for (const [name, item] of Object.entries(result.tools)) {
         assert.equal(item.iconTitle, null, `${name} decorative icon must not have a competing native tooltip`);
         assert.ok(item.label.trim());
-        assert.equal(item.shortcuts, String({ arrow: 1, select: 2, wand: 3, colors: 4, stylus: 5, text: 6 }[name]));
+        assert.equal(item.shortcuts, String({ arrow: 1, select: 2, wand: 3, colors: 4, stylus: 5, rectangle: 6, text: 7 }[name]));
       }
       assert.match(result.saveTitle, /PNG.*Ctrl\/Cmd\+S/);
       assert.match(result.saveProjectTitle, /проект.*Ctrl\/Cmd\+Shift\+S/i);

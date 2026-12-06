@@ -609,7 +609,7 @@ module.exports = [
       assert.equal(keyboardBorder.activeIndex, '2');
       assert.equal(keyboardBorder.activeFocusVisible, true);
       assert.equal(keyboardBorder.activeOutlineStyle, 'none');
-      assert.equal(keyboardBorder.activeOutlineWidth, '0px');
+      assert.equal(keyboardBorder.activeBorder, 'block');
       assert.notEqual(keyboardBorder.activeBorder, 'none');
       assert.equal(keyboardBorder.hoveredBorder, 'none');
       assert.equal(keyboardBorder.keyboardMode, true);

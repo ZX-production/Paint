@@ -2623,6 +2623,9 @@ module.exports = [
     run: async browser => {
       await browser.evaluate(`(() => {
         initCanvas(320, 220, '00000000');
+        // Paste offset is being tested without the independent grid-snap preference.
+        state.gridEnabled = false;
+        state.gridSize = 1;
         state.view = { x: 180, y: 140, scale: 2 };
         setTool('arrow');
         const bounds = getDocumentClientRect().documentBounds;

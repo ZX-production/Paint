@@ -1,0 +1,951 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "brush-drawing",
+      "title": "Рисование кистью и обработка штрихов",
+      "purpose": "Создание мазков, очередь ввода, альфа-канал, отмена и корректная фиксация штриха.",
+      "unit": [
+        "tests/unit/pixel-core.test.js",
+        "tests/unit/history.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/real-input.cases.js",
+          "name": "trusted Chromium mouse drag creates a real brush stroke and reports held-button state"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "brush input modifies real Canvas pixels and keyboard undo/redo restore them"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "brush preserves partial alpha and writes across tile boundaries"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "batched brush processing drains a densely sampled input queue without losing its endpoint"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "undo and redo stay aligned with restored pixels when history interface refresh throws"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "keyboard brush activation shows its cursor at the last pointer position and keeps the native cursor until a position is known"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "brush cursor uses a 2x2 checkerboard point below two screen pixels and exact geometry at and above the threshold"
+        }
+      ]
+    },
+    {
+      "id": "selection-transform",
+      "title": "Выделение, маски и трансформации",
+      "purpose": "Создание и комбинирование выделений, перемещение, вращение, изменение размера и фиксация масок.",
+      "unit": [
+        "tests/unit/pixel-core.test.js",
+        "tests/unit/history.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/real-input.cases.js",
+          "name": "trusted Chromium mouse drag creates and commits a rectangular selection"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "selection replace, add, subtract, intersect and invert produce exact pixel sets"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "lift, commit and crop retain exact pixels and are reversible"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "arrow tool shows a hand only over an existing movable selection or floating object"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "floating selection outline geometry is reused while translating and rotating the selection"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "rectangular selection keeps simple unions and edge-strip differences geometric and treats a zero-size intersect gesture as a no-op"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "dense and sparse selection mask counts remain exact through boolean edits, cloning and canvas resizing"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "repeated select-all does not add duplicate history entries for full rectangles or masks"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "undo and redo restore canvas-resize view compensation while preserving later zoom and pan"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "undo and redo restore image-import canvas-centering compensation"
+        },
+        {
+          "file": "tests/integration/browser/real-input.cases.js",
+          "name": "trusted Alt and right-Alt selection gestures preserve an empty selection and its redo branch"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "rectangular Subtract and Intersect without a base remain empty and preserve the redo branch"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "rectangular Add and Invert without a base create the incoming selection"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "rectangular selection resize rebases across zoom and keeps the flipped handle attached"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "rectangular selection resize applies the final pointerup coordinates without a pointermove"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "identical selection replacements and clipped resize no-ops preserve the redo branch"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "empty rectangle intersections and subtractions block all pixels and remain stable through history and resize"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "empty selections do not animate or show selection-bound handles and do not allow arrow-tool movement or painting"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "canvas resize handles remain interactive with an empty selection mask"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "floating movement starts its transaction only after movement and ends when its initiating mouse button is released"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "mask selection lift completes when its initiating mouse button is released while another button remains pressed"
+        },
+        {
+          "file": "tests/integration/browser/real-input.cases.js",
+          "name": "rectangular selection finishes on mouseup of its initiating button while another mouse button remains held"
+        },
+        {
+          "file": "tests/integration/browser/real-input.cases.js",
+          "name": "pending rectangular selection ends or cancels on mouseup of its initiating button outside the canvas"
+        },
+        {
+          "file": "tests/integration/browser/real-input.cases.js",
+          "name": "degenerate rectangular selection drags preserve the base while an actual click still clears replace selection"
+        },
+        {
+          "file": "tests/integration/browser/real-input.cases.js",
+          "name": "rectangular selection finishes when pointermove reports that its initiating mouse button is no longer held"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "floating resize applies the final pointerup coordinates without an intermediate pointermove"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "floating rotation applies the final pointerup coordinates without an intermediate pointermove"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "floating resize applies the final coordinates when pointermove reports the initiating button released"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "selection marching ants remain visible while outline cache is being built"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "highly fragmented isolated-pixel selection outlines build without per-edge graph allocation"
+        }
+      ]
+    },
+    {
+      "id": "fill-wand-pixel-ops",
+      "title": "Заливка, волшебная палочка и пиксельные операции",
+      "purpose": "Flood fill, выбор связных областей, отмена длительных операций и точность пиксельных результатов.",
+      "unit": [
+        "tests/unit/pixel-core.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "fill and wand use cooperative main-thread processing without constructing a Worker"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "flood fill and sensitivity re-fill preserve masks cropped from a nonzero selection origin"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "large fill and wand yield, cancel atomically and recover on the main thread"
+        },
+        {
+          "file": "tests/integration/browser/document-storage.cases.js",
+          "name": "large non-uniform connected regions preserve exact wand and fill results"
+        },
+        {
+          "file": "tests/integration/browser/document-storage.cases.js",
+          "name": "color fill preserves partial alpha across full tiles, edge tiles, undo and redo"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "sensitivity re-fills reuse one history entry for contiguous and tiled execution and undo or redo once"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "cancelling a sensitivity checkpoint restores the original redo branch after an intervening history branch"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "sensitivity re-fill reads historical sparse tiles without materializing the layer canvas"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "sensitivity slider exposes an accessible keyboard control with single-tolerance precision"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "wand always samples only the active layer and exposes no alternate source or color model"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "partial-alpha sensitivity re-fill composites over the historical tile instead of the previous fill"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "zero-alpha sensitivity re-fill restores the historical image and permits another re-fill"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "full-document sparse re-fill preserves the base color and only historical exception tiles"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "no-op fill leaves history untouched but retains a sensitivity-reapplicable operation"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "wand selection equality avoids duplicate history and promotes a no-op selection when sensitivity expands it"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "wand mask boolean operations process occupied tiles instead of the rectangle between distant selections"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "wand tile-based mask combination matches a pixel reference for dense and full-default sparse masks"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "two-level flood visits complete uniform LayerSurface tiles across a large document"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "two-level flood crosses non-uniform LayerSurface tiles only through connected matching boundary pixels"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "near-full implicit sparse flood masks preserve excluded pixels when applied to a layer"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "wand Subtract and Intersect without a base are no-ops while Add still creates a selection"
+        },
+        {
+          "file": "tests/integration/browser/real-input.cases.js",
+          "name": "trusted Alt and Ctrl wand clicks keep empty-base Subtract and Intersect empty while Shift Add creates a mask"
+        }
+      ]
+    },
+    {
+      "id": "layers-history",
+      "title": "Слои и история изменений",
+      "purpose": "Добавление, удаление, видимость и объединение слоёв; undo/redo и корректность снимков истории.",
+      "unit": [
+        "tests/unit/history.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "undo and redo toolbar actions preserve unavailable history and consume active text only for valid actions"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "undo and redo buttons track document recovery and saving locks and become available again"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "layer add, visibility toggle and keyboard activation update real layer state"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "merge-visible-layers composites visible pixels and preserves hidden layers"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "mouse side buttons trigger undo and redo without starting drawing or browser navigation"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "history snapshots share base-color maps and invalidate them when a surface base color changes"
+        }
+      ]
+    },
+    {
+      "id": "text-tool",
+      "title": "Текстовый инструмент",
+      "purpose": "Создание и редактирование текстовых полей, перенос строк, сегментация Unicode, перемещение и растеризация.",
+      "unit": [
+        "tests/unit/font-catalog.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text tool creates an editable field, rasterizes text to Canvas and supports undo/redo"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text rasterization preserves the selected color opacity with and without smoothing"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text rasterization skips pixel readback for smoothed text and rectangular selection clipping"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "long unbroken text wraps without quadratic prefix measurement or splitting grapheme clusters"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "non-breaking and narrow non-breaking spaces keep adjacent text together"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text fields preserve user zero-width spaces without an in-band empty-field sentinel"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "empty text field caret is vertically centered and remains aligned when text appears or is cleared"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text editor uses plaintext-only editing and strips rich HTML while preserving multiline text"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "native Intl.Segmenter keeps flags, modifiers, combining marks and joined emoji intact"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text wrapping reuses bounded width metrics and recent layouts by font, style and field width"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text wrapping reuses one cached Intl.Segmenter instance across grapheme operations"
+        },
+        {
+          "file": "tests/integration/browser/real-input.cases.js",
+          "name": "trusted Chromium mouse drag moves a text field through real pointer input"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "IME Enter confirms the active composition without committing the text field"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "IME Escape dismisses the active composition without cancelling the text field"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "large multiline text input grows to the Canvas layout height in one pass at every zoom level"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "font family and face changes grow the text field to the updated Canvas layout"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text editor and Canvas use the same safely quoted CSS font-family value"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "text editor and resize handles expose descriptive multiline and keyboard accessibility semantics"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "text field resize handles support keyboard resizing moving rotation and returning focus to the editor"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text field keyboard geometry controls use coarse movement and preserve minimum dimensions"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text move ignores other-button release and Escape rolls back only the active geometry drag"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text preview rotates before fixed rectangular and mask selection clipping and matches rasterization"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "text move resize and rotation rebase their pointer geometry when the canvas zoom changes mid-drag"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "Shift drag inside a text field selects text instead of moving the field"
+        }
+      ]
+    },
+    {
+      "id": "palette-tools-accessibility",
+      "title": "Палитра, панель инструментов и доступность интерфейса",
+      "purpose": "Состояния инструментов, названия и роли элементов, клавиатурная активация, диалоги и элементы палитры.",
+      "unit": [],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "toolbar commands and dynamically generated tool controls expose button names and states in the accessibility tree"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "palette swatches and layer controls expose named roles, selection and pressed states"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "palette uses one roving tab stop, retains accessible selection state and alpha previews without visual markers"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "palette numeric channels defer invalid values and normalize them when editing finishes"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "palette HEX input accepts strict RGB syntax without coercing invalid values or changing alpha"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "palette mouse interactions preserve active text editing focus content and history"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "fill and wand sensitivity controls explain channel comparison and wand selection modifiers"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "canvas setup dialog is correctly exposed and removed from the accessibility tree when closed"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "toolbar mouse and keyboard activation changes the actual application state"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "tool controller synchronizes selected controls and blocks switches during locked document states"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "sensitivity controls clamp adjustments and commit or cancel pointer drags cleanly"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "the currently selected toolbar tool is disabled, cannot be activated again and leaves other tools available"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "hovered buttons and clickable text use the exact #BFBFBF foreground color"
+        }
+      ]
+    },
+    {
+      "id": "fonts",
+      "title": "Каталог системных шрифтов",
+      "purpose": "Получение установленных шрифтов через актуальные API Chromium и корректное поведение при отказе в разрешении.",
+      "unit": [
+        "tests/unit/font-catalog.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "font picker enumerates unique system families on direct user interaction"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "font picker degrades gracefully when local-font permission is denied"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "font picker exposes a connected combobox and listbox with selected options"
+        }
+      ]
+    },
+    {
+      "id": "canvas-viewport-rendering",
+      "title": "Холст, масштабирование и композиция",
+      "purpose": "Отрисовка документа, масштабирование, композиция viewport, отображение сетки и привязка операций к её линиям.",
+      "unit": [
+        "tests/unit/pixel-core.test.js"
+      ],
+      "integration": [
+        "tests/integration/canvas-compat.test.js",
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "application startup creates a real editable document and accessible toolbar"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "rotated floating layer previews composite visible tiles before transforming to prevent interior grid seams"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "partial base redraw merges local changes and remains pixel-identical to a full viewport redraw"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "panning rebases incrementally after wheel zoom and zoom fit, and Escape preserves the current selection"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "middle-button pan applies the release position before ending while another mouse button remains held"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "canvas resize rebases its dimensions and origin when the viewport is zoomed mid-drag"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "panning switches to grabbing and restores the active tool cursor afterward"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "shared drag remains active when a secondary mouse button is released before the initiating button"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "shared drag ends on the initiating mouse button release while another button remains held"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "grid controls preserve an active text editor and its document history"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "rectangular grid selections preserve the exact outer canvas edges in every drag direction"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "brush cursor follows grid enablement and grid size changes without pointer movement"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "grid snapping applies to brush strokes, selections, floating moves, text placement, paste placement and crop bounds"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "grid snapping applies to color fill and wand seed coordinates"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "text field movement and resizing snap their geometry to the enabled grid"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "grid snapping keeps selection, floating resize and canvas resize bounds aligned"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "grid lines adapt their density at low zoom instead of disappearing"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "grid lines remain evenly spaced and crisp on the backing pixel grid at fractional zoom and HiDPI scale"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "canvas resize applies the final pointerup coordinates without an intermediate pointermove"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "offscreen base invalidations skip viewport redraw but flush stale composite tiles before later panning"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "marching ants backing dimensions are derived from integer physical bounds at fractional DPR"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "composite viewport build abandons and releases in-progress tiles when transient caches are cleared during allocation or drawing"
+        }
+      ]
+    },
+    {
+      "id": "sparse-storage-performance",
+      "title": "Разрежённое хранение и большие документы",
+      "purpose": "Тайловое хранение, большие координаты и маски, кеши, управление памятью и сложность операций.",
+      "unit": [
+        "tests/unit/pixel-core.test.js",
+        "tests/unit/history.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/document-storage.cases.js",
+          "name": "large uniform virtual surfaces keep constant-size base state and sparse transparent exceptions"
+        },
+        {
+          "file": "tests/integration/browser/document-storage.cases.js",
+          "name": "large transparent documents and empty layers allocate no pixel tiles"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "sparse surface rendering visits existing tiles instead of scanning a huge virtual grid"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "large rectangular mask operations stay proportional to their perimeter and preserve exact counts"
+        }
+      ]
+    },
+    {
+      "id": "clipboard",
+      "title": "Внутренний и системный буфер обмена",
+      "purpose": "Копирование, вырезание и вставка выделений, PNG-представление и маршрутизация текстовой вставки.",
+      "unit": [
+        "tests/unit/pixel-core.test.js"
+      ],
+      "integration": [
+        "tests/integration/canvas-compat.test.js",
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "copy, paste and sparse-mask cut preserve exact pixels and release the temporary canvas"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "clipboard image Blob decoding uses createImageBitmap without an HTML Image fallback"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "document-level paste events restore the internal clipboard without a focused sink"
+        }
+      ]
+    },
+    {
+      "id": "project-save-open",
+      "title": "Формат проекта, сохранение и открытие",
+      "purpose": "Сериализация проекта SFP6 с CRC32, потоковая запись через File System Access API, потоковый разбор метаданных и обратная совместимость с SFP1–SFP5.",
+      "unit": [
+        "tests/unit/project-serializer.test.js",
+        "tests/unit/project-writer.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js",
+        "tests/integration/opfs-exclusive.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "native project save and reopen preserve dimensions, layers, settings and actual pixels"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "project export locks new edits until completion and releases the lock after errors"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "legacy SFP1 and SFP2 projects are imported into sparse layer surfaces"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "a malformed project is rejected without replacing the current document"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "legacy project sensitivity percentages migrate to integer channel tolerance"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "project save fails clearly when File System Access API is unavailable without completing a file write"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "project toolbar save opens the picker without committing an active layer rename"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "canceling the project picker leaves an active layer rename uncommitted"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "save picker security failures explain browser access restrictions for both formats"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "project metadata parses each tile incrementally and applies base color independent of property order"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "the toolbar exposes two save actions and streams them through the native file picker"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "both save actions require File System Access API and never use an alternate save path"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "streaming PNG and SFP6 saves write sequentially, round-trip and detect file corruption"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "legacy SFP3 and SFP5 projects remain readable with binary tiles and base colors"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "exclusive native writers report a clear conflict when another File System Access API writer holds the selected file"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "PNG preparation and PAINT serializer validation finish before an exclusive file stream is opened"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "invalid PAINT snapshot is rejected before requesting an exclusive file stream"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "native save rejects a selected filename with the wrong extension before opening a file stream"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "native save accepts uppercase matching file extensions for both formats"
+        }
+      ]
+    },
+    {
+      "id": "image-import-png-export",
+      "title": "Импорт изображений и PNG-экспорт",
+      "purpose": "Декодирование изображений, lossless PNG с адаптивным выбором всех пяти фильтров, включая широкие сегментные строки с ограниченным объёмом памяти, пакетная обработка строк и потоковая запись через File System Access API. Проверка консервативного определения прозрачности PNG, WebP и BMP сопоставлением с альфа-каналом декодированных изображений.",
+      "unit": [
+        "tests/unit/project-writer.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js",
+        "tests/integration/canvas-compat.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "raster image import populates sparse tiles incrementally and omits transparent tiles"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "PNG export uses native CompressionStream and preserves exact pixels"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "PNG export yields during large layer and tile passes and keeps exact row pixels"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "PNG save writes a valid flattened image through the native file picker stream"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "PNG adaptive scanline filters preserve pixels and encode smooth gradients efficiently"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "PNG save requested during a pending pixel operation waits and then writes the selected file"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "streaming PNG and SFP6 saves write sequentially, round-trip and detect file corruption"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "PNG opacity probing matches decoded alpha for RGB, grayscale, indexed and RGBA files"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "WebP opacity probing matches decoded alpha and validates VP8, VP8L and VP8X feature flags"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "BMP opacity probing only skips pixel checks for supported opaque 24-bit BI_RGB files"
+        }
+      ]
+    },
+    {
+      "id": "offline-file-open",
+      "title": "Автономный запуск и локальные ресурсы",
+      "purpose": "Проверка локальных ссылок, отсутствие сетевых зависимостей и открытие исходной страницы через file://.",
+      "unit": [],
+      "integration": [
+        "tests/integration/resources.test.js",
+        "tests/integration/file-open.test.js"
+      ],
+      "scenarios": []
+    },
+    {
+      "id": "lifecycle-cleanup",
+      "title": "Жизненный цикл и освобождение ресурсов",
+      "purpose": "Отмена операций при закрытии вкладки или потере фокуса, освобождение временных поверхностей и очистка состояния.",
+      "unit": [
+        "tests/unit/history.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/document-storage.cases.js",
+          "name": "memory pressure releases transient preview and text measurement canvases"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "pagehide cancels an active pixel operation and pageshow releases its state"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "drawing rolls back immediately when the window loses focus during asynchronous brush work"
+        }
+      ]
+    },
+    {
+      "id": "test-infrastructure",
+      "title": "Сама тестовая инфраструктура",
+      "purpose": "Воспроизводимый порядок, CDP-раннер, статический анализатор и проверки инструментов покрытия.",
+      "unit": [
+        "tests/unit/chromium.test.js",
+        "tests/unit/browser-order.test.js",
+        "tests/unit/static-analysis.test.js",
+        "tests/unit/coverage.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js",
+        "tests/integration/canvas-compat.test.js"
+      ],
+      "scenarios": []
+    },
+    {
+      "id": "layer-management",
+      "title": "Управление слоями",
+      "purpose": "Выбор и переупорядочивание слоёв, виртуализированный список, клавиатурная навигация и автоматические имена.",
+      "unit": [
+        "tests/unit/history.test.js"
+      ],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/layer-management.cases.js",
+          "name": "virtualized layer list keeps keyboard navigation when a focused row scrolls out of the rendered range"
+        },
+        {
+          "file": "tests/integration/browser/layer-management.cases.js",
+          "name": "virtualized layer rows expose their position and rename input has an accessible name"
+        },
+        {
+          "file": "tests/integration/browser/layer-management.cases.js",
+          "name": "clicking an active layer does not create or roll back a document mutation"
+        },
+        {
+          "file": "tests/integration/browser/layer-management.cases.js",
+          "name": "layer dragging creates its transaction only after an actual reorder and still records the new order"
+        },
+        {
+          "file": "tests/integration/browser/layer-management.cases.js",
+          "name": "cancelling an actual layer reorder restores the original stack and releases the gesture lock"
+        },
+        {
+          "file": "tests/integration/browser/layer-management.cases.js",
+          "name": "automatically generated layer and merge names remain unique after removals and merges"
+        },
+        {
+          "file": "tests/integration/browser/layer-management.cases.js",
+          "name": "mouse selection of a layer keeps keyboard focus on that row and restores arrow navigation"
+        },
+        {
+          "file": "tests/integration/browser/layer-management.cases.js",
+          "name": "structural layer changes reveal the active row and defer reveal until a hidden panel opens"
+        },
+        {
+          "file": "tests/integration/browser/layer-management.cases.js",
+          "name": "layer action controls expose and enforce their unavailable states for layer counts and document locks"
+        }
+      ]
+    },
+    {
+      "id": "new-canvas-creation",
+      "title": "Создание нового холста",
+      "purpose": "Параметры нового документа, валидация размеров и цвета, сохранение редактируемого текста при отмене и защита от повторной активации подтверждения.",
+      "unit": [],
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/new-canvas.cases.js",
+          "name": "the confirmation double-click cannot start a brush gesture on the new canvas"
+        },
+        {
+          "file": "tests/integration/browser/new-canvas.cases.js",
+          "name": "holding Enter through canvas creation cannot reactivate the new-canvas command"
+        },
+        {
+          "file": "tests/integration/browser/new-canvas.cases.js",
+          "name": "pasting a prefixed eight-digit RGBA value into canvas setup preserves all eight digits"
+        },
+        {
+          "file": "tests/integration/browser/new-canvas.cases.js",
+          "name": "canceling canvas setup preserves an active text field and restores its focus"
+        },
+        {
+          "file": "tests/integration/browser/new-canvas.cases.js",
+          "name": "canvas dimensions clear their custom validation state as soon as corrected"
+        }
+      ]
+    }
+  ]
+}

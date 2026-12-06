@@ -129,7 +129,7 @@ try {
     fs.writeFileSync(markdownPath, markdown);
     process.stdout.write(`Feature map generated: ${path.relative(root, markdownPath)} (${stats.featureCount} areas, ${stats.mappedScenarioCount} scenarios).\n`);
   } else if (mode === '--check') {
-    const current = fs.existsSync(markdownPath) ? fs.readFileSync(markdownPath, 'utf8') : '';
+    const current = (fs.existsSync(markdownPath) ? fs.readFileSync(markdownPath, 'utf8') : '').replace(/\r\n/g, '\n');
     if (current !== markdown) throw new Error('tests/FEATURE-MAP.md is out of date. Run: node tests/feature-map.mjs --write');
     process.stdout.write(`Feature map validated: ${stats.featureCount} areas, ${stats.mappedScenarioCount} scenarios across ${stats.browserCaseFileCount} browser modules.\n`);
   } else {

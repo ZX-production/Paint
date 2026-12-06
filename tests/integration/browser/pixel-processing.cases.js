@@ -1890,6 +1890,7 @@ module.exports = [
         const dense = createPackedMask(19, 3);
         const added = maskUpdateRect(dense, 3, 0, 13, 3, 'add');
         const removed = maskUpdateRect(dense, 6, 1, 9, 2, 'subtract');
+        dense.count = countMask(dense);
         const denseSpans = [];
         forEachMaskRowSpan(dense, 0, 0, 19, 3, true, (row, left, right) => {
           denseSpans.push([row, left, right]);

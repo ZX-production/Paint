@@ -502,10 +502,10 @@ function drawRectangleGesturePreview(ctx) {
     for (const tile of candidates.values()) {
       if (!renderRectangleScratchTile(scratch.ctx, shape, gesture, tile)) continue;
       ctx.drawImage(
-    scratch.canvas,
-    tile.roiX, tile.roiY, tile.roiW, tile.roiH,
-    tile.x + tile.roiX, tile.y + tile.roiY, tile.roiW, tile.roiH,
-  );
+        scratch.canvas,
+        tile.roiX, tile.roiY, tile.roiW, tile.roiH,
+        tile.x + tile.roiX, tile.y + tile.roiY, tile.roiW, tile.roiH,
+      );
     }
   } finally {
     ctx.restore();
@@ -517,10 +517,19 @@ function updateRectanglePreview(event) {
   if (!gesture) return;
   const point = rectanglePointFromEvent(event, true);
   if (!point) return;
-  gesture.current = point;
+
+  const square = Boolean(event.shiftKey);
+  const unchanged = gesture.previewInitialized === true &&
+    gesture.current.x === point.x &&
+    gesture.current.y === point.y &&
+    gesture.square === square;
   gesture.lastClientX = event.clientX;
   gesture.lastClientY = event.clientY;
-  gesture.square = Boolean(event.shiftKey);
+  if (unchanged) return;
+
+  gesture.current = point;
+  gesture.square = square;
+  gesture.previewInitialized = true;
   renderOverlay();
 }
 

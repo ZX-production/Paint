@@ -4696,7 +4696,7 @@ module.exports = [
           const progress = [];
           const stages = [];
           const prepared = await PngStreamExport.prepareFlattenedPng(snapshot, {
-            onProgress: (_stage, _message, value) => progress.push(value),
+            onProgress: event => progress.push(event.value),
             onStage: stage => stages.push(stage),
           });
           const chunks = [];

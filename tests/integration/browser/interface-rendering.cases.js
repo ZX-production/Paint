@@ -399,6 +399,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'rotated floating mask outlines only exterior contours without marching ants inside enclosed holes',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -451,6 +452,8 @@ module.exports = [
           reducedSame: JSON.stringify(reducedSolid) === JSON.stringify(reducedHole),
           islandEdgeCount: islandEdges.length,
           floatingReady,
+          floatingBuild: floatingCache.builder ? { rowsProcessed: floatingCache.rowsProcessed, segments: floatingCache.segments, done: floatingCache.builder.done } : null,
+          pageVisibility: document.visibilityState,
           normalReady,
           islandsReady,
           floatingOuterVisible: probe.isPointInStroke(floatingCache.path, 0, 16),
@@ -465,7 +468,7 @@ module.exports = [
       assert.ok(result.reducedSolidCount > 0);
       assert.equal(result.reducedSame, true);
       assert.equal(result.islandEdgeCount, 76);
-      assert.equal(result.floatingReady, true);
+      assert.equal(result.floatingReady, true, JSON.stringify(result));
       assert.equal(result.normalReady, true);
       assert.equal(result.islandsReady, true);
       assert.equal(result.floatingOuterVisible, true);

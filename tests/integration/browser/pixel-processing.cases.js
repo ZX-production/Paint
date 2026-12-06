@@ -2502,7 +2502,7 @@ module.exports = [
       assert.ok(documentTiles.some(([key, value]) => key === '1:1' && value === true));
       assert.deepEqual(result.spans, {
         selected: [[0, 0, 256], [0, 512, 520], [1, 0, 10], [1, 13, 520], [2, 0, 10], [2, 13, 520]],
-        unselected: [[0, 256, 520], [1, 10, 13], [2, 10, 13]],
+        unselected: [[0, 256, 512], [1, 10, 13], [2, 10, 13]],
         narrow: [[0, 0, 10], [1, 0, 10]],
         count: '74858',
       });

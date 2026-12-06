@@ -69,8 +69,8 @@ async function waitForDevToolsPort(portFile, {
   for (let attempt = 0; attempt < attempts; attempt++) {
     if (shouldAbort()) return null;
     try {
-      const firstLine = String(readFile(portFile)).split(/\\r?\\n/, 1)[0].trim();
-      if (/^\\d+$/.test(firstLine)) {
+      const firstLine = String(readFile(portFile)).split(/\r?\n/, 1)[0].trim();
+      if (/^\d+$/.test(firstLine)) {
         const port = Number(firstLine);
         if (Number.isSafeInteger(port) && port > 0 && port <= 65535) return port;
       }
@@ -508,8 +508,8 @@ class ChromiumSession {
       });
       if (!port) {
         if (spawnError) throw new Error(`Unable to start Chromium: ${spawnError.message}`);
-        if (child.exitCode !== null) throw new Error(`Chromium exited with code ${child.exitCode}.${chromiumStderr ? `\\n${chromiumStderr}` : ''}`);
-        throw new Error(`Chromium did not expose its DevTools endpoint.${chromiumStderr ? `\\n${chromiumStderr}` : ''}`);
+        if (child.exitCode !== null) throw new Error(`Chromium exited with code ${child.exitCode}.${chromiumStderr ? `\n${chromiumStderr}` : ''}`);
+        throw new Error(`Chromium did not expose its DevTools endpoint.${chromiumStderr ? `\n${chromiumStderr}` : ''}`);
       }
       let targets;
       let lastTargetError = null;

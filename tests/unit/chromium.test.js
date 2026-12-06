@@ -133,7 +133,7 @@ test('ChromiumSession.focusPage reports persistent focus failures with page diag
 });
 
 test('waitForDevToolsPort backs off while DevToolsActivePort is empty or partially written', async () => {
-  const contents = ['', 'not-ready', '41769\\n/devtools/browser/abc123\\n'];
+  const contents = ['', 'not-ready', '41769\n/devtools/browser/abc123\n'];
   const waits = [];
   const port = await waitForDevToolsPort('/temporary/DevToolsActivePort', {
     attempts: 5,
@@ -151,7 +151,7 @@ test('waitForDevToolsPort stops polling when Chromium exits and validates port b
   let waits = 0;
   const result = await waitForDevToolsPort('/temporary/DevToolsActivePort', {
     attempts: 10,
-    readFile() { reads++; return '0\\n'; },
+    readFile() { reads++; return '0\n'; },
     sleep: async () => { waits++; },
     shouldAbort: () => reads >= 2,
   });

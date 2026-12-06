@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 188. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 22.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 191. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 22.
 
 ## Рисование кистью и обработка штрихов
 
@@ -60,6 +60,7 @@
 - `tests/integration/browser/interface-rendering.cases.js` — highly fragmented isolated-pixel selection outlines build without per-edge graph allocation
 - `tests/integration/browser/pixel-processing.cases.js` — selection masks preserve packed byte boundaries and sparse tile-edge overrides
 - `tests/integration/browser/pixel-processing.cases.js` — sparse selection rectangle intersection preserves full defaults, tile-grid pruning and partial byte spans
+- `tests/integration/browser/pixel-processing.cases.js` — selection masks cover sparse linear ranges, dense row spans and majority rectangles across tile boundaries
 
 ## Прямоугольный инструмент и растеризация
 
@@ -292,6 +293,8 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/project-io.cases.js` — WebP opacity probing matches decoded alpha and validates VP8, VP8L and VP8X feature flags
 - `tests/integration/browser/project-io.cases.js` — BMP opacity probing only skips pixel checks for supported opaque 24-bit BI_RGB files
 - `tests/integration/browser/project-io.cases.js` — PNG preparation validates inputs, streams uniform pixels once and releases failed or consumed encoders
+- `tests/integration/browser/project-io.cases.js` — image imports preserve opaque tiles, omit transparent tiles and release cancelled partial imports
+- `tests/integration/browser/project-io.cases.js` — image canvas expansion preserves pixels, view compensation, cursor coordinates and optional history
 
 ## Автономный запуск и локальные ресурсы
 

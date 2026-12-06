@@ -2269,5 +2269,108 @@ module.exports = [
       assert.deepEqual(result.floodAbort, { name: 'AbortError', code: 'ABORT' });
     },
   },
+,
+
+  {
+    freshPage: true,
+    name: 'selection masks cover sparse linear ranges, dense row spans and majority rectangles across tile boundaries',
+    run: async browser => {
+      const result = await browser.evaluate(`(() => {
+        const sparse = createEmptySelectionMask(520, 270);
+        maskSetRange(sparse, 254 * 520 + 250, 257 * 520 + 10, true);
+        const afterSparseAdd = countMask(sparse);
+        maskSetRange(sparse, 255 * 520 + 250, 256 * 520 + 10, false);
+        const sparseSpans = [];
+        forEachMaskRowSpan(sparse, 0, 254, 520, 4, true,
+          (row, left, right) => sparseSpans.push([row, left, right]));
+
+        const dense = createPackedMask(19, 3);
+        maskSetSpan(dense, 0, 1, 18, true);
+        maskSetSpan(dense, 0, 5, 8, false);
+        const denseSpans = [];
+        forEachMaskRowSpan(dense, 0, 0, 19, 3, true,
+          (row, left, right) => denseSpans.push([row, left, right]));
+
+        const plain = { w: 4, h: 2, packed: false, data: new Uint8Array([0, 1, 1, 0, 1, 0, 0, 1]) };
+        const plainSpans = [];
+        forEachMaskRowSpan(plain, 0, 0, 4, 2, true,
+          (row, left, right) => plainSpans.push([row, left, right]));
+        const raw = new Uint8Array([0, 0, 0, 0]);
+        maskSetRange(raw, 0, 4, true);
+        maskSetRange(raw, 1, 3, false);
+
+        const majority = createEmptySelectionMask(520, 270);
+        const majorityDelta = maskUpdateRect(majority, 10, 10, 510, 260, 'add');
+        const majoritySpans = [];
+        forEachMaskRowSpan(majority, 0, 10, 520, 1, true,
+          (row, left, right) => majoritySpans.push([row, left, right]));
+
+        const huge = createPackedMask(100000000, 100000000);
+        let hugeRangeError = '';
+        try { maskSetRange(huge, 0, 1, true); } catch (error) { hugeRangeError = error.name; }
+
+        const packed = { w: 8, h: 1, packed: true, data: new Uint8Array([0b10000101]) };
+        return {
+          sparse: {
+            afterAdd: String(afterSparseAdd),
+            count: String(countMask(sparse)),
+            pixels: [
+              maskHasAt(sparse, 250, 254), maskHasAt(sparse, 519, 254),
+              maskHasAt(sparse, 0, 255), maskHasAt(sparse, 255, 255),
+              maskHasAt(sparse, 256, 255), maskHasAt(sparse, 0, 256),
+              maskHasAt(sparse, 10, 256), maskHasAt(sparse, 0, 257),
+              maskHasAt(sparse, 10, 257),
+            ],
+            spans: sparseSpans,
+          },
+          dense: { count: countMask(dense), spans: denseSpans },
+          plain: {
+            count: countMask(plain, 8),
+            has: [maskHas(plain, 0), maskHas(plain, 1), maskHas(plain, 7)],
+            spans: plainSpans,
+          },
+          raw: { count: countMask(raw, raw.length), has: [maskHas(raw, 0), maskHas(raw, 1), maskHas(raw, 3)] },
+          packed: [maskHas(packed, 0), maskHas(packed, 1), maskHas(packed, 2), maskHas(packed, 7)],
+          majority: {
+            delta: String(majorityDelta),
+            count: String(countMask(majority)),
+            full: majority.full,
+            pixels: [
+              maskHasAt(majority, 10, 10), maskHasAt(majority, 509, 259),
+              maskHasAt(majority, 9, 10), maskHasAt(majority, 510, 10),
+              maskHasAt(majority, 10, 9), maskHasAt(majority, 10, 260),
+            ],
+            spans: majoritySpans,
+          },
+          huge: { sparse: huge.sparse, count: String(countMask(huge)), rangeError: hugeRangeError },
+          invalidRangeThrows: (() => { try { maskSetRange(null, 0, 1, true); return false; } catch (error) { return error.name === 'Error'; } })(),
+        };
+      })()`);
+      assert.equal(result.sparse.afterAdd, '1320');
+      assert.equal(result.sparse.count, '1040');
+      assert.deepEqual(result.sparse.pixels, [true, true, true, false, false, false, true, true, false]);
+      assert.deepEqual(result.sparse.spans, [[0, 250, 520], [1, 0, 250], [2, 10, 520], [3, 0, 10]]);
+      assert.deepEqual(result.dense, {
+        count: 14,
+        spans: [[0, 1, 5], [0, 8, 18]],
+      });
+      assert.deepEqual(result.plain, {
+        count: 4,
+        has: [false, true, true],
+        spans: [[0, 1, 3], [1, 0, 1], [1, 3, 4]],
+      });
+      assert.deepEqual(result.raw, { count: 2, has: [true, false, true] });
+      assert.deepEqual(result.packed, [true, false, true, true]);
+      assert.deepEqual(result.majority, {
+        delta: '125000',
+        count: '125000',
+        full: true,
+        pixels: [true, true, false, false, false, false],
+        spans: [[0, 10, 510]],
+      });
+      assert.deepEqual(result.huge, { sparse: true, count: '0', rangeError: 'RangeError' });
+      assert.equal(result.invalidRangeThrows, true);
+    },
+  },
 
 ];

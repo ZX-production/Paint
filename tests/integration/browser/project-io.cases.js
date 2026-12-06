@@ -4461,5 +4461,205 @@ module.exports = [
       assert.equal(result.tilesAfterRelease, 0);
     },
   },
+,
+
+  {
+    freshPage: true,
+    name: 'image imports preserve opaque tiles, omit transparent tiles and release cancelled partial imports',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const source = document.createElement('canvas');
+        source.width = 300;
+        source.height = 260;
+        const transparent = await importRasterSourceToLayerSurface(source, 300, 260, beginDocumentLoadToken(), false);
+        const opaque = await importRasterSourceToLayerSurface(source, 300, 260, beginDocumentLoadToken(), true);
+
+        const manySource = document.createElement('canvas');
+        manySource.width = 1024;
+        manySource.height = 1024;
+        const progress = [];
+        let timerYielded = false;
+        const timer = setTimeout(() => { timerYielded = true; }, 0);
+        const many = await importRasterSourceToLayerSurface(
+          manySource, 1024, 1024, beginDocumentLoadToken(), false,
+          (processed, total) => progress.push([processed, total]),
+        );
+        clearTimeout(timer);
+
+        const originalCreateLayerSurface = createLayerSurface;
+        let cancelledSurface = null;
+        createLayerSurface = (...args) => {
+          cancelledSurface = originalCreateLayerSurface(...args);
+          return cancelledSurface;
+        };
+        const cancelToken = beginDocumentLoadToken();
+        let cancelTriggered = false;
+        let cancellation = null;
+        try {
+          await importRasterSourceToLayerSurface(source, 300, 260, cancelToken, true, processed => {
+            if (processed === 1) cancelTriggered = cancelDocumentLoadToken(cancelToken);
+          });
+        } catch (error) {
+          cancellation = { name: error.name, code: error.code };
+        } finally {
+          createLayerSurface = originalCreateLayerSurface;
+        }
+
+        const originalCreateObjectUrl = URL.revokeObjectURL;
+        const revoked = [];
+        URL.revokeObjectURL = url => revoked.push(url);
+        const image = { onload() {}, onerror() {}, src: 'blob:dispose-image' };
+        const disposable = { image, objectUrl: 'blob:dispose-image' };
+        disposeImageOpenOperation(disposable);
+        const activeImage = { onload() {}, onerror() {}, src: 'blob:cancel-image' };
+        let superseded = null;
+        activeImageOpen = {
+          image: activeImage,
+          objectUrl: 'blob:cancel-image',
+          cancelled: false,
+          rejectCancellation(error) { superseded = { name: error.name, code: error.code }; },
+        };
+        cancelActiveImageOpen();
+        cancelActiveImageOpen();
+        URL.revokeObjectURL = originalCreateObjectUrl;
+
+        const removalErrors = [];
+        const originalConsoleError = console.error;
+        const fakeSurface = {
+          tiles: new Map([['0:0', { tx: 0, ty: 0 }], ['1:0', { tx: 1, ty: 0 }]]),
+          removeTile(tx, ty) {
+            if (tx === 0) throw new Error('injected tile release failure');
+            this.tiles.delete(tx + ':' + ty);
+          },
+        };
+        console.error = message => removalErrors.push(String(message));
+        try { releaseImportedImageSurface(fakeSurface); }
+        finally { console.error = originalConsoleError; }
+
+        return {
+          transparent: { tileCount: transparent.tiles.size, revision: transparent.revision },
+          opaque: { tileCount: opaque.tiles.size, keys: [...opaque.tiles.keys()].sort(), revision: opaque.revision },
+          many: { tileCount: many.tiles.size, progress: [progress.length, progress[11], progress.at(-1)], timerYielded },
+          cancelled: {
+            cancelTriggered,
+            error: cancellation,
+            tilesAfterRollback: cancelledSurface?.tiles?.size ?? -1,
+          },
+          disposed: {
+            image: disposable.image,
+            objectUrl: disposable.objectUrl,
+            handlers: [image.onload, image.onerror],
+            src: image.src,
+          },
+          cancelledActive: {
+            active: activeImageOpen === null,
+            cancelled: activeImage.src === '',
+            handlers: [activeImage.onload, activeImage.onerror],
+            rejected: superseded,
+          },
+          revoked,
+          partialRelease: {
+            remaining: fakeSurface.tiles.size,
+            errors: removalErrors.length,
+          },
+        };
+      })()`);
+      assert.deepEqual(result.transparent, { tileCount: 0, revision: 0 });
+      assert.deepEqual(result.opaque, {
+        tileCount: 4,
+        keys: ['0:0', '0:1', '1:0', '1:1'],
+        revision: 1,
+      });
+      assert.equal(result.many.tileCount, 0);
+      assert.equal(result.many.progress[0], 16);
+      assert.deepEqual(result.many.progress[1], [12, 16]);
+      assert.deepEqual(result.many.progress[2], [16, 16]);
+      assert.equal(result.many.timerYielded, true);
+      assert.deepEqual(result.cancelled, {
+        cancelTriggered: true,
+        error: { name: 'AbortError', code: 'DOCUMENT_LOAD_CANCELLED' },
+        tilesAfterRollback: 0,
+      });
+      assert.deepEqual(result.disposed, {
+        image: null,
+        objectUrl: null,
+        handlers: [null, null],
+        src: '',
+      });
+      assert.deepEqual(result.cancelledActive, {
+        active: true,
+        cancelled: true,
+        handlers: [null, null],
+        rejected: { name: 'AbortError', code: 'DOCUMENT_LOAD_SUPERSEDED' },
+      });
+      assert.deepEqual(result.revoked, ['blob:dispose-image', 'blob:cancel-image']);
+      assert.deepEqual(result.partialRelease, { remaining: 1, errors: 1 });
+    },
+  },
+  {
+    freshPage: true,
+    name: 'image canvas expansion preserves pixels, view compensation, cursor coordinates and optional history',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        initCanvas(4, 4, '00000000');
+        const context = activeLayer().canvas.getContext('2d');
+        context.fillStyle = '#e02030';
+        context.fillRect(0, 0, 1, 1);
+        state.view = { x: 100, y: 80, scale: 2 };
+        lastCursorCanvas = { x: 1, y: 2 };
+        const historyBefore = state.historyIndex;
+        const firstResult = await transformCanvasForImage(8, 6, false);
+        const first = {
+          dimensions: [state.canvasW, state.canvasH],
+          view: { ...state.view },
+          compensation: [state.historyViewCompensationX, state.historyViewCompensationY],
+          cursor: { ...lastCursorCanvas },
+          pixel: Array.from(activeLayer().canvas.getContext('2d').getImageData(2, 1, 1, 1).data),
+          historyIndex: state.historyIndex,
+        };
+        const secondResult = await transformCanvasForImage(10, 8, true);
+        const second = {
+          dimensions: [state.canvasW, state.canvasH],
+          view: { ...state.view },
+          compensation: [state.historyViewCompensationX, state.historyViewCompensationY],
+          cursor: { ...lastCursorCanvas },
+          pixel: Array.from(activeLayer().canvas.getContext('2d').getImageData(3, 2, 1, 1).data),
+          historyIndex: state.historyIndex,
+        };
+        const noOpHistory = state.historyIndex;
+        const noOp = await transformCanvasForImage(10, 8, true);
+        state.selection = null;
+        const fullSelection = selectionBounds();
+        state.selection = { type: 'rect', x: -0.8, y: 2.2, w: 0.2, h: 1.1 };
+        const rectangleSelection = selectionBounds();
+        state.selection = createEmptySelectionMask(state.canvasW, state.canvasH);
+        const emptyMaskSelection = selectionBounds();
+        return {
+          historyBefore, firstResult, first, secondResult, second,
+          noOp, noOpHistory, historyAfterNoOp: state.historyIndex,
+          fullSelection, rectangleSelection, emptyMaskSelection,
+        };
+      })()`);
+      assert.deepEqual(result.first.dimensions, [8, 6]);
+      assert.deepEqual(result.first.view, { x: 96, y: 78, scale: 2 });
+      assert.deepEqual(result.first.compensation, [-2, -1]);
+      assert.deepEqual(result.first.cursor, { x: 3, y: 3 });
+      assert.deepEqual(result.first.pixel, [224, 32, 48, 255]);
+      assert.equal(result.first.historyIndex, result.historyBefore);
+      assert.deepEqual(result.second.dimensions, [10, 8]);
+      assert.deepEqual(result.second.view, { x: 94, y: 76, scale: 2 });
+      assert.deepEqual(result.second.compensation, [-3, -2]);
+      assert.deepEqual(result.second.cursor, { x: 4, y: 4 });
+      assert.deepEqual(result.second.pixel, [224, 32, 48, 255]);
+      assert.ok(result.second.historyIndex > result.first.historyIndex);
+      assert.equal(result.noOp, false);
+      assert.equal(result.noOpHistory, result.historyAfterNoOp);
+      assert.equal(result.secondResult, true);
+      assert.equal(result.firstResult, true);
+      assert.deepEqual(result.fullSelection, { x: 0, y: 0, w: 10, h: 8, mask: null });
+      assert.deepEqual(result.rectangleSelection, { x: -1, y: 2, w: 1, h: 2, mask: null });
+      assert.equal(result.emptyMaskSelection, null);
+    },
+  },
 
 ];

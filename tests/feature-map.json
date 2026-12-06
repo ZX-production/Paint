@@ -183,6 +183,10 @@
         {
           "file": "tests/integration/browser/pixel-processing.cases.js",
           "name": "sparse selection rectangle intersection preserves full defaults, tile-grid pruning and partial byte spans"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "selection masks cover sparse linear ranges, dense row spans and majority rectangles across tile boundaries"
         }
       ]
     },
@@ -865,6 +869,14 @@
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "PNG preparation validates inputs, streams uniform pixels once and releases failed or consumed encoders"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "image imports preserve opaque tiles, omit transparent tiles and release cancelled partial imports"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "image canvas expansion preserves pixels, view compensation, cursor coordinates and optional history"
         }
       ]
     },

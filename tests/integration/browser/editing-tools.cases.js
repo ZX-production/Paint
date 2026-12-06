@@ -808,11 +808,13 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'each destination pixel receives brush opacity only once per pointer stroke for both mouse buttons',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(80, 48, '00000000');
         state.view = { x: 220, y: 160, scale: 1 };
+        refreshCanvasRect();
         state.primary = [240, 20, 30, 96];
         state.secondary = [20, 80, 220, 128];
         state.stylusSize = 5;
@@ -1004,6 +1006,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'copy, paste and sparse-mask cut preserve exact pixels and release the temporary canvas',
     run: async browser => {
       const copied = await browser.evaluate(`(async () => {

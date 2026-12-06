@@ -1,0 +1,24 @@
+name: Rectangle tool regression tests
+
+on:
+  push:
+    branches:
+      - main
+      - fix/rectangle-tool-correctness
+  pull_request:
+
+jobs:
+  rectangle-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check js/core.js
+          node --check js/tools/rectangle.js
+          node --check tests/rectangle.test.cjs
+      - name: Run rectangle tool tests
+        run: node --test tests/rectangle.test.cjs

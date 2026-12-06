@@ -21,6 +21,7 @@
     "test:coverage": "node tests/run-coverage.js",
     "test:coverage:report": "node tests/coverage-report.mjs",
     "test:coverage:baseline": "node tests/coverage-baseline.mjs --write",
+    "test:coverage:baseline:print": "node tests/coverage-baseline.mjs --print",
     "test:coverage:check": "node tests/coverage-baseline.mjs --check",
     "test:windows-browser": "node --test --test-concurrency=1 tests/integration/file-open.test.js"
   }

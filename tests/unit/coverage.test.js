@@ -135,20 +135,70 @@ test('coverage baseline captures aggregate and per-module statement metrics', as
   assert.equal(baseline.modules[0].percent, 90);
 });
 
-test('coverage ratchet allows small noise but rejects material total and module regressions', async () => {
+test('coverage ratchet keeps the total baseline and limits per-module regression', async () => {
   const { createCoverageBaseline, compareCoverage } = await baselineModule;
   const baseline = createCoverageBaseline(baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70]]));
-  const smallDrop = compareCoverage(baselineSummary(79.2, [['js/core.js', 88], ['js/io.js', 69]]), baseline);
-  assert.equal(smallDrop.passed, true);
-  assert.equal(smallDrop.comparedModules, 2);
+  const unchanged = compareCoverage(baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70]]), baseline);
+  assert.equal(unchanged.passed, true);
+  assert.equal(unchanged.comparedModules, 2);
 
-  const totalDrop = compareCoverage(baselineSummary(78.9, [['js/core.js', 90], ['js/io.js', 70]]), baseline);
+  const totalDrop = compareCoverage(baselineSummary(79.9, [['js/core.js', 90], ['js/io.js', 70]]), baseline);
   assert.equal(totalDrop.passed, false);
   assert.match(totalDrop.regressions[0], /Overall statement coverage fell/);
 
-  const moduleDrop = compareCoverage(baselineSummary(80, [['js/core.js', 86.9], ['js/io.js', 70]]), baseline);
+  const moduleDrop = compareCoverage(baselineSummary(80, [['js/core.js', 88.9], ['js/io.js', 70]]), baseline);
   assert.equal(moduleDrop.passed, false);
-  assert.match(moduleDrop.regressions[0], /js\/core\.js/);
+  assert.ok(moduleDrop.regressions[0].includes('js/core.js'));
+});
+
+test('coverage ratchet rejects missing baseline modules and requires new modules to be baselined', async () => {
+  const { createCoverageBaseline, compareCoverage } = await baselineModule;
+  const baseline = createCoverageBaseline(baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70]]));
+
+  const missing = compareCoverage(baselineSummary(90, [['js/core.js', 90]]), baseline);
+  assert.equal(missing.passed, false);
+  assert.deepEqual(missing.missingModules, ['js/io.js']);
+  assert.ok(missing.regressions.some(message => message.includes('js/io.js') && message.includes('missing from the current coverage report')));
+
+  const addedBelowFloor = compareCoverage(
+    baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70], ['js/new.js', 49.9]]),
+    baseline,
+  );
+  assert.equal(addedBelowFloor.passed, false);
+  assert.deepEqual(addedBelowFloor.newModules, [{ file: 'js/new.js', percent: 49.9 }]);
+  assert.ok(addedBelowFloor.regressions.some(message => message.includes('below the new-module minimum of 50%')));
+
+  const addedAboveFloor = compareCoverage(
+    baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70], ['js/new.js', 55]]),
+    baseline,
+  );
+  assert.equal(addedAboveFloor.passed, false, 'A covered new module still requires an explicit baseline update.');
+  assert.ok(addedAboveFloor.regressions.some(message => message.includes('baseline has not been updated')));
+
+  const refreshed = createCoverageBaseline(
+    baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70], ['js/new.js', 55]]),
+  );
+  assert.equal(compareCoverage(
+    baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70], ['js/new.js', 55]]),
+    refreshed,
+  ).passed, true);
+});
+
+test('coverage validation rejects duplicate, unsafe and inconsistent module manifests', async () => {
+  const { compareCoverage, createCoverageBaseline } = await baselineModule;
+  const baseline = createCoverageBaseline(baselineSummary(80, [['js/core.js', 90]]));
+
+  assert.throws(
+    () => createCoverageBaseline(baselineSummary(80, [['js/core.js', 90], ['js/core.js', 90]])),
+    /invalid or duplicate application module entry/,
+  );
+  assert.throws(
+    () => createCoverageBaseline(baselineSummary(80, [['js/..\\outside.js', 90]])),
+    /invalid or duplicate application module entry/,
+  );
+  const inconsistent = baselineSummary(80, [['js/core.js', 90]]);
+  inconsistent.totals.modules = 2;
+  assert.throws(() => compareCoverage(inconsistent, baseline), /not a valid statement coverage summary/);
 });
 
 test('coverage ratchet validates tolerance and rejects malformed baselines', async () => {

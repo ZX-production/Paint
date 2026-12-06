@@ -5,29 +5,65 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const reportPath = path.join(root, 'test-results', 'coverage', 'coverage-summary.json');
 const baselinePath = path.join(root, 'tests', 'coverage-baseline.json');
-const TOTAL_TOLERANCE = 1;
-const MODULE_TOLERANCE = 3;
+
+// Preserve the overall baseline exactly; allow only one percentage point of
+// per-module drift while newly introduced modules must start with real tests.
+const TOTAL_TOLERANCE = 0;
+const MODULE_TOLERANCE = 1;
+const NEW_MODULE_MINIMUM = 50;
+
+function validPercent(value) {
+  return Number.isFinite(value) && value >= 0 && value <= 100;
+}
+
+function validModulePath(filename) {
+  if (typeof filename !== 'string' || !filename.startsWith('js/') ||
+      !/\.m?js$/i.test(filename) || filename.includes('\\')) return false;
+  const segments = filename.split('/');
+  return segments.every(segment => segment && segment !== '.' && segment !== '..');
+}
+
+function validateUniqueModules(modules, label) {
+  const paths = new Set();
+  for (const module of modules) {
+    if (!module || !validModulePath(module.file) || paths.has(module.file)) {
+      throw new Error(`${label} contains an invalid or duplicate application module entry.`);
+    }
+    paths.add(module.file);
+  }
+  return paths;
+}
 
 function validateSummary(summary, label) {
   if (!summary || summary.version !== 1 || !summary.totals ||
-      !Number.isFinite(summary.totals.percent) || !Array.isArray(summary.modules)) {
+      !validPercent(summary.totals.percent) || !Array.isArray(summary.modules) ||
+      summary.totals.modules !== summary.modules.length) {
     throw new Error(`${label} is not a valid statement coverage summary.`);
   }
+  validateUniqueModules(summary.modules, label);
   for (const module of summary.modules) {
-    if (!module || typeof module.file !== 'string' || !Number.isFinite(module.statements?.percent)) {
-      throw new Error(`${label} contains an invalid module coverage entry.`);
+    const statements = module.statements;
+    if (!statements || !Number.isSafeInteger(statements.covered) ||
+        !Number.isSafeInteger(statements.total) || statements.covered < 0 ||
+        statements.total < 0 || statements.covered > statements.total ||
+        !validPercent(statements.percent)) {
+      throw new Error(`${label} contains an invalid statement coverage entry for ${module.file}.`);
     }
   }
 }
 
 function validateBaseline(baseline) {
   if (!baseline || baseline.version !== 1 || !baseline.totals ||
-      !Number.isFinite(baseline.totals.percent) || !Array.isArray(baseline.modules)) {
+      !validPercent(baseline.totals.percent) || !Array.isArray(baseline.modules) ||
+      baseline.totals.modules !== baseline.modules.length) {
     throw new Error('Coverage baseline is not a valid statement coverage baseline.');
   }
+  validateUniqueModules(baseline.modules, 'Coverage baseline');
   for (const module of baseline.modules) {
-    if (!module || typeof module.file !== 'string' || !Number.isFinite(module.percent)) {
-      throw new Error('Coverage baseline contains an invalid module entry.');
+    if (!validPercent(module.percent) || !Number.isSafeInteger(module.covered) ||
+        !Number.isSafeInteger(module.total) || module.covered < 0 ||
+        module.total < 0 || module.covered > module.total) {
+      throw new Error(`Coverage baseline contains an invalid module entry for ${module.file}.`);
     }
   }
 }
@@ -55,11 +91,12 @@ export function createCoverageBaseline(summary) {
 export function compareCoverage(current, baseline, {
   totalTolerance = TOTAL_TOLERANCE,
   moduleTolerance = MODULE_TOLERANCE,
+  newModuleMinimum = NEW_MODULE_MINIMUM,
 } = {}) {
   validateSummary(current, 'Current coverage report');
   validateBaseline(baseline);
-  if (![totalTolerance, moduleTolerance].every(value => Number.isFinite(value) && value >= 0 && value <= 100)) {
-    throw new RangeError('Coverage tolerances must be finite percentages between 0 and 100.');
+  if (![totalTolerance, moduleTolerance, newModuleMinimum].every(value => validPercent(value))) {
+    throw new RangeError('Coverage tolerances and new-module minimum must be finite percentages between 0 and 100.');
   }
 
   const regressions = [];
@@ -70,6 +107,30 @@ export function compareCoverage(current, baseline, {
   }
 
   const currentModules = new Map(current.modules.map(module => [module.file, module]));
+  const baselineModules = new Map(baseline.modules.map(module => [module.file, module]));
+  const missingModules = baseline.modules
+    .filter(module => !currentModules.has(module.file))
+    .map(module => module.file)
+    .sort();
+  const newModules = current.modules
+    .filter(module => !baselineModules.has(module.file))
+    .map(module => ({ file: module.file, percent: module.statements.percent }))
+    .sort((a, b) => a.file.localeCompare(b.file));
+
+  for (const filename of missingModules) {
+    regressions.push(
+      `${filename}: module from the baseline is missing from the current coverage report; verify the removal and regenerate the baseline.`,
+    );
+  }
+  for (const module of newModules) {
+    const coverageMessage = module.percent < newModuleMinimum
+      ? `coverage ${module.percent}% is below the new-module minimum of ${newModuleMinimum}%.`
+      : `coverage ${module.percent}% meets the new-module minimum of ${newModuleMinimum}%, but the baseline has not been updated.`;
+    regressions.push(
+      `${module.file}: new application module has no baseline entry; ${coverageMessage} Review its tests and regenerate the baseline.`,
+    );
+  }
+
   for (const previous of baseline.modules) {
     const next = currentModules.get(previous.file);
     if (!next) continue;
@@ -85,7 +146,9 @@ export function compareCoverage(current, baseline, {
     regressions,
     baselinePercent: baseline.totals.percent,
     currentPercent: current.totals.percent,
-    comparedModules: baseline.modules.filter(module => currentModules.has(module.file)).length,
+    comparedModules: baseline.modules.length - missingModules.length,
+    missingModules,
+    newModules,
   };
 }
 
@@ -97,22 +160,51 @@ function readJson(filename, label) {
   }
 }
 
+function checkNewModulesBeforeBaselineWrite(summary) {
+  if (!fs.existsSync(baselinePath)) return [];
+  const previous = readJson(baselinePath, 'existing coverage baseline');
+  validateBaseline(previous);
+  const known = new Set(previous.modules.map(module => module.file));
+  const tooLow = summary.modules.filter(module =>
+    !known.has(module.file) && module.statements.percent < NEW_MODULE_MINIMUM,
+  );
+  if (tooLow.length) {
+    throw new Error(
+      `Refusing to baseline new modules below ${NEW_MODULE_MINIMUM}% coverage: ${tooLow.map(module => `${module.file} (${module.statements.percent}%)`).join(', ')}.`,
+    );
+  }
+  return previous.modules.filter(module =>
+    !summary.modules.some(current => current.file === module.file),
+  ).map(module => module.file);
+}
+
 function main() {
   const mode = process.argv[2] || '--check';
-  if (!['--check', '--write'].includes(mode)) throw new Error('Use --check or --write.');
+  if (!['--check', '--write', '--print'].includes(mode)) {
+    throw new Error('Use --check, --write or --print.');
+  }
   const summary = readJson(reportPath, 'coverage report');
+  const candidate = createCoverageBaseline(summary);
+
+  if (mode === '--print') {
+    process.stdout.write(`${JSON.stringify(candidate, null, 2)}\n`);
+    return;
+  }
 
   if (mode === '--write') {
-    const baseline = createCoverageBaseline(summary);
-    fs.writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`);
-    process.stdout.write(`Coverage baseline created: ${baseline.totals.percent}% across ${baseline.modules.length} modules.\n`);
+    const removed = checkNewModulesBeforeBaselineWrite(summary);
+    fs.writeFileSync(baselinePath, `${JSON.stringify(candidate, null, 2)}\n`);
+    process.stdout.write(`Coverage baseline created: ${candidate.totals.percent}% across ${candidate.modules.length} modules.\n`);
+    if (removed.length) {
+      process.stdout.write(`Removed modules reflected in the baseline: ${removed.join(', ')}\n`);
+    }
     return;
   }
 
   const stored = readJson(baselinePath, 'coverage baseline');
   const result = compareCoverage(summary, stored);
   process.stdout.write(
-    `Coverage ratchet: ${result.currentPercent}% (baseline ${result.baselinePercent}%), ${result.comparedModules} existing modules compared.\n`,
+    `Coverage ratchet: ${result.currentPercent}% (baseline ${result.baselinePercent}%), ${result.comparedModules}/${stored.modules.length} baseline modules compared; ${result.newModules.length} new, ${result.missingModules.length} missing.\n`,
   );
   for (const regression of result.regressions) process.stderr.write(`Coverage regression: ${regression}\n`);
   if (!result.passed) process.exitCode = 1;
@@ -122,7 +214,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     main();
   } catch (error) {
-    process.stderr.write(`Coverage baseline check failed: ${error.stack || error.message}\n`);
+    process.stderr.write(`${error.stack || error.message}\n`);
     process.exitCode = 1;
   }
 }

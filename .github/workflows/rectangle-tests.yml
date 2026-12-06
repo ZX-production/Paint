@@ -181,6 +181,9 @@ jobs:
       - name: Collect V8 statement coverage and build report
         run: npm run test:coverage
 
+      - name: Print measured per-module coverage snapshot
+        run: npm run test:coverage:baseline:print
+
       - name: Check or bootstrap the coverage baseline
         shell: bash
         run: |

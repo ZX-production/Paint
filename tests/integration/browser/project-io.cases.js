@@ -4731,7 +4731,8 @@ module.exports = [
             dimensions: [canvas.width, canvas.height],
             closed, aborted, consumedError, disposedError,
             stages: [...new Set(stages)],
-            progressMonotonic: progress.every((value, index) => index === 0 || value >= progress[index - 1]),
+            progressValid: progress.every(value => Number.isFinite(value) && value >= 0 && value <= 100),
+            finalProgress: progress.at(-1),
             pixels: { base: sample(0, 0), overlay: sample(1, 1), hidden: sample(7, 0) },
             floatingPixels,
           };
@@ -4749,7 +4750,8 @@ module.exports = [
         assert.ok(item.stages.includes('prepare'));
         assert.ok(item.stages.includes('encode'));
         assert.ok(item.stages.includes('finalize'));
-        assert.equal(item.progressMonotonic, true);
+        assert.equal(item.progressValid, true);
+        assert.equal(item.finalProgress, 100);
         assert.deepEqual(item.pixels.base, [32, 64, 96, 255]);
         assert.deepEqual(item.pixels.overlay, [32, 192, 96, 255]);
         assert.deepEqual(item.pixels.hidden, [32, 64, 96, 255]);

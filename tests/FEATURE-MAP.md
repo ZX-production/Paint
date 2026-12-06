@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 17. **Привязанных браузерных сценариев:** 179. **Модулей браузерных сценариев:** 10.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 179. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 21.
 
 ## Рисование кистью и обработка штрихов
 
@@ -24,7 +24,7 @@
 
 Создание и комбинирование выделений, перемещение, вращение, изменение размера и фиксация масок.
 
-**Unit:** `tests/unit/pixel-core.test.js`, `tests/unit/history.test.js`
+**Unit:** `tests/unit/pixel-core.test.js`, `tests/unit/history.test.js`, `tests/unit/selection-mask.test.js`
 **Integration:** `tests/integration/browser.test.js`
 
 **Проверяемые браузерные сценарии:**
@@ -58,6 +58,13 @@
 - `tests/integration/browser/editing-tools.cases.js` — floating resize applies the final coordinates when pointermove reports the initiating button released
 - `tests/integration/browser/interface-rendering.cases.js` — selection marching ants remain visible while outline cache is being built
 - `tests/integration/browser/interface-rendering.cases.js` — highly fragmented isolated-pixel selection outlines build without per-edge graph allocation
+
+## Прямоугольный инструмент и растеризация
+
+Геометрия прямоугольников, ограничение координат холстом, квадратные пропорции, округлённые контуры и пропуск холостых пиксельных операций.
+
+**Unit:** `tests/rectangle.test.cjs`
+**Integration:** нет отдельных интеграционных файлов
 
 ## Заливка, волшебная палочка и пиксельные операции
 
@@ -142,7 +149,7 @@ Flood fill, выбор связных областей, отмена длите�
 
 Состояния инструментов, названия и роли элементов, клавиатурная активация, диалоги и элементы палитры.
 
-**Unit:** отдельные unit-тесты не выделены
+**Unit:** `tests/unit/styles.test.js`
 **Integration:** `tests/integration/browser.test.js`
 
 **Проверяемые браузерные сценарии:**
@@ -296,9 +303,9 @@ Flood fill, выбор связных областей, отмена длите�
 
 ## Сама тестовая инфраструктура
 
-Воспроизводимый порядок, CDP-раннер, статический анализатор и проверки инструментов покрытия.
+Воспроизводимый порядок, реестр браузерных кейсов, CDP-раннер, управление дочерними процессами, pointer-event helpers, диагностические артефакты, статический анализатор и измерение покрытия.
 
-**Unit:** `tests/unit/chromium.test.js`, `tests/unit/browser-order.test.js`, `tests/unit/static-analysis.test.js`, `tests/unit/coverage.test.js`
+**Unit:** `tests/unit/chromium.test.js`, `tests/unit/browser-order.test.js`, `tests/unit/static-analysis.test.js`, `tests/unit/coverage.test.js`, `tests/unit/browser-case-modules.test.js`, `tests/unit/child-process.test.js`, `tests/unit/failure-artifacts.test.js`, `tests/unit/pointer-events.test.js`
 **Integration:** `tests/integration/browser.test.js`, `tests/integration/canvas-compat.test.js`
 
 ## Управление слоями
@@ -341,4 +348,4 @@ Flood fill, выбор связных областей, отмена длите�
 
 ## Как поддерживать карту
 
-При добавлении, переименовании или удалении браузерного сценария обновите `tests/feature-map.json`. Команда `npm run test:feature-map` проверяет, что все ссылки на файлы и сценарии существуют, а каждый браузерный case-модуль представлен в карте.
+При добавлении, переименовании или удалении unit-, integration- или browser-сценария обновите `tests/feature-map.json`. Команда `npm run test:feature-map` проверяет существование и привязку каждого исполняемого тестового файла, а также соответствие всех браузерных case-модулей реестру и карте.

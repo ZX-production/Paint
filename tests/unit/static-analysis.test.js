@@ -53,6 +53,20 @@ test('each active analyzer rule reports its intended diagnostic without fixture 
   }
 });
 
+test('constant-false loop conditions are reported while deliberate true loops remain allowed', async () => {
+  const source = `
+    while (false) { doWork(); }
+    for (; 0;) doWork();
+    while (true) { break; }
+    for (;;) { break; }
+  `;
+
+  assert.deepEqual(summarize(await analyze(source)), [
+    { ruleId: 'no-constant-condition', message: 'Unexpected constant condition (false).' },
+    { ruleId: 'no-constant-condition', message: 'Unexpected constant condition (0).' },
+  ]);
+});
+
 test('lexical shadowing, nested blocks, and closures resolve to the nearest binding', async () => {
   const source = `
     const value = 1;

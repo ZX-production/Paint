@@ -632,10 +632,17 @@ export function analyzeSource(source, filename, sourceType, globals, locationMap
   }
 
   function checkConstants(node) {
-    const condition = node.type === 'IfStatement' || node.type === 'ConditionalExpression' ? node.test : null;
+    const isPreTestLoop = node.type === 'WhileStatement' || node.type === 'ForStatement';
+    const condition = node.type === 'IfStatement' || node.type === 'ConditionalExpression' || isPreTestLoop
+      ? node.test
+      : null;
     if (condition) {
       const result = staticValue(condition);
-      if (result.known) report(filename, 'no-constant-condition', `Unexpected constant condition (${String(result.value)}).`, condition, locationMapper);
+      // Constant-true loops are a deliberate pattern when they exit via break.
+      // Constant-false pre-test loops never execute and are almost always mistakes.
+      if (result.known && (!isPreTestLoop || !Boolean(result.value))) {
+        report(filename, 'no-constant-condition', `Unexpected constant condition (${String(result.value)}).`, condition, locationMapper);
+      }
     }
   }
 
@@ -736,6 +743,16 @@ export function runAnalyzerSelfCheck() {
       name: 'no-constant-condition',
       source: 'if (true && false) void 0;',
       expected: [{ ruleId: 'no-constant-condition', message: 'Unexpected constant condition (false).', line: 1, column: 4 }],
+    },
+    {
+      name: 'no-constant-while-condition',
+      source: 'while (false) void 0;',
+      expected: [{ ruleId: 'no-constant-condition', message: 'Unexpected constant condition (false).', line: 1, column: 7 }],
+    },
+    {
+      name: 'intentional-constant-true-loop',
+      source: 'while (true) { break; }',
+      expected: [],
     },
   ];
 

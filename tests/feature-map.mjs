@@ -50,6 +50,22 @@ function verifyTestPathTraversalIsRejected() {
   }
 }
 
+function discoverTestFiles(directory = testsDirectory) {
+  const files = [];
+  const entries = fs.readdirSync(directory, { withFileTypes: true })
+    .sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
+
+  for (const entry of entries) {
+    const absolutePath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...discoverTestFiles(absolutePath));
+    } else if (entry.isFile() && /\\.test\\.(?:js|cjs|mjs)$/i.test(entry.name)) {
+      files.push(path.relative(root, absolutePath).split(path.sep).join('/'));
+    }
+  }
+  return files;
+}
+
 function loadBrowserCases(relativePath, cache) {
   if (!cache.has(relativePath)) {
     const cases = require(resolveTestFile(relativePath));
@@ -66,6 +82,7 @@ function validateManifest(manifest) {
   const ids = new Set();
   const caseCache = new Map();
   const mappedCaseFiles = new Set();
+  const mappedTestFiles = new Set();
   const mappedScenarios = new Set();
   for (const feature of manifest.features) {
     if (!feature || typeof feature.id !== 'string' || !/^[a-z0-9-]+$/.test(feature.id) || ids.has(feature.id)) {
@@ -77,7 +94,10 @@ function validateManifest(manifest) {
     }
     for (const group of ['unit', 'integration']) {
       if (!Array.isArray(feature[group])) throw new Error(`Feature ${feature.id} must define ${group} test files.`);
-      for (const relativePath of feature[group]) resolveTestFile(relativePath);
+      for (const relativePath of feature[group]) {
+        resolveTestFile(relativePath);
+        mappedTestFiles.add(relativePath);
+      }
     }
     if (!Array.isArray(feature.scenarios)) throw new Error(`Feature ${feature.id} must define browser scenarios.`);
     for (const scenario of feature.scenarios) {
@@ -112,7 +132,23 @@ function validateManifest(manifest) {
   if (unmappedCaseFiles.length) {
     throw new Error(`Feature map does not reference browser case modules: ${unmappedCaseFiles.join(', ')}`);
   }
-  return { featureCount: manifest.features.length, mappedScenarioCount: mappedScenarios.size, browserCaseFileCount: allBrowserCaseFiles.length };
+
+  const allTestFiles = discoverTestFiles();
+  const unmappedTestFiles = allTestFiles.filter(filename => !mappedTestFiles.has(filename));
+  const nonTestFiles = [...mappedTestFiles].filter(filename => !allTestFiles.includes(filename));
+  if (unmappedTestFiles.length || nonTestFiles.length) {
+    throw new Error([
+      unmappedTestFiles.length ? `Executable test files are missing from the feature map: ${unmappedTestFiles.join(', ')}` : '',
+      nonTestFiles.length ? `Feature map references files that are not executable test modules: ${nonTestFiles.join(', ')}` : '',
+    ].filter(Boolean).join('\\n'));
+  }
+
+  return {
+    featureCount: manifest.features.length,
+    mappedScenarioCount: mappedScenarios.size,
+    browserCaseFileCount: allBrowserCaseFiles.length,
+    testFileCount: allTestFiles.length,
+  };
 }
 
 function renderMarkdown(manifest, stats) {
@@ -121,7 +157,7 @@ function renderMarkdown(manifest, stats) {
     '',
     'Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.',
     '',
-    `**Функциональных областей:** ${stats.featureCount}. **Привязанных браузерных сценариев:** ${stats.mappedScenarioCount}. **Модулей браузерных сценариев:** ${stats.browserCaseFileCount}.`,
+    `**Функциональных областей:** ${stats.featureCount}. **Привязанных браузерных сценариев:** ${stats.mappedScenarioCount}. **Модулей браузерных сценариев:** ${stats.browserCaseFileCount}. **Файлов тестов:** ${stats.testFileCount}.`,
     '',
   ];
   for (const feature of manifest.features) {
@@ -143,7 +179,7 @@ function renderMarkdown(manifest, stats) {
     '',
     '## Как поддерживать карту',
     '',
-    'При добавлении, переименовании или удалении браузерного сценария обновите `tests/feature-map.json`. Команда `npm run test:feature-map` проверяет, что все ссылки на файлы и сценарии существуют, а каждый браузерный case-модуль представлен в карте.',
+    'При добавлении, переименовании или удалении unit-, integration- или browser-сценария обновите `tests/feature-map.json`. Команда `npm run test:feature-map` проверяет существование и привязку каждого исполняемого тестового файла, а также соответствие всех браузерных case-модулей реестру и карте.',
     '',
   );
   return lines.join('\n');

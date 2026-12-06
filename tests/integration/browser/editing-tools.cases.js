@@ -774,6 +774,8 @@ module.exports = [
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(512, 32, '00000000');
+        state.gridEnabled = false;
+        state.gridSize = 1;
         state.view = { x: 220, y: 160, scale: 1 };
         state.primary = [30, 190, 80, 128];
         state.stylusSize = 1;
@@ -793,7 +795,7 @@ module.exports = [
         };
       })()`);
       for (const pixel of [result.left, result.right]) {
-        assert.ok(Math.abs(pixel[0] - 30) <= 1);
+        assert.ok(Math.abs(pixel[0] - 30) <= 1, JSON.stringify({ pixel, left: result.left, right: result.right }));
         assert.ok(Math.abs(pixel[1] - 190) <= 1);
         assert.ok(Math.abs(pixel[2] - 80) <= 1);
       }
@@ -5256,7 +5258,10 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     run: async browser => {
       const result = await browser.evaluate(`(() => {
         initCanvas(80, 60, '00000000');
+        state.gridEnabled = false;
+        state.gridSize = 1;
         state.view = { x: 20, y: 20, scale: 1 };
+        refreshCanvasRect();
         state.tool = 'arrow';
         const canvas = createLayerSurface(10, 10);
         state.floating = { x: 10, y: 10, w: 10, h: 10, angle: 0, layerIndex: state.activeLayer, canvas, mask: null };
@@ -5295,7 +5300,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
         };
       })()`);
       const expectedAngle = Math.atan2(3 + 10 / result.scaleAfterZoom, 5);
-      assert.ok(Math.abs(result.angleBeforeZoom - Math.atan2(3, 5)) < 1e-10);
+      assert.ok(Math.abs(result.angleBeforeZoom - Math.atan2(3, 5)) < 1e-10, JSON.stringify(result));
       assert.equal(result.angleAfterZoom, result.angleBeforeZoom);
       assert.ok(Math.abs(result.finalAngle - expectedAngle) < 1e-10);
       assert.equal(result.active, false);
@@ -5778,10 +5783,13 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     },
   },
   {
+    freshPage: true,
     name: 'asynchronous mask resize applies movement and commits even when released before lifting completes',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(40, 30, '00000000');
+        state.gridEnabled = false;
+        state.gridSize = 1;
         state.view = { x: 20, y: 20, scale: 1 };
         state.tool = 'arrow';
         const data = new Uint8Array(Math.ceil(40 * 30 / 8));
@@ -5792,6 +5800,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
         let resolveLift;
         const originalLift = liftSelectionAsync;
         liftSelectionAsync = () => new Promise(resolve => { resolveLift = resolve; });
+        try {
         const pointerId = 9931;
         refreshCanvasRect();
         const startX = viewCanvasRect.left + state.view.x + 10;
@@ -5806,7 +5815,6 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
         resolveLift(true);
         const started = performance.now();
         while ((selectionLiftPending || floatingResizeGestureActive) && performance.now() - started < 5000) await new Promise(resolve => setTimeout(resolve, 0));
-        liftSelectionAsync = originalLift;
         return {
           pending: !!selectionLiftPending,
           active: floatingResizeGestureActive,
@@ -5814,11 +5822,14 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
           history: state.historyIndex,
           captured: viewCanvas.hasPointerCapture(pointerId),
         };
+        } finally {
+          liftSelectionAsync = originalLift;
+        }
       })()`);
       assert.equal(result.pending, false);
       assert.equal(result.active, false);
       assert.equal(result.captured, false);
-      assert.deepEqual(result.geometry, [6, 10, 14, 10]);
+      assert.deepEqual(result.geometry, [6, 10, 14, 10], JSON.stringify(result));
       assert.ok(result.history > 0);
     },
   },

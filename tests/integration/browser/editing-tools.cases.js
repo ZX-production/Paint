@@ -5031,11 +5031,13 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     },
   },
   {
+    freshPage: true,
     name: 'undo and redo restore canvas-resize view compensation while preserving later zoom and pan',
     run: async browser => {
       const result = await browser.evaluate(`(() => {
         initCanvas(40, 30, '00000000');
         state.view = { x: 140, y: 90, scale: 1 };
+        refreshCanvasRect();
         const rect = viewCanvasRect;
         const pointerId = 7619;
         const startX = rect.left + state.view.x;

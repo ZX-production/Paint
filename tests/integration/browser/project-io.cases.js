@@ -4335,5 +4335,125 @@ module.exports = [
       assert.deepEqual(result.asyncProgress, [[0, 2, 0], [2, 2, 1]]);
     },
   },
+,
+
+  {
+    freshPage: true,
+    name: 'PNG preparation validates inputs, streams uniform pixels once and releases failed or consumed encoders',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const surface = new LayerSurface(3, 2);
+        surface.setBaseColor([42, 84, 126, 255], false);
+        const snapshot = {
+          canvasW: 3,
+          canvasH: 2,
+          layers: [{ visible: true, canvas: surface }],
+          floating: null,
+        };
+        const stages = [];
+        const progress = [];
+        const prepared = await PngStreamExport.prepareFlattenedPng(snapshot, {
+          onStage: stage => stages.push(stage),
+          onProgress: item => progress.push(item.value),
+        });
+        const chunks = [];
+        let closed = false;
+        let aborted = false;
+        await prepared.writeTo({
+          async write(chunk) { chunks.push(chunk.slice()); },
+          async close() { closed = true; },
+          async abort() { aborted = true; },
+        }, {
+          onStage: stage => stages.push(stage),
+          onProgress: item => progress.push(item.value),
+        });
+        const pngBlob = new Blob(chunks, { type: 'image/png' });
+        const bitmap = await createImageBitmap(pngBlob);
+        const decoded = document.createElement('canvas');
+        decoded.width = bitmap.width;
+        decoded.height = bitmap.height;
+        const decodedContext = decoded.getContext('2d', { willReadFrequently: true });
+        decodedContext.drawImage(bitmap, 0, 0);
+        const pixel = Array.from(decodedContext.getImageData(0, 0, 1, 1).data);
+        const dimensions = [bitmap.width, bitmap.height];
+        bitmap.close();
+        let reusedMessage = '';
+        try { await prepared.writeTo({ async write() {} }); } catch (error) { reusedMessage = error.message; }
+        prepared.dispose();
+        let disposedMessage = '';
+        try { await prepared.writeTo({ async write() {} }); } catch (error) { disposedMessage = error.message; }
+
+        let invalidCode = '';
+        try {
+          await PngStreamExport.prepareFlattenedPng({ canvasW: 0, canvasH: 2, layers: [] });
+        } catch (error) {
+          invalidCode = error.code || error.name;
+        }
+        const controller = new AbortController();
+        controller.abort(new DOMException('PNG preparation cancelled.', 'AbortError'));
+        let abortedPreparation = '';
+        try {
+          await PngStreamExport.prepareFlattenedPng(snapshot, { signal: controller.signal });
+        } catch (error) {
+          abortedPreparation = error.name;
+        }
+
+        const failingPrepared = await PngStreamExport.prepareFlattenedPng(snapshot);
+        let sinkAborted = false;
+        let encoderFailureCode = '';
+        try {
+          await failingPrepared.writeTo({
+            async write() { throw new Error('injected PNG destination failure'); },
+            async abort() { sinkAborted = true; },
+          });
+        } catch (error) {
+          encoderFailureCode = error.code || '';
+        }
+        failingPrepared.dispose();
+
+        const invalidSinkPrepared = await PngStreamExport.prepareFlattenedPng(snapshot);
+        let invalidSinkCode = '';
+        try {
+          await invalidSinkPrepared.writeTo({});
+        } catch (error) {
+          invalidSinkCode = error.code || '';
+        }
+        invalidSinkPrepared.dispose();
+
+        const release = new LayerSurface(300, 260);
+        release.getTile(0, 0, true);
+        release.getTile(1, 0, true);
+        const tilesBeforeRelease = release.tiles.size;
+        releaseImportedImageSurface(release);
+
+        return {
+          size: [pngBlob.size, dimensions[0], dimensions[1]],
+          closed, aborted, pixel,
+          stages, monotonicProgress: progress.every((value, index) => index === 0 || value >= progress[index - 1]),
+          reusedMessage, disposedMessage,
+          invalidCode, abortedPreparation,
+          sinkAborted, encoderFailureCode, invalidSinkCode,
+          tilesBeforeRelease, tilesAfterRelease: release.tiles.size,
+        };
+      })()`);
+      assert.ok(result.size[0] > 40);
+      assert.deepEqual(result.size.slice(1), [3, 2]);
+      assert.equal(result.closed, true);
+      assert.equal(result.aborted, false);
+      assert.deepEqual(result.pixel, [42, 84, 126, 255]);
+      assert.ok(result.stages.includes('prepare'));
+      assert.ok(result.stages.includes('encode'));
+      assert.equal(result.monotonicProgress, true);
+      assert.match(result.reusedMessage, /уже использован/i);
+      assert.match(result.disposedMessage, /уже освобождена/i);
+      assert.equal(result.invalidCode, 'SAVE_PNG_PREPARATION_FAILED');
+      assert.equal(result.abortedPreparation, 'AbortError');
+      assert.equal(result.sinkAborted, true);
+      assert.equal(result.encoderFailureCode, 'SAVE_PNG_ENCODER_FAILED');
+      assert.equal(result.invalidSinkCode, 'SAVE_PNG_ENCODER_FAILED');
+      assert.equal(result.tilesBeforeRelease, 2);
+      assert.equal(result.tilesAfterRelease, 0);
+    },
+  },
 
 ];

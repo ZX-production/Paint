@@ -6545,5 +6545,124 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
       assert.equal(result.historyIndex, 1);
       assert.ok(result.bottomBandPixels > 0, 'The final lines of the long text were clipped from the committed layer.');
     },
+  },
+  {
+    freshPage: true,
+    name: 'clipboard routing covers floating cuts, grid placement, HTML and plain data URLs, files and deferred image blobs',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        initCanvas(20, 16, '00000000');
+        window.alert = () => {};
+        state.gridEnabled = false;
+        state.gridSize = 4;
+        lastCursorCanvas = { x: 3.2, y: 4.7 };
+        const cursorPosition = computePastePos(5, 3);
+        state.gridEnabled = true;
+        lastCursorCanvas = { x: 19.1, y: 15.2 };
+        const clampedGridPosition = computePastePos(10, 8);
+
+        const nativeClipboardItem = window.ClipboardItem;
+        try {
+          Object.defineProperty(window, 'ClipboardItem', { configurable: true, value: undefined });
+        } catch (_) {}
+        const floatingSurface = new LayerSurface(3, 2);
+        floatingSurface.setBaseColor([180, 40, 70, 255], false);
+        state.floating = {
+          canvas: floatingSurface, x: 6, y: 5, w: 3, h: 2,
+          angle: Math.PI / 4, layerIndex: state.activeLayerIndex, mask: null,
+        };
+        state.selection = { type: 'rect', x: 6, y: 5, w: 3, h: 2 };
+        let floatingCutPrevented = false;
+        handleClipboard(true, { preventDefault() { floatingCutPrevented = true; } });
+        const floatingCut = {
+          prevented: floatingCutPrevented,
+          floatingRemoved: state.floating === null,
+          selectionRemoved: state.selection === null,
+          clipboardIsSurface: layerSurfaceIs(internalClipboard?.surface),
+          clipboardSize: [internalClipboard?.surface?.width || 0, internalClipboard?.surface?.height || 0],
+          sourceTiles: floatingSurface.tiles.size,
+        };
+        if (nativeClipboardItem !== undefined) {
+          try { Object.defineProperty(window, 'ClipboardItem', { configurable: true, value: nativeClipboardItem }); } catch (_) {}
+        }
+
+        const source = document.createElement('canvas');
+        source.width = 2;
+        source.height = 2;
+        const sourceContext = source.getContext('2d');
+        sourceContext.fillStyle = 'rgb(25, 120, 210)';
+        sourceContext.fillRect(0, 0, 2, 2);
+        const blob = await new Promise(resolve => source.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('Could not create clipboard PNG fixture.');
+        const dataUrl = source.toDataURL('image/png');
+
+        const htmlPaste = await processPasteEvent({
+          clipboardData: {
+            items: null,
+            files: [],
+            getData(type) { return type === 'text/html' ? '<img src="' + dataUrl + '">' : ''; },
+          },
+        });
+        const htmlPixel = state.floating
+          ? Array.from(state.floating.canvas.getContext('2d').getImageData(0, 0, 1, 1).data)
+          : null;
+
+        const plainDataUrlPaste = await processPasteEvent({
+          clipboardData: {
+            items: null,
+            files: [],
+            getData(type) { return type === 'text/plain' ? dataUrl : ''; },
+          },
+        });
+        const plainPixel = state.floating
+          ? Array.from(state.floating.canvas.getContext('2d').getImageData(0, 0, 1, 1).data)
+          : null;
+
+        const filePaste = await processPasteEvent({
+          clipboardData: {
+            items: null,
+            files: [new File([blob], 'clipboard-route.png', { type: 'image/png' })],
+            getData() { return ''; },
+          },
+        });
+        const filePixel = state.floating
+          ? Array.from(state.floating.canvas.getContext('2d').getImageData(0, 0, 1, 1).data)
+          : null;
+
+        internalClipboard = { blobPromise: Promise.resolve(blob) };
+        const deferredPaste = await pasteInternalClipboard();
+        const deferredPixel = state.floating
+          ? Array.from(state.floating.canvas.getContext('2d').getImageData(0, 0, 1, 1).data)
+          : null;
+        internalClipboard = null;
+
+        return {
+          cursorPosition,
+          clampedGridPosition,
+          floatingCut,
+          htmlPaste, htmlPixel,
+          plainDataUrlPaste, plainPixel,
+          filePaste, filePixel,
+          deferredPaste, deferredPixel,
+        };
+      })()`);
+      assert.deepEqual(result.cursorPosition, { px: 3, py: 5 });
+      assert.deepEqual(result.clampedGridPosition, { px: 8, py: 8 });
+      assert.equal(result.floatingCut.prevented, true);
+      assert.equal(result.floatingCut.floatingRemoved, true);
+      assert.equal(result.floatingCut.selectionRemoved, true);
+      assert.equal(result.floatingCut.clipboardIsSurface, true);
+      assert.ok(result.floatingCut.clipboardSize.every(value => value >= 1));
+      assert.equal(result.floatingCut.sourceTiles, 0);
+      assert.equal(result.htmlPaste, true);
+      assert.equal(result.plainDataUrlPaste, true);
+      assert.equal(result.filePaste, true);
+      assert.equal(result.deferredPaste, true);
+      assert.deepEqual(result.htmlPixel, [25, 120, 210, 255]);
+      assert.deepEqual(result.plainPixel, [25, 120, 210, 255]);
+      assert.deepEqual(result.filePixel, [25, 120, 210, 255]);
+      assert.deepEqual(result.deferredPixel, [25, 120, 210, 255]);
+    },
   }
+
 ];

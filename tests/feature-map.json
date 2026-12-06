@@ -179,6 +179,10 @@
         {
           "file": "tests/integration/browser/pixel-processing.cases.js",
           "name": "selection masks preserve packed byte boundaries and sparse tile-edge overrides"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "sparse selection rectangle intersection preserves full defaults, tile-grid pruning and partial byte spans"
         }
       ]
     },
@@ -302,6 +306,10 @@
         {
           "file": "tests/integration/browser/pixel-processing.cases.js",
           "name": "pixel-operation helpers preserve selection equality, wand algebra and image-region semantics"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "PixelCore dense, Canvas and sparse floods preserve exact clip, seed and application semantics"
         }
       ]
     },
@@ -700,6 +708,10 @@
         {
           "file": "tests/integration/browser/editing-tools.cases.js",
           "name": "document-level paste events restore the internal clipboard without a focused sink"
+        },
+        {
+          "file": "tests/integration/browser/editing-tools.cases.js",
+          "name": "clipboard routing covers floating cuts, grid placement, HTML and plain data URLs, files and deferred image blobs"
         }
       ]
     },
@@ -849,6 +861,10 @@
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "BMP opacity probing only skips pixel checks for supported opaque 24-bit BI_RGB files"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "PNG preparation validates inputs, streams uniform pixels once and releases failed or consumed encoders"
         }
       ]
     },

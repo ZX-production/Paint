@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 184. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 22.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 189. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 22.
 
 ## Рисование кистью и обработка штрихов
 
@@ -59,6 +59,7 @@
 - `tests/integration/browser/interface-rendering.cases.js` — selection marching ants remain visible while outline cache is being built
 - `tests/integration/browser/interface-rendering.cases.js` — highly fragmented isolated-pixel selection outlines build without per-edge graph allocation
 - `tests/integration/browser/pixel-processing.cases.js` — selection masks preserve packed byte boundaries and sparse tile-edge overrides
+- `tests/integration/browser/pixel-processing.cases.js` — sparse selection rectangle intersection preserves full defaults, tile-grid pruning and partial byte spans
 
 ## Прямоугольный инструмент и растеризация
 
@@ -101,6 +102,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/pixel-processing.cases.js` — wand Subtract and Intersect without a base are no-ops while Add still creates a selection
 - `tests/integration/browser/real-input.cases.js` — trusted Alt and Ctrl wand clicks keep empty-base Subtract and Intersect empty while Shift Add creates a mask
 - `tests/integration/browser/pixel-processing.cases.js` — pixel-operation helpers preserve selection equality, wand algebra and image-region semantics
+- `tests/integration/browser/pixel-processing.cases.js` — PixelCore dense, Canvas and sparse floods preserve exact clip, seed and application semantics
 
 ## Слои и история изменений
 
@@ -240,6 +242,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/editing-tools.cases.js` — copy, paste and sparse-mask cut preserve exact pixels and release the temporary canvas
 - `tests/integration/browser/editing-tools.cases.js` — clipboard image Blob decoding uses createImageBitmap without an HTML Image fallback
 - `tests/integration/browser/editing-tools.cases.js` — document-level paste events restore the internal clipboard without a focused sink
+- `tests/integration/browser/editing-tools.cases.js` — clipboard routing covers floating cuts, grid placement, HTML and plain data URLs, files and deferred image blobs
 
 ## Формат проекта, сохранение и открытие
 
@@ -288,6 +291,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/project-io.cases.js` — PNG opacity probing matches decoded alpha for RGB, grayscale, indexed and RGBA files
 - `tests/integration/browser/project-io.cases.js` — WebP opacity probing matches decoded alpha and validates VP8, VP8L and VP8X feature flags
 - `tests/integration/browser/project-io.cases.js` — BMP opacity probing only skips pixel checks for supported opaque 24-bit BI_RGB files
+- `tests/integration/browser/project-io.cases.js` — PNG preparation validates inputs, streams uniform pixels once and releases failed or consumed encoders
 
 ## Автономный запуск и локальные ресурсы
 

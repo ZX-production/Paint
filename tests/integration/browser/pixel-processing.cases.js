@@ -2019,4 +2019,255 @@ module.exports = [
     },
   },
 
+
+  {
+    freshPage: true,
+    name: 'sparse selection rectangle intersection preserves full defaults, tile-grid pruning and partial byte spans',
+    run: async browser => {
+      const result = await browser.evaluate(`(() => {
+        const full = createEmptySelectionMask(520, 270);
+        full.full = true;
+        full.tiles.set('1:0', false);
+        const fullResult = intersectSparseMaskRect(full, 250, 250, 520, 270);
+
+        const empty = createEmptySelectionMask(520, 270);
+        const emptyResult = intersectSparseMaskRect(empty, 10, 10, 40, 40);
+        const dense = createPackedMask(520, 270);
+        const denseResult = intersectSparseMaskRect(dense, 10, 10, 40, 40);
+        const invalidResult = intersectSparseMaskRect(full, 400, 200, 300, 240);
+
+        const completeGrid = createEmptySelectionMask(8192, 8193);
+        for (let ty = 0; ty < 33; ty++) {
+          for (let tx = 0; tx < 32; tx++) completeGrid.tiles.set(tx + ':' + ty, true);
+        }
+        const gridResult = intersectSparseMaskRect(completeGrid, 0, 0, 7680, 8193);
+
+        const indexed = createEmptySelectionMask(300, 300);
+        indexed.tiles.set('0:0', true);
+        const partial = new Uint8Array(Math.ceil(44 * 44 / 8));
+        for (const index of [0, 1, 45]) partial[index >>> 3] |= 1 << (index & 7);
+        indexed.tiles.set('1:1', partial);
+        const indexedResult = intersectSparseMaskRect(indexed, 0, 0, 300, 300);
+
+        const rectangleScan = createEmptySelectionMask(300, 300);
+        for (const key of ['0:0', '1:0', '0:1', '1:1']) rectangleScan.tiles.set(key, true);
+        const rectangleResult = intersectSparseMaskRect(rectangleScan, 10, 10, 100, 100);
+
+        const huge = createEmptySelectionMask(100000000, 100000000);
+        huge.full = true;
+        const hugeResult = intersectSparseMaskRect(huge, 0, 0, 10, 10);
+
+        return {
+          fullCount: String(fullResult.count),
+          fullBounds: fullResult.bounds,
+          fullPixels: [
+            maskHasAt(fullResult, 255, 250),
+            maskHasAt(fullResult, 256, 250),
+            maskHasAt(fullResult, 512, 250),
+            maskHasAt(fullResult, 300, 256),
+          ],
+          empty: [emptyResult.count, emptyResult.bounds, emptyResult.sparse],
+          dense: [denseResult.count, denseResult.bounds],
+          invalid: [invalidResult.count, invalidResult.bounds],
+          grid: {
+            sparse: gridResult.sparse,
+            full: gridResult.full,
+            tileCount: gridResult.tiles.size,
+            count: String(gridResult.count),
+            bounds: gridResult.bounds,
+          },
+          indexed: {
+            count: indexedResult.count,
+            bounds: indexedResult.bounds,
+            firstTile: maskHasAt(indexedResult, 0, 0),
+            lastPartialPixel: maskHasAt(indexedResult, 257, 257),
+            missingPartialPixel: maskHasAt(indexedResult, 258, 257),
+          },
+          rectangle: {
+            count: rectangleResult.count,
+            bounds: rectangleResult.bounds,
+            selected: maskHasAt(rectangleResult, 50, 50),
+            excluded: maskHasAt(rectangleResult, 150, 150),
+          },
+          huge: [typeof hugeResult.count, String(hugeResult.count), hugeResult.sparse],
+        };
+      })()`);
+      assert.equal(result.fullCount, '3864');
+      assert.equal(result.fullBounds, null);
+      assert.deepEqual(result.fullPixels, [true, false, true, true]);
+      assert.deepEqual(result.empty, [0, null, false]);
+      assert.deepEqual(result.dense, [0, null]);
+      assert.deepEqual(result.invalid, [0, null]);
+      assert.deepEqual(result.grid, {
+        sparse: true,
+        full: false,
+        tileCount: 990,
+        count: String(7680 * 8193),
+        bounds: { x: 0, y: 0, w: 7680, h: 8193 },
+      });
+      assert.deepEqual(result.indexed, {
+        count: 65539,
+        bounds: { x: 0, y: 0, w: 258, h: 258 },
+        firstTile: true,
+        lastPartialPixel: true,
+        missingPartialPixel: false,
+      });
+      assert.deepEqual(result.rectangle, {
+        count: 8100,
+        bounds: { x: 10, y: 10, w: 90, h: 90 },
+        selected: true,
+        excluded: false,
+      });
+      assert.deepEqual(result.huge, ['bigint', '100', true]);
+    },
+  },
+  {
+    freshPage: true,
+    name: 'PixelCore dense, Canvas and sparse floods preserve exact clip, seed and application semantics',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const width = 4;
+        const height = 3;
+        const bytes = new Uint8ClampedArray(width * height * 4);
+        const setPixel = (x, y, color) => bytes.set(color, (y * width + x) * 4);
+        for (const pair of [[0, 0], [1, 0], [0, 1]]) setPixel(pair[0], pair[1], [220, 30, 40, 255]);
+        for (const y of [0, 1, 2]) setPixel(2, y, [20, 80, 210, 255]);
+        const source = { width, height, data: bytes };
+        const redFlood = PixelCore.floodMask(source, 0, 0, 0);
+        const blueFlood = PixelCore.floodMask(source, 2, 0, 0);
+        const transparentFlood = PixelCore.floodMask(source, 3, 0, 0);
+        const outsideFlood = PixelCore.floodMask(source, -1, 0, 0);
+        const clip = PixelCore.createPackedMask(width, height);
+        PixelCore.maskSetRange(clip, 0, 1);
+        PixelCore.maskSetRange(clip, 4, 5);
+        const clippedFlood = PixelCore.floodMask(source, 0, 0, 0, clip);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').putImageData(new ImageData(bytes.slice(), width, height), 0, 0);
+        const canvasFlood = PixelCore.floodMask(canvas, 0, 0, 0);
+
+        const sparse = new LayerSurface(520, 260);
+        sparse.setBaseColor([10, 20, 30, 255], false);
+        sparse.setSolidTile(1, 0, [100, 110, 120, 255], false);
+        const sparseFlood = PixelCore.floodMask(sparse, 0, 0, 0);
+
+        let incompleteSourceError = '';
+        try {
+          PixelCore.floodMask({ width: 2, height: 2, data: new Uint8ClampedArray(4) }, 0, 0, 0);
+        } catch (error) {
+          incompleteSourceError = error.name;
+        }
+        let invalidDimensionsError = '';
+        try {
+          PixelCore.floodMask(source, 0, 0, 0, null, 0, height);
+        } catch (error) {
+          invalidDimensionsError = error.name;
+        }
+
+        const applyImage = new ImageData(new Uint8ClampedArray(width * height * 4), width, height);
+        const applyMask = PixelCore.createPackedMask(width, height);
+        PixelCore.maskSetRange(applyMask, 0, 2);
+        const changed = PixelCore.applyMask(applyImage, applyMask, [200, 10, 20, 255], { x: 0, y: 0, w: 2, h: 1 }, 0, 0, width);
+        const unchanged = PixelCore.applyMask(applyImage, applyMask, [200, 10, 20, 255], { x: 0, y: 0, w: 2, h: 1 }, 0, 0, width);
+        const partialImage = new ImageData(new Uint8ClampedArray(width * height * 4), width, height);
+        const partialMask = PixelCore.createPackedMask(width, height);
+        PixelCore.maskSetRange(partialMask, 0, 1);
+        const partialChanged = PixelCore.applyMask(partialImage, partialMask, [10, 20, 30, 128], { x: 0, y: 0, w: 1, h: 1 }, 0, 0, width);
+        const invalidMaskChange = PixelCore.applyMask(applyImage, { w: 0 }, [1, 2, 3, 255], { x: 0, y: 0, w: 1, h: 1 });
+
+        const asyncImage = new ImageData(new Uint8ClampedArray(512 * 2 * 4), 512, 2);
+        const asyncMask = PixelCore.createPackedMask(512, 2);
+        PixelCore.maskSetRange(asyncMask, 0, 1024);
+        const asyncChanged = await PixelCore.applyMaskAsync(asyncImage, asyncMask, [5, 15, 25, 255], null, 0, 0, 512, {
+          chunkWidth: 256, slicePixels: 256, sliceBudgetMs: 1,
+        });
+        const abortImage = new ImageData(new Uint8ClampedArray(512 * 2 * 4), 512, 2);
+        let abortChecks = 0;
+        let abortResult = null;
+        try {
+          await PixelCore.applyMaskAsync(abortImage, asyncMask, [5, 15, 25, 255], null, 0, 0, 512, {
+            chunkWidth: 256,
+            slicePixels: 256,
+            sliceBudgetMs: 1,
+            shouldAbort: () => ++abortChecks > 1,
+          });
+        } catch (error) {
+          abortResult = { name: error.name, code: error.code };
+        }
+
+        const asyncFloodSource = {
+          width: 32,
+          height: 32,
+          data: new Uint8ClampedArray(32 * 32 * 4),
+        };
+        for (let index = 0; index < 32 * 32; index++) {
+          asyncFloodSource.data.set([40, 50, 60, 255], index * 4);
+        }
+        const asyncFlood = await PixelCore.floodMaskAsync(asyncFloodSource, 0, 0, 0, null, 32, 32, 0, 0, {
+          yieldEvery: 256, yieldEveryTiles: 1, sliceBudgetMs: 1,
+        });
+        let floodAbort = null;
+        try {
+          await PixelCore.floodMaskAsync(asyncFloodSource, 0, 0, 0, null, 32, 32, 0, 0, {
+            shouldAbort: () => true,
+          });
+        } catch (error) {
+          floodAbort = { name: error.name, code: error.code };
+        }
+
+        return {
+          red: [redFlood.count, redFlood.bounds, PixelCore.maskHasAt(redFlood.mask, 1, 0), PixelCore.maskHasAt(redFlood.mask, 2, 0)],
+          blue: [blueFlood.count, blueFlood.bounds],
+          transparent: [transparentFlood.count, PixelCore.maskHasAt(transparentFlood.mask, 3, 2)],
+          outside: [outsideFlood.count, outsideFlood.bounds],
+          clipped: [clippedFlood.count, clippedFlood.bounds, PixelCore.maskHasAt(clippedFlood.mask, 0, 1)],
+          canvas: [canvasFlood.count, canvasFlood.bounds],
+          sparse: [sparseFlood.count, PixelCore.maskHasAt(sparseFlood.mask, 300, 10), PixelCore.maskHasAt(sparseFlood.mask, 20, 10)],
+          incompleteSourceError,
+          invalidDimensionsError,
+          applied: {
+            changed, unchanged,
+            pixels: [
+              Array.from(applyImage.data.slice(0, 4)),
+              Array.from(applyImage.data.slice(4, 8)),
+              Array.from(applyImage.data.slice(8, 12)),
+            ],
+            partialChanged,
+            partialPixel: Array.from(partialImage.data.slice(0, 4)),
+            invalidMaskChange,
+          },
+          asyncChanged,
+          asyncPixel: Array.from(asyncImage.data.slice(0, 4)),
+          abortResult,
+          abortChecks,
+          asyncFloodCount: asyncFlood.count,
+          floodAbort,
+        };
+      })()`);
+      assert.deepEqual(result.red, [3, { x: 0, y: 0, w: 2, h: 2 }, true, false]);
+      assert.deepEqual(result.blue, [3, { x: 2, y: 0, w: 1, h: 3 }]);
+      assert.deepEqual(result.transparent, [3, true]);
+      assert.deepEqual(result.outside, [0, null]);
+      assert.deepEqual(result.clipped, [2, { x: 0, y: 0, w: 1, h: 2 }, true]);
+      assert.deepEqual(result.canvas, [3, { x: 0, y: 0, w: 2, h: 2 }]);
+      assert.deepEqual(result.sparse, [520 * 260 - 256 * 256, false, true]);
+      assert.equal(result.incompleteSourceError, 'RangeError');
+      assert.equal(result.invalidDimensionsError, 'RangeError');
+      assert.deepEqual(result.applied.pixels, [[200, 10, 20, 255], [200, 10, 20, 255], [0, 0, 0, 0]]);
+      assert.equal(result.applied.changed, true);
+      assert.equal(result.applied.unchanged, false);
+      assert.equal(result.applied.partialChanged, true);
+      assert.deepEqual(result.applied.partialPixel, [10, 20, 30, 128]);
+      assert.equal(result.applied.invalidMaskChange, undefined);
+      assert.equal(result.asyncChanged, true);
+      assert.deepEqual(result.asyncPixel, [5, 15, 25, 255]);
+      assert.deepEqual(result.abortResult, { name: 'AbortError', code: 'ABORT' });
+      assert.ok(result.abortChecks >= 2);
+      assert.equal(result.asyncFloodCount, 1024);
+      assert.deepEqual(result.floodAbort, { name: 'AbortError', code: 'ABORT' });
+    },
+  },
+
 ];

@@ -1,24 +1,125 @@
-name: Rectangle tool regression tests
+name: Paint CI
 
 on:
   push:
-    branches:
-      - main
-      - fix/rectangle-tool-correctness
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paint-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  rectangle-tests:
+  checks:
+    name: Static and unit tests (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22', '24']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
-      - name: Check JavaScript syntax
-        run: |
-          node --check js/core.js
-          node --check js/tools/rectangle.js
-          node --check tests/rectangle.test.cjs
-      - name: Run rectangle tool tests
-        run: node --test tests/rectangle.test.cjs
+          node-version: ${{ matrix.node-version }}
+          package-manager-cache: false
+
+      - name: Check syntax, static analysis and feature map
+        run: npm run test:checks
+
+      - name: Run unit and rectangle regression tests
+        run: npm run test:unit
+
+  browser:
+    name: Chromium integration and browser scenarios
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PAINT_TEST_ORDER: shuffle
+      PAINT_TEST_SEED: ci-${{ github.sha }}
+      PAINT_TEST_SHARD_CONCURRENCY: '1'
+      PAINT_TEST_SHARD_TIMEOUT_MS: '720000'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install Chrome for Testing
+        id: chrome
+        uses: browser-actions/setup-chrome@v2.2.0
+        with:
+          chrome-version: stable
+          install-dependencies: true
+
+      - name: Configure Chromium executable
+        run: echo "CHROMIUM_BIN=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+
+      - name: Run browser-backed integration tests
+        run: npm run test:integration
+
+      - name: Run all browser scenarios in a reproducible shuffled order
+        run: npm run test:browser
+
+      - name: Upload browser failure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: paint-browser-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  coverage:
+    name: Scheduled Chromium statement coverage
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS: '1800000'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install Chrome for Testing
+        id: chrome
+        uses: browser-actions/setup-chrome@v2.2.0
+        with:
+          chrome-version: stable
+          install-dependencies: true
+
+      - name: Configure Chromium executable
+        run: echo "CHROMIUM_BIN=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+
+      - name: Collect V8 statement coverage and build report
+        run: npm run test:coverage
+
+      - name: Upload coverage report and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: paint-coverage-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 30

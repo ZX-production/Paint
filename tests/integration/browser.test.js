@@ -104,7 +104,7 @@ const coverageCaptureName = executionPlan.shard
   : 'browser';
 
 test('the application works through real browser DOM, pointer, keyboard and Canvas APIs', {
-  timeout: collectCoverage ? 900000 : executionPlan.isolation === 'each' ? 600000 : 180000,
+  timeout: collectCoverage ? 1800000 : executionPlan.isolation === 'each' ? 1800000 : 600000,
 }, async t => {
   if (collectCoverage) clearCoverageCapture(coverageCaptureName, root);
   let browser;

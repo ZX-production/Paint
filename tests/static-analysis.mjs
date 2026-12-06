@@ -89,7 +89,7 @@ function listTestFiles(directory) {
     const filename = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       if (entry.name !== 'vendor') result.push(...listTestFiles(filename));
-    } else if (entry.isFile() && /\.m?js$/i.test(entry.name)) {
+    } else if (entry.isFile() && /\.(?:js|mjs|cjs)$/i.test(entry.name)) {
       result.push(filename);
     }
   }

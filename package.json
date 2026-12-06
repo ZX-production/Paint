@@ -1,0 +1,24 @@
+{
+  "name": "paint-test-suite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dependency-free test and browser-integration tooling for Paint.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "npm run test:checks && npm run test:unit && npm run test:integration && npm run test:browser",
+    "test:checks": "npm run test:syntax && npm run test:static && npm run test:feature-map",
+    "test:syntax": "node tests/check-syntax.js",
+    "test:static": "node tests/static-analysis.mjs",
+    "test:feature-map": "node tests/feature-map.mjs --check",
+    "test:feature-map:write": "node tests/feature-map.mjs --write",
+    "test:unit": "node --test --test-concurrency=2 tests/unit/*.test.js tests/rectangle.test.cjs",
+    "test:integration": "node --test --test-concurrency=1 tests/integration/canvas-compat.test.js tests/integration/file-open.test.js tests/integration/opfs-exclusive.test.js tests/integration/resources.test.js",
+    "test:browser": "node tests/run-browser-sharded.js",
+    "test:browser:isolated": "node tests/run-browser-isolated.js",
+    "test:coverage": "node tests/run-coverage.js",
+    "test:coverage:report": "node tests/coverage-report.mjs"
+  }
+}

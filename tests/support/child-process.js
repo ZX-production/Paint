@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const { spawn, spawnSync } = require('node:child_process');
 
-const DEFAULT_CHILD_TIMEOUT_MS = 240000;
+const DEFAULT_CHILD_TIMEOUT_MS = 720000;
 const FORCE_KILL_DELAY_MS = 2000;
 const FINAL_EXIT_DELAY_MS = 2000;
 const ORPHAN_FORCE_KILL_DELAY_MS = 250;

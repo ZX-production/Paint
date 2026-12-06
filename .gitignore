@@ -1,0 +1,7 @@
+# Generated browser-test diagnostics and coverage reports
+/test-results/
+
+# Local Node.js tooling output
+/node_modules/
+npm-debug.log*
+.DS_Store

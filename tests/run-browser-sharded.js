@@ -3,10 +3,11 @@
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const { DEFAULT_CHILD_TIMEOUT_MS, parsePositiveTimeout, runChildProcess } = require('./support/child-process');
+const { DEFAULT_BROWSER_SHARD_COUNT } = require('./support/browser-order');
 
 const root = path.resolve(__dirname, '..');
 const browserTestFile = path.join('tests', 'integration', 'browser.test.js');
-const shardCount = 6;
+const shardCount = DEFAULT_BROWSER_SHARD_COUNT;
 const defaultConcurrency = 1;
 
 function parseConcurrency(value) {

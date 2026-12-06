@@ -5,6 +5,7 @@ const { randomBytes, createHash } = require('node:crypto');
 const ORDER_MODES = new Set(['alphabetical', 'reverse', 'shuffle']);
 const ISOLATION_MODES = new Set(['declared', 'each']);
 const SAFE_SEED_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
+const DEFAULT_BROWSER_SHARD_COUNT = 6;
 
 function seedToUint32(seed) {
   return createHash('sha256').update(seed, 'utf8').digest().readUInt32LE(0);
@@ -140,6 +141,7 @@ function formatBrowserOrderDiagnostics(plan, command = 'npm run test:browser') {
 }
 
 module.exports = {
+  DEFAULT_BROWSER_SHARD_COUNT,
   buildBrowserExecutionPlan,
   formatBrowserOrderDiagnostics,
   parseBrowserTestShard,

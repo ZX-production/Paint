@@ -153,6 +153,9 @@ test('the unmodified application opens from file:// with local resources and rem
     browser = await ChromiumSession.launch(root, { openFile: true, width: 1100, height: 820, deviceScaleFactor: 1, coverage: collectCoverage });
   } catch (error) {
     if (error instanceof FileProtocolBlockedError || error.code === 'ERR_FILE_PROTOCOL_BLOCKED') {
+      if (process.env.PAINT_TEST_REQUIRE_FILE_PROTOCOL === '1') {
+        throw new Error(`This run requires real file:// support, but Chromium blocked it: ${error.message}`);
+      }
       t.skip(error.message);
       return;
     }

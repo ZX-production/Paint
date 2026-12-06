@@ -4,11 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { getCoveragePaths } = require('./support/coverage');
 const { parsePositiveTimeout, runChildProcess } = require('./support/child-process');
+const { DEFAULT_BROWSER_SHARD_COUNT } = require('./support/browser-order');
 
 const root = path.resolve(__dirname, '..');
 const paths = getCoveragePaths(root);
 const seed = 'paint-coverage-v1';
-const shardCount = 6;
+const shardCount = DEFAULT_BROWSER_SHARD_COUNT;
 const DEFAULT_CHILD_TIMEOUT_MS = 720000;
 
 

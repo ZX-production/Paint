@@ -238,8 +238,8 @@ test('browser analysis accepts guarded UMD CommonJS branches but rejects unguard
   const guardedUmd = "(function(root) { const api = typeof module === 'object' && module && module.exports ? require('./server-only.js') : root.ExistingApi; if (typeof module === 'object' && module && module.exports) module.exports = api; })(globalThis);";
   assert.deepEqual(await analyze(guardedUmd, { globals: browserGlobals }), []);
   assert.deepEqual(summarize(await analyze('module.exports = {}; require(\"./server-only.js\");', { globals: browserGlobals })), [
-    { ruleId: 'no-undef', message: \"'module' is not defined.\" },
-    { ruleId: 'no-undef', message: \"'require' is not defined.\" },
+    { ruleId: 'no-undef', message: "'module' is not defined." },
+    { ruleId: 'no-undef', message: "'require' is not defined." },
   ]);
   assert.deepEqual(await analyze('typeof optionalFeature;', { globals: browserGlobals }), []);
 });

@@ -6061,7 +6061,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
           assert.equal(outcome.added, true);
           assert.equal(outcome.gap, false);
         } else {
-          assert.equal(outcome.removed, false);
+          assert.equal(outcome.removed, false, `Subtract modifier did not remove the expected point: ${JSON.stringify(outcome)}`);
         }
       }
       assert.equal(result.plainMarkerStillResizes, true);

@@ -1027,8 +1027,12 @@ function formatPixelArea(width, height) {
 }
 
 function updateInfo() {
+  const drawingShape = typeof getRectangleGestureShape === 'function' ? getRectangleGestureShape() : null;
   const s = selecting?.preview?.w > 0 || selecting?.preview?.h > 0 ? selecting.preview : state.selection;
-  if (s?.type === 'mask') $('#infoSize').textContent = String(s.count);
+  if (drawingShape) {
+    const w = Math.round(drawingShape.w), h = Math.round(drawingShape.h);
+    $('#infoSize').textContent = `${w} × ${h} = ${formatPixelArea(w, h)}`;
+  } else if (s?.type === 'mask') $('#infoSize').textContent = String(s.count);
   else if (s?.type === 'rect') {
     const w = Math.round(s.w), h = Math.round(s.h);
     $('#infoSize').textContent = `${w} × ${h} = ${formatPixelArea(w, h)}`;

@@ -257,11 +257,6 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
     return result;
   };
 
-  // Once the stroke reaches the shape's smaller dimension, its inner hole is
-  // filled by renderRectangleScratchTile(). At that point every tile in the
-  // expanded shape bounds is a real candidate. Enumerate that clipped box
-  // directly instead of repeatedly visiting the same tiles along every edge.
-  // This keeps arbitrarily thick contours practical without imposing a limit.
   if (thickness + tileSize >= Math.min(shape.w, shape.h)) {
     addRegion(
       shape.x - pad,

@@ -15,5 +15,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check js/core.js
+          node --check js/tools/rectangle.js
+          node --check tests/rectangle.test.cjs
       - name: Run rectangle tool tests
         run: node --test tests/rectangle.test.cjs

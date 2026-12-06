@@ -877,7 +877,6 @@ module.exports = [
       assert.equal(result.pending, false);
     },
   },
-
   {
     freshPage: true,
     name: 'history range helpers validate tile keys, wide indexes, generations and empty-tile cache entries',

@@ -4154,7 +4154,6 @@ module.exports = [
       assert.equal(result.overlayVisible, false);
     },
   },
-
   {
     freshPage: true,
     name: 'SFP6 serializer validates tile geometry and writes prepared metadata before acquiring output bytes',

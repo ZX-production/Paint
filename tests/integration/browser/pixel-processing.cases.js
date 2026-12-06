@@ -1880,8 +1880,7 @@ module.exports = [
       assert.equal(result.tileCount, 12);
       assert.equal(result.yields, 6, 'A simulated 5 ms per tile must trigger a yield after approximately two tiles, not after a fixed batch of eight.');
     },
-  }
-
+  },
   {
     freshPage: true,
     name: 'selection masks preserve packed byte boundaries and sparse tile-edge overrides',

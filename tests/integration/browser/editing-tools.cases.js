@@ -343,6 +343,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'mask lifting skips unselected tiles inside a large sparse bounding rectangle',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -350,6 +351,7 @@ module.exports = [
         const height = 768;
         initCanvas(width, height, '00000000');
         state.view = { x: 180, y: 120, scale: 1 };
+        refreshCanvasRect();
         const layer = activeLayer();
         const context = layer.canvas.getContext('2d');
         context.fillStyle = '#48a064';
@@ -5982,11 +5984,13 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     },
   },
   {
+    freshPage: true,
     name: 'Escape cancels floating movement without committing pixels or corrupting history',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(80, 60, '00000000');
         state.view = { x: 25, y: 20, scale: 1 };
+        refreshCanvasRect();
         state.tool = 'arrow';
         const layer = activeLayer();
         const context = layer.canvas.getContext('2d');

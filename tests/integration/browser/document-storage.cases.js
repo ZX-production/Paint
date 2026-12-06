@@ -881,7 +881,7 @@ module.exports = [
     freshPage: true,
     name: 'history range helpers validate tile keys, wide indexes, generations and empty-tile cache entries',
     run: async browser => {
-      const result = await browser.evaluate(`() => {
+      const result = await browser.evaluate(`(() => {
         const parsed = parseHistoryTileKey('12:34');
         const invalidKeys = [null, 4, '', ':2', '-1:0', '1:-2', '1:2:3', 'x:0', '9007199254740992:0']
           .map(parseHistoryTileKey);

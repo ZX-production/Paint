@@ -214,7 +214,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     main();
   } catch (error) {
-    process.stderr.write(`${error.stack || error.message}\n`);
+    process.stderr.write(`Coverage baseline check failed: ${error.stack || error.message}\n`);
     process.exitCode = 1;
   }
 }

@@ -121,7 +121,7 @@ function baselineSummary(percent, modules) {
     totals: { coveredStatements: 80, totalStatements: 100, percent, modules: modules.length },
     modules: modules.map(([file, value]) => ({
       file,
-      statements: { covered: value, total: 100, percent: value },
+      statements: { covered: Math.round(value * 10), total: 1000, percent: value },
     })),
   };
 }
@@ -202,7 +202,8 @@ test('coverage validation rejects duplicate, unsafe and inconsistent module mani
 });
 
 test('coverage ratchet validates tolerance and rejects malformed baselines', async () => {
-  const { compareCoverage } = await baselineModule;
+  const { compareCoverage, createCoverageBaseline } = await baselineModule;
   assert.throws(() => compareCoverage(baselineSummary(80, []), { version: 1, totals: {}, modules: [] }), /not a valid statement coverage baseline/);
-  assert.throws(() => compareCoverage(baselineSummary(80, []), { version: 1, totals: { percent: 80 }, modules: [] }, { totalTolerance: -1 }), /tolerances/);
+  const validBaseline = createCoverageBaseline(baselineSummary(80, []));
+  assert.throws(() => compareCoverage(baselineSummary(80, []), validBaseline, { totalTolerance: -1 }), /tolerances/);
 });

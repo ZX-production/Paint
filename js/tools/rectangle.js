@@ -559,12 +559,13 @@ function updateRectanglePreview(event) {
   gesture.current = point;
   gesture.square = square;
   gesture.previewInitialized = true;
+  updateInfo();
   renderOverlay();
 }
 
 function removeRectanglePreview() {
-  // The overlay renderer uses previous/current preview bounds to clear stale pixels.
   renderOverlay();
+  updateInfo();
 }
 
 

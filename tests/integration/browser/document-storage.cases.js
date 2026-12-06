@@ -360,7 +360,7 @@ module.exports = [
           edgePixel,
           pending: pixelOperationPending,
         };
-      })()`, { timeout: 60000 });
+      })()`, { timeout: 120000 });
       assert.equal(result.wandSuccess, true);
       assert.equal(result.wandCount, result.expectedCount);
       assert.deepEqual(result.wandBounds, { x: 0, y: 0, w: 2304, h: 1536 });

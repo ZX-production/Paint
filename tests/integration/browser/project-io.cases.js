@@ -1008,11 +1008,15 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'project save waits for an active brush stroke to finish before snapshotting',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(64, 64, '00000000');
+        state.gridEnabled = false;
+        state.gridSize = 1;
         setTool('stylus');
+        refreshCanvasRect();
         state.stylusSize = 5;
         const bounds = getDocumentClientRect().documentBounds;
         const startX = bounds.left + 12;
@@ -1038,7 +1042,7 @@ module.exports = [
         return { lockedWhileWaiting, strokeCommitted, paintedPixels, saving: savingProject };
       })()`);
       assert.equal(result.lockedWhileWaiting, true);
-      assert.equal(result.strokeCommitted, true);
+      assert.equal(result.strokeCommitted, true, JSON.stringify(result));
       assert.ok(result.paintedPixels > 0);
       assert.equal(result.saving, false);
     },

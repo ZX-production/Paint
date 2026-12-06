@@ -2095,7 +2095,7 @@ module.exports = [
       assert.equal(result.fullCount, '3864');
       assert.equal(result.fullBounds, null);
       assert.deepEqual(result.fullPixels, [true, false, true, true]);
-      assert.deepEqual(result.empty, [0, null, false]);
+      assert.deepEqual(result.empty, [0, null, null]);
       assert.deepEqual(result.dense, [0, null]);
       assert.deepEqual(result.invalid, [0, null]);
       assert.deepEqual(result.grid, {

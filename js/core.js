@@ -311,6 +311,7 @@ function releaseTransientCanvasCaches() {
   try { if (typeof releaseFloatingMaskEdgeScratch === 'function') releaseFloatingMaskEdgeScratch(); } catch (err) { console.error('Не удалось освободить буферы границ выделения:', err); }
   try { if (typeof releaseTextPreviewCaches === 'function') releaseTextPreviewCaches(); } catch (err) { console.error('Не удалось освободить кэш текстового предпросмотра:', err); }
   try { if (typeof releaseLayerSurfaceScratchCaches === 'function') releaseLayerSurfaceScratchCaches(); } catch (err) { console.error('Не удалось освободить служебные буферы слоёв:', err); }
+  try { if (typeof releaseRectangleScratch === 'function') releaseRectangleScratch(); } catch (err) { console.error('Не удалось освободить временные буферы прямоугольника:', err); }
   try { checkerPattern = null; checkerPatternSize = 0; } catch (_) {}
 }
 

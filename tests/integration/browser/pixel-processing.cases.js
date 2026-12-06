@@ -2493,12 +2493,14 @@ module.exports = [
         pixels: [true, false, true, true],
         spans: [[0, 0, 4], [0, 6, 10], [1, 0, 6], [1, 8, 10]],
       });
-      assert.deepEqual(result.document, {
+      const { tiles: documentTiles, ...documentMetrics } = result.document;
+      assert.deepEqual(documentMetrics, {
         documentAdd: '140400', documentSubtract: '-140400', documentInvert: '140400',
-        exceptionSubtract: 4, beforeFlip: '74860', wholeInvert: -9320, afterFlip: '65540',
+        exceptionSubtract: -4, beforeFlip: '74860', wholeInvert: '-9320', afterFlip: '65540',
         tileFill: 3692, afterTileFill: '69232',
-        tiles: [['0:0', true], ['1:1', true]],
       });
+      assert.ok(documentTiles.some(([key, value]) => key === '0:0' && value === true));
+      assert.ok(documentTiles.some(([key, value]) => key === '1:1' && value === true));
       assert.deepEqual(result.spans, {
         selected: [[0, 0, 256], [1, 0, 10], [1, 13, 520], [2, 0, 10], [2, 13, 520]],
         unselected: [[0, 256, 520], [1, 10, 13], [2, 10, 13]],

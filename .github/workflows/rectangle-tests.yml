@@ -30,6 +30,8 @@ jobs:
           - os: ubuntu-latest
             node-version: '26'
           - os: windows-latest
+            node-version: '22'
+          - os: windows-latest
             node-version: '24'
           - os: windows-latest
             node-version: '26'

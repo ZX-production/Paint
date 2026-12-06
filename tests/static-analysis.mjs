@@ -276,6 +276,46 @@ function declarePattern(pattern, scope, kind, options = {}) {
   }
 }
 
+function hasCommonJsTypeofGuard(node) {
+  if (!node || typeof node !== 'object') return false;
+  if (node.type === 'LogicalExpression' && node.operator === '&&') {
+    return hasCommonJsTypeofGuard(node.left) || hasCommonJsTypeofGuard(node.right);
+  }
+  if (node.type !== 'BinaryExpression' || !['===', '!==', '==', '!='].includes(node.operator)) return false;
+  const check = node.left?.type === 'UnaryExpression' && node.left.operator === 'typeof'
+    ? { expression: node.left, value: node.right }
+    : node.right?.type === 'UnaryExpression' && node.right.operator === 'typeof'
+      ? { expression: node.right, value: node.left }
+      : null;
+  if (check?.expression.argument?.type !== 'Identifier' || check.expression.argument.name !== 'module' || check.value?.type !== 'Literal') return false;
+  return (node.operator === '===' || node.operator === '==')
+    ? check.value.value !== 'undefined'
+    : check.value.value === 'undefined';
+}
+
+function collectCommonJsGuardRanges(ast) {
+  const ranges = [];
+  const stack = [ast];
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object' || typeof node.type !== 'string') continue;
+    if ((node.type === 'IfStatement' || node.type === 'ConditionalExpression') && hasCommonJsTypeofGuard(node.test)) {
+      ranges.push({ start: node.consequent.start, end: node.consequent.end });
+    }
+    if (node.type === 'LogicalExpression' && node.operator === '&&' && hasCommonJsTypeofGuard(node.left)) {
+      ranges.push({ start: node.right.start, end: node.right.end });
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'start' || key === 'end' || key === 'loc' || key === 'range') continue;
+      if (Array.isArray(value)) {
+        for (const child of value) if (child && typeof child.type === 'string') stack.push(child);
+      } else if (value && typeof value.type === 'string') {
+        stack.push(value);
+      }
+    }
+  }
+  return ranges;
+}
 export function analyzeSource(source, filename, sourceType, globals, locationMapper = null) {
   const diagnosticStart = diagnostics.length;
   let ast;
@@ -287,6 +327,7 @@ export function analyzeSource(source, filename, sourceType, globals, locationMap
   }
 
   const rootScope = createScope(null, 'program');
+  const commonJsGuardRanges = collectCommonJsGuardRanges(ast);
   const references = [];
   const allBindings = [];
 
@@ -296,8 +337,8 @@ export function analyzeSource(source, filename, sourceType, globals, locationMap
     return result;
   }
 
-  function addReference(identifier, scope, read = true, write = false) {
-    if (identifier?.type === 'Identifier') references.push({ identifier, scope, read, write });
+  function addReference(identifier, scope, read = true, write = false, allowUndefined = false) {
+    if (identifier?.type === 'Identifier') references.push({ identifier, scope, read, write, allowUndefined });
   }
 
   function markExportedName(name, scope) {
@@ -564,6 +605,14 @@ export function analyzeSource(source, filename, sourceType, globals, locationMap
       case 'ExportSpecifier':
         visit(node.local, scope);
         return;
+      case 'UnaryExpression':
+        if (node.operator === 'typeof' && node.argument?.type === 'Identifier') {
+          // `typeof missingName` is valid JavaScript and returns 'undefined'.
+          addReference(node.argument, scope, true, false, true);
+        } else {
+          visit(node.argument, scope);
+        }
+        return;
       case 'Identifier':
         addReference(node, scope, true, false);
         return;
@@ -674,7 +723,10 @@ export function analyzeSource(source, filename, sourceType, globals, locationMap
     if (binding) {
       if (reference.read) binding.reads++;
       if (reference.write) binding.writes++;
-    } else if (!globals.has(reference.identifier.name)) {
+    } else if (!reference.allowUndefined &&
+        !(['module', 'require'].includes(reference.identifier.name) && commonJsGuardRanges.some(range =>
+          reference.identifier.start >= range.start && reference.identifier.end <= range.end
+        )) && !globals.has(reference.identifier.name)) {
       report(filename, 'no-undef', `'${reference.identifier.name}' is not defined.`, reference.identifier, locationMapper);
     }
   }

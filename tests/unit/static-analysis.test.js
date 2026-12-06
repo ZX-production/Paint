@@ -231,3 +231,15 @@ test('browser analysis rejects Node-only globals while test tooling still permit
   assert.ok(browserGlobals.has('document'));
   assert.ok(browserGlobals.has('window'));
 });
+
+
+test('browser analysis accepts guarded UMD CommonJS branches but rejects unguarded Node globals', async () => {
+  const { browserGlobals } = await analyzerModule;
+  const guardedUmd = "(function(root) { const api = typeof module === 'object' && module && module.exports ? require('./server-only.js') : root.ExistingApi; if (typeof module === 'object' && module && module.exports) module.exports = api; })(globalThis);";
+  assert.deepEqual(await analyze(guardedUmd, { globals: browserGlobals }), []);
+  assert.deepEqual(summarize(await analyze('module.exports = {}; require(\"./server-only.js\");', { globals: browserGlobals })), [
+    { ruleId: 'no-undef', message: \"'module' is not defined.\" },
+    { ruleId: 'no-undef', message: \"'require' is not defined.\" },
+  ]);
+  assert.deepEqual(await analyze('typeof optionalFeature;', { globals: browserGlobals }), []);
+});

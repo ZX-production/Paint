@@ -4,18 +4,44 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
 const {
   DEFAULT_CHILD_TIMEOUT_MS,
   parsePositiveTimeout,
   runChildProcess,
 } = require('../support/child-process');
 
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    if (error.code === 'ESRCH' || error.code === 'EINVAL') return false;
+    if (error.code === 'EPERM') return true;
+    throw error;
+  }
+}
+
+async function waitForProcessExit(pid, timeoutMs = 4000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!isProcessAlive(pid)) return true;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  return !isProcessAlive(pid);
+}
 test('child process timeout defaults to a bounded shard duration and validates overrides', () => {
   assert.equal(parsePositiveTimeout(undefined), DEFAULT_CHILD_TIMEOUT_MS);
   assert.equal(parsePositiveTimeout('300000'), 300000);
+  assert.equal(parsePositiveTimeout(undefined, 720000, 'PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS'), 720000);
+  assert.equal(parsePositiveTimeout('600000', 720000, 'PAINT_TEST_ISOLATED_TIMEOUT_MS'), 600000);
   for (const value of ['0', '-1', 'abc', '999', '3600001']) {
     assert.throws(() => parsePositiveTimeout(value), /PAINT_TEST_SHARD_TIMEOUT_MS/);
   }
+  assert.throws(
+    () => parsePositiveTimeout('bad', 720000, 'PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS'),
+    /PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS/,
+  );
 });
 
 test('child process runner captures output and does not mark a normal exit as timed out', async () => {
@@ -126,3 +152,46 @@ test('child process runner cleans up detached descendants when the parent exits 
     assert.ok(state === 'Z' || state === 'X', `The runner left a detached descendant ${grandchildPid}.`);
   }
 });
+
+if (process.platform === 'win32') {
+  test('Windows watchdog terminates a child and its descendants with taskkill /T', {
+    timeout: 15000,
+  }, async t => {
+    const descendantScript = 'setInterval(() => {}, 1000);';
+    const parentScript = [
+      'const { spawn } = require("node:child_process");',
+      `const descendant = spawn(process.execPath, ['-e', ${JSON.stringify(descendantScript)}], { stdio: 'ignore', windowsHide: true });`,
+      'process.stdout.write(String(process.pid) + "," + String(descendant.pid));',
+      'setInterval(() => {}, 1000);',
+    ].join('');
+    let trackedPids = [];
+    t.after(() => {
+      for (const pid of trackedPids) {
+        try {
+          spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+            stdio: 'ignore',
+            timeout: 3000,
+            windowsHide: true,
+          });
+        } catch (_) {}
+      }
+    });
+
+    const started = Date.now();
+    const result = await runChildProcess(process.execPath, ['-e', parentScript], {
+      cwd: path.resolve(__dirname, '../..'),
+      timeoutMs: 750,
+    });
+    const elapsed = Date.now() - started;
+    trackedPids = result.stdout.trim().split(',').map(Number);
+
+    assert.equal(result.timedOut, true);
+    assert.notEqual(result.code, 0);
+    assert.equal(trackedPids.length, 2);
+    assert.ok(trackedPids.every(pid => Number.isSafeInteger(pid) && pid > 0));
+    assert.ok(elapsed < 8000, `Windows taskkill did not stop the process tree promptly (${elapsed} ms)`);
+    for (const pid of trackedPids) {
+      assert.equal(await waitForProcessExit(pid), true, `Windows taskkill left process ${pid} running.`);
+    }
+  });
+}

@@ -9,12 +9,15 @@ const FINAL_EXIT_DELAY_MS = 2000;
 const ORPHAN_FORCE_KILL_DELAY_MS = 250;
 const ORPHAN_FINAL_EXIT_DELAY_MS = 500;
 
-function parsePositiveTimeout(value, fallback = DEFAULT_CHILD_TIMEOUT_MS) {
+function parsePositiveTimeout(value, fallback = DEFAULT_CHILD_TIMEOUT_MS, environmentVariable = 'PAINT_TEST_SHARD_TIMEOUT_MS') {
+  const label = typeof environmentVariable === 'string' && environmentVariable.trim()
+    ? environmentVariable.trim()
+    : 'PAINT_TEST_SHARD_TIMEOUT_MS';
   if (value === undefined || value === '') return fallback;
-  if (!/^\d+$/.test(String(value).trim())) throw new Error('PAINT_TEST_SHARD_TIMEOUT_MS must be a positive integer.');
+  if (!/^\d+$/.test(String(value).trim())) throw new Error(`${label} must be a positive integer.`);
   const timeout = Number(value);
   if (!Number.isSafeInteger(timeout) || timeout < 1000 || timeout > 3600000) {
-    throw new Error('PAINT_TEST_SHARD_TIMEOUT_MS must be between 1000 and 3600000.');
+    throw new Error(`${label} must be between 1000 and 3600000.`);
   }
   return timeout;
 }
@@ -117,6 +120,12 @@ function signalProcessTree(child, signal, knownTree = null) {
       const killer = spawn('taskkill', ['/pid', String(pid), '/T', '/F'], {
         stdio: 'ignore',
         windowsHide: true,
+      });
+      killer.once('error', error => {
+        process.stderr.write(`Unable to launch taskkill for process ${pid}: ${error.message}\n`);
+        if (child.exitCode === null && child.signalCode === null) {
+          try { child.kill(signal); } catch (_) {}
+        }
       });
       killer.unref();
     }

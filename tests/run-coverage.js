@@ -3,25 +3,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { getCoveragePaths } = require('./support/coverage');
-const { runChildProcess } = require('./support/child-process');
+const { parsePositiveTimeout, runChildProcess } = require('./support/child-process');
 
 const root = path.resolve(__dirname, '..');
 const paths = getCoveragePaths(root);
 const seed = 'paint-coverage-v1';
 const shardCount = 6;
-const DEFAULT_CHILD_TIMEOUT_MS = 1800000;
+const DEFAULT_CHILD_TIMEOUT_MS = 720000;
 
-function parseChildTimeout(value) {
-  if (value === undefined || value === '') return DEFAULT_CHILD_TIMEOUT_MS;
-  if (!/^\d+$/.test(String(value).trim())) {
-    throw new Error('PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS must be a positive integer.');
-  }
-  const timeout = Number(value);
-  if (!Number.isSafeInteger(timeout) || timeout < 1000 || timeout > 3600000) {
-    throw new Error('PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS must be between 1000 and 3600000.');
-  }
-  return timeout;
-}
 
 async function run(label, args, environment, timeoutMs) {
   process.stdout.write(`\n=== ${label} ===\n`);
@@ -40,7 +29,7 @@ async function run(label, args, environment, timeoutMs) {
 }
 
 async function main() {
-  const timeoutMs = parseChildTimeout(process.env.PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS);
+  const timeoutMs = parsePositiveTimeout(process.env.PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS, DEFAULT_CHILD_TIMEOUT_MS, 'PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS');
   const environment = {
     ...process.env,
     PAINT_TEST_COVERAGE: '1',

@@ -5352,11 +5352,13 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     },
   },
   {
+    freshPage: true,
     name: 'floating resize can cross the opposite edge and mirror image pixels',
     run: async browser => {
       const result = await browser.evaluate(`(() => {
         initCanvas(40, 30, '00000000');
         state.view = { x: 20, y: 20, scale: 1 };
+        refreshCanvasRect();
         state.tool = 'arrow';
         const canvas = createLayerSurface(10, 4);
         const ctx = canvas.getContext('2d');

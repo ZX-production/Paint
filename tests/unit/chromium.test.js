@@ -10,6 +10,7 @@ const {
   ChromiumSession,
   FileProtocolBlockedError,
   fetchDevToolsJson,
+  waitForDevToolsPort,
   buildBrowserDocument,
   buildBrowserDocumentDetails,
   getLocalScriptFiles,
@@ -131,6 +132,33 @@ test('ChromiumSession.focusPage reports persistent focus failures with page diag
   assert.equal(focusChecks, 2);
 });
 
+test('waitForDevToolsPort backs off while DevToolsActivePort is empty or partially written', async () => {
+  const contents = ['', 'not-ready', '41769\\n/devtools/browser/abc123\\n'];
+  const waits = [];
+  const port = await waitForDevToolsPort('/temporary/DevToolsActivePort', {
+    attempts: 5,
+    intervalMs: 40,
+    readFile() { return contents.shift() ?? ''; },
+    sleep: async milliseconds => { waits.push(milliseconds); },
+  });
+
+  assert.equal(port, 41769);
+  assert.deepEqual(waits, [40, 40], 'Each unsuccessful read must wait before retrying instead of busy-spinning.');
+});
+
+test('waitForDevToolsPort stops polling when Chromium exits and validates port bounds', async () => {
+  let reads = 0;
+  let waits = 0;
+  const result = await waitForDevToolsPort('/temporary/DevToolsActivePort', {
+    attempts: 10,
+    readFile() { reads++; return '0\\n'; },
+    sleep: async () => { waits++; },
+    shouldAbort: () => reads >= 2,
+  });
+  assert.equal(result, null);
+  assert.equal(reads, 2);
+  assert.equal(waits, 1);
+});
 test('fetchDevToolsJson aborts stalled local DevTools requests instead of hanging indefinitely', async () => {
   let receivedSignal;
   await assert.rejects(fetchDevToolsJson('http://127.0.0.1:9222/json/list', {

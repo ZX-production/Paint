@@ -52,6 +52,35 @@ function validateMouseButton(button) {
   }
 }
 
+async function waitForDevToolsPort(portFile, {
+  attempts = 120,
+  intervalMs = 50,
+  readFile = filename => fs.readFileSync(filename, 'utf8'),
+  sleep = delay,
+  shouldAbort = () => false,
+} = {}) {
+  if (!Number.isSafeInteger(attempts) || attempts < 1 || attempts > 1000) {
+    throw new RangeError('DevTools port polling attempts must be an integer between 1 and 1000.');
+  }
+  if (!Number.isFinite(intervalMs) || intervalMs < 0 || intervalMs > 5000) {
+    throw new RangeError('DevTools port polling interval must be between 0 and 5000 milliseconds.');
+  }
+
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (shouldAbort()) return null;
+    try {
+      const firstLine = String(readFile(portFile)).split(/\\r?\\n/, 1)[0].trim();
+      if (/^\\d+$/.test(firstLine)) {
+        const port = Number(firstLine);
+        if (Number.isSafeInteger(port) && port > 0 && port <= 65535) return port;
+      }
+    } catch (_) {}
+
+    if (attempt + 1 < attempts) await sleep(intervalMs);
+  }
+  return null;
+}
+
 async function fetchDevToolsJson(url, { timeoutMs = 750, fetchImpl = fetch } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -474,22 +503,14 @@ class ChromiumSession {
       });
 
       const portFile = path.join(profileDirectory, 'DevToolsActivePort');
-      let port = null;
-      for (let attempt = 0; attempt < 120; attempt++) {
+      const port = await waitForDevToolsPort(portFile, {
+        shouldAbort: () => Boolean(spawnError) || child.exitCode !== null,
+      });
+      if (!port) {
         if (spawnError) throw new Error(`Unable to start Chromium: ${spawnError.message}`);
-        if (child.exitCode !== null) throw new Error(`Chromium exited with code ${child.exitCode}.${chromiumStderr ? `\n${chromiumStderr}` : ''}`);
-        try {
-          const value = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]);
-          if (Number.isInteger(value) && value > 0 && value <= 65535) {
-            port = value;
-            break;
-          }
-        } catch (_) {
-          await delay(50);
-        }
+        if (child.exitCode !== null) throw new Error(`Chromium exited with code ${child.exitCode}.${chromiumStderr ? `\\n${chromiumStderr}` : ''}`);
+        throw new Error(`Chromium did not expose its DevTools endpoint.${chromiumStderr ? `\\n${chromiumStderr}` : ''}`);
       }
-      if (!port) throw new Error(`Chromium did not expose its DevTools endpoint.${chromiumStderr ? `\n${chromiumStderr}` : ''}`);
-
       let targets;
       let lastTargetError = null;
       for (let attempt = 0; attempt < 40; attempt++) {
@@ -1118,4 +1139,4 @@ class ChromiumSession {
   }
 }
 
-module.exports = { ChromiumSession, FileProtocolBlockedError, findChromium, fetchDevToolsJson, terminateProcess, buildBrowserDocument, buildBrowserDocumentDetails, getLocalScriptFiles };
+module.exports = { ChromiumSession, FileProtocolBlockedError, findChromium, fetchDevToolsJson, waitForDevToolsPort, terminateProcess, buildBrowserDocument, buildBrowserDocumentDetails, getLocalScriptFiles };

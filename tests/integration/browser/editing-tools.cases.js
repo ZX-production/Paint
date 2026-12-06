@@ -5408,11 +5408,15 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     },
   },
   {
+    freshPage: true,
     name: 'floating resize and rotation that return to their original geometry do not create history entries',
     run: async browser => {
       const result = await browser.evaluate(`(() => {
         initCanvas(40, 30, '00000000');
+        state.gridEnabled = false;
+        state.gridSize = 1;
         state.view = { x: 20, y: 20, scale: 1 };
+        refreshCanvasRect();
         const canvas = createLayerSurface(10, 10);
         state.floating = { x: 10, y: 10, w: 10, h: 10, angle: 0, layerIndex: state.activeLayer, canvas, mask: null };
         state.selection = { type: 'rect', x: 10, y: 10, w: 10, h: 10 };
@@ -5439,7 +5443,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
           active: hasActiveDocumentGesture(),
         };
       })()`);
-      assert.equal(result.afterResize, result.beforeResize);
+      assert.equal(result.afterResize, result.beforeResize, JSON.stringify(result));
       assert.equal(result.afterRotate, result.beforeRotate);
       assert.deepEqual(result.geometry, [10, 10, 10, 10, 0]);
       assert.equal(result.active, false);
@@ -6091,10 +6095,13 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     },
   },
   {
+    freshPage: true,
     name: 'rectangle selection and its resize handles finish only when the initiating mouse button is released',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(80, 60, '00000000');
+        state.gridEnabled = false;
+        state.gridSize = 1;
         state.view = { x: 25, y: 20, scale: 1 };
         state.tool = 'select';
         state.selection = null;
@@ -6143,7 +6150,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
           finalGeometry: [state.selection.x, state.selection.y, state.selection.w, state.selection.h],
         };
       })()`);
-      assert.equal(result.creationStayedActive, true);
+      assert.equal(result.creationStayedActive, true, JSON.stringify(result));
       assert.deepEqual(result.created, [10, 10, 20, 20]);
       assert.equal(result.rightCreationStayedActive, true);
       assert.deepEqual(result.rightCreated, [12, 12, 15, 11]);

@@ -722,11 +722,19 @@ function drawRectangleOnLayer(gesture) {
         restored = false;
       }
     }
+    let failure = error && (typeof error === 'object' || typeof error === 'function')
+      ? error
+      : new Error(String(error), { cause: error });
     if (!restored) {
       try { setDocumentRecoveryRequired(true); } catch (_) {}
-      error.documentRecoveryRequired = true;
+      try {
+        failure.documentRecoveryRequired = true;
+      } catch (_) {
+        failure = new Error(String(failure.message || failure), { cause: failure });
+        failure.documentRecoveryRequired = true;
+      }
     }
-    throw error;
+    throw failure;
   }
 
   const refreshFailures = [];

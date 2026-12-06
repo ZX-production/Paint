@@ -2556,6 +2556,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'save picker cancellation stays quiet while file stream NotFoundError and AbortError are explained for both formats',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {

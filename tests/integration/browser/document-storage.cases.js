@@ -877,4 +877,95 @@ module.exports = [
       assert.equal(result.pending, false);
     },
   },
+
+  {
+    freshPage: true,
+    name: 'history range helpers validate tile keys, wide indexes, generations and empty-tile cache entries',
+    run: async browser => {
+      const result = await browser.evaluate(`() => {
+        const parsed = parseHistoryTileKey('12:34');
+        const invalidKeys = [null, 4, '', ':2', '-1:0', '1:-2', '1:2:3', 'x:0', '9007199254740992:0']
+          .map(parseHistoryTileKey);
+        const small = { tx0: 0, ty0: 0, tx1: 2, ty1: 2 };
+        const wide = { tx0: 0, ty0: 0, tx1: 40, ty1: 40 };
+        const disjoint = { tx0: 80, ty0: 80, tx1: 81, ty1: 81 };
+        const index = getHistoryRangeIndex([small, wide, disjoint]);
+        const localHits = findHistoryRangeOverlaps(index, { tx0: 1, ty0: 1, tx1: 3, ty1: 3 });
+        const wideHits = findHistoryRangeOverlaps(index, { tx0: 20, ty0: 20, tx1: 21, ty1: 21 });
+        const store = { ranges: [], startSnapshotId: 7 };
+        const appendIndex = { length: 0, buckets: new Map(), wide: [] };
+        const first = { tx0: 0, ty0: 0, tx1: 1, ty1: 1 };
+        const second = { tx0: 40, ty0: 40, tx1: 80, ty1: 80 };
+        appendHistoryRange(store, appendIndex, first);
+        appendHistoryRange(store, appendIndex, second);
+        const beforeRemoval = { length: appendIndex.length, wide: appendIndex.wide.length, buckets: appendIndex.buckets.size };
+        const removed = removeHistoryRange(store, appendIndex, first);
+        const missingRemoval = removeHistoryRange(store, appendIndex, first);
+
+        const emptyImage = getEmptyHistoryTileImage(3, 5);
+        const reusedImage = getEmptyHistoryTileImage(3, 5);
+        const otherShape = getEmptyHistoryTileImage(5, 3);
+        const holes = new Map([[3, {
+          points: new Set(['2:4']),
+          rectangles: new Map([['rect', { tx0: 6, ty0: 6, tx1: 8, ty1: 8 }]]),
+        }]]);
+        const range = { endIndex: 3, endGeneration: 2, holes };
+        const clonedHoles = cloneHistoryCoverageHoles(holes);
+        const snapshotCoversFutureIndex = historyRangeCoversSnapshot({ endIndex: 4 }, 3, { coverageGeneration: 0 });
+        const exactGenerationMatches = historyRangeCoversSnapshot(range, 3, { coverageGeneration: 2 });
+        const oldGenerationMisses = historyRangeCoversSnapshot(range, 3, { coverageGeneration: 3 });
+        return {
+          parsed, invalidKeys,
+          localHits: localHits.length, wideHits: wideHits.length, wideIndexed: index.wide.includes(wide),
+          intersects: historyRangesIntersect(small, { tx0: 2, ty0: 2, tx1: 4, ty1: 4 }),
+          disjoint: historyRangesIntersect(small, disjoint),
+          beforeRemoval, removed, missingRemoval,
+          afterRemoval: { ranges: store.ranges.length, length: appendIndex.length, wide: appendIndex.wide.length },
+          emptyImageReused: emptyImage === reusedImage,
+          emptyImageDifferentShape: emptyImage !== otherShape,
+          emptyImageMarked: isEmptyHistoryTileData(emptyImage.data),
+          copiedDataMarked: isEmptyHistoryTileData(emptyImage.data.slice()),
+          sparseSurface: historyLayerHasSparseTiles(new LayerSurface(300, 300)),
+          canvasSurface: historyLayerHasSparseTiles(document.createElement('canvas')),
+          snapshotCoversFutureIndex, exactGenerationMatches, oldGenerationMisses,
+          holesAtIndex: historyRangeHasHolesAtIndex(range, 3),
+          pointHole: historyCoverageHoleContains(holes.get(3), 2, 4),
+          rectangleHole: historyCoverageHoleContains(holes.get(3), 7, 7),
+          pointTileCovered: historyRangeCoversTile(range, 3, { coverageGeneration: 2 }, 2, 4),
+          neighboringTileCovered: historyRangeCoversTile(range, 3, { coverageGeneration: 2 }, 4, 4),
+          clonedPoints: clonedHoles.get(3).points !== holes.get(3).points,
+          clonedRectangles: clonedHoles.get(3).rectangles !== holes.get(3).rectangles,
+        };
+      })()`);
+      assert.equal(result.parsed.tx, 12);
+      assert.equal(result.parsed.ty, 34);
+      assert.ok(result.invalidKeys.every(value => value === null));
+      assert.equal(result.localHits, 2);
+      assert.equal(result.wideHits, 1);
+      assert.equal(result.wideIndexed, true);
+      assert.equal(result.intersects, true);
+      assert.equal(result.disjoint, false);
+      assert.deepEqual(result.beforeRemoval, { length: 2, wide: 1, buckets: 1 });
+      assert.equal(result.removed, true);
+      assert.equal(result.missingRemoval, false);
+      assert.deepEqual(result.afterRemoval, { ranges: 1, length: 1, wide: 1 });
+      assert.equal(result.emptyImageReused, true);
+      assert.equal(result.emptyImageDifferentShape, true);
+      assert.equal(result.emptyImageMarked, true);
+      assert.equal(result.copiedDataMarked, false);
+      assert.equal(result.sparseSurface, true);
+      assert.equal(result.canvasSurface, false);
+      assert.equal(result.snapshotCoversFutureIndex, true);
+      assert.equal(result.exactGenerationMatches, true);
+      assert.equal(result.oldGenerationMisses, false);
+      assert.equal(result.holesAtIndex, true);
+      assert.equal(result.pointHole, true);
+      assert.equal(result.rectangleHole, true);
+      assert.equal(result.pointTileCovered, false);
+      assert.equal(result.neighboringTileCovered, true);
+      assert.equal(result.clonedPoints, true);
+      assert.equal(result.clonedRectangles, true);
+    },
+  },
+
 ];

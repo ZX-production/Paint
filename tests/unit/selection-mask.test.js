@@ -19,7 +19,7 @@ const context = vm.createContext({
   Error,
 });
 vm.runInContext(source, context, { filename: 'js/document/selection-mask.js' });
-const maskApi = vm.runInContext(`({ createPackedMask, maskUpdateRect, maskSetRect, maskHasAt, countMask, cloneMask, forEachMaskRowSpan, intersectSparseMaskRect })`, context);
+const maskApi = vm.runInContext(`({ createPackedMask, createEmptySelectionMask, maskUpdateRect, maskSetRect, maskSetSpan, maskSetRange, maskHas, maskHasAt, selectionHasPixels, countMask, cloneMask, forEachMaskRowSpan, intersectSparseMaskRect })`, context);
 
 function bruteCount(mask) {
   let count = 0;
@@ -305,4 +305,100 @@ test('sparse row-span results match pixel-level membership for selected and unse
       }
     }
   }
+});
+
+
+test('dense packed mask range writes preserve unaligned byte boundaries and clipping', () => {
+  const mask = maskApi.createPackedMask(19, 3);
+  maskApi.maskSetRange(mask, 5, 20, true);
+  assert.equal(maskApi.countMask(mask), 15);
+  assert.equal(maskApi.maskHas(mask, 4), false);
+  assert.equal(maskApi.maskHas(mask, 5), true);
+  assert.equal(maskApi.maskHas(mask, 19), true);
+  assert.equal(maskApi.maskHas(mask, 20), false);
+
+  maskApi.maskSetRange(mask, 8, 12, false);
+  assert.equal(maskApi.countMask(mask), 11);
+  for (let index = 8; index < 12; index++) assert.equal(maskApi.maskHas(mask, index), false);
+  assert.equal(maskApi.maskHas(mask, 12), true);
+  assert.equal(maskApi.maskHas(mask, -1), false);
+  assert.equal(maskApi.maskHas(mask, Number.MAX_SAFE_INTEGER), false);
+
+  maskApi.maskSetRange(mask, -4, 2, true);
+  maskApi.maskSetRange(mask, 19, 100, true);
+  assert.equal(maskApi.countMask(mask), 13);
+  assert.equal(maskApi.maskHasAt(mask, 0, 0), true);
+  assert.equal(maskApi.maskHasAt(mask, 18, 0), true);
+  assert.equal(maskApi.maskHasAt(mask, 0, 3), false);
+});
+
+test('dense row-span queries return exact half-open selected runs and ignore invalid rectangles', () => {
+  const mask = maskApi.createPackedMask(19, 3);
+  assert.equal(maskApi.maskUpdateRect(mask, 3, 0, 13, 3, 'add'), 30);
+  assert.equal(maskApi.maskUpdateRect(mask, 6, 1, 9, 2, 'subtract'), -3);
+  const spans = [];
+  maskApi.forEachMaskRowSpan(mask, 0, 0, 19, 3, true, (row, left, right) => spans.push([row, left, right]));
+  assert.deepEqual(spans, [
+    [0, 3, 13],
+    [1, 3, 6],
+    [1, 9, 13],
+    [2, 3, 13],
+  ]);
+  let calls = 0;
+  maskApi.forEachMaskRowSpan(mask, 18, 0, 2, 1, true, () => calls++);
+  maskApi.forEachMaskRowSpan(mask, -1, 0, 2, 1, true, () => calls++);
+  maskApi.forEachMaskRowSpan(mask, 0, 0, 0, 1, true, () => calls++);
+  assert.equal(calls, 0);
+  assert.equal(maskApi.countMask(mask), 27);
+  assert.equal(maskApi.maskUpdateRect(mask, 0, 0, 2, 2, 'unknown'), 0);
+});
+
+test('sparse row spans and clones preserve tile-edge edits without sharing packed storage', () => {
+  const mask = maskApi.createEmptySelectionMask(520, 270);
+  maskApi.maskSetSpan(mask, 255, 250, 520, true);
+  maskApi.maskSetSpan(mask, 256, 250, 520, true);
+  maskApi.maskSetSpan(mask, 256, 250, 260, false);
+  mask.count = maskApi.countMask(mask);
+  assert.equal(mask.count, 530);
+  assert.equal(maskApi.maskHasAt(mask, 255, 255), true);
+  assert.equal(maskApi.maskHasAt(mask, 256, 255), true);
+  assert.equal(maskApi.maskHasAt(mask, 250, 256), false);
+  assert.equal(maskApi.maskHasAt(mask, 260, 256), true);
+
+  const spans = [];
+  maskApi.forEachMaskRowSpan(mask, 250, 255, 270, 2, true,
+    (row, left, right) => spans.push([row, left, right]));
+  assert.deepEqual(spans, [[0, 0, 270], [1, 10, 270]]);
+
+  const clone = maskApi.cloneMask(mask);
+  assert.equal(maskApi.countMask(clone), 530);
+  maskApi.maskSetSpan(clone, 255, 250, 251, false);
+  assert.equal(maskApi.countMask(clone), 529);
+  assert.equal(maskApi.countMask(mask), 530);
+  const originalTile = mask.tiles.get('0:0');
+  const clonedTile = clone.tiles.get('0:0');
+  assert.notEqual(originalTile, clonedTile);
+});
+
+test('empty mask construction, selection presence and dimension guards are consistent', () => {
+  const empty = maskApi.createEmptySelectionMask(13, 7);
+  assert.equal(maskApi.selectionHasPixels(null), false);
+  assert.equal(maskApi.selectionHasPixels(empty), false);
+  assert.equal(maskApi.selectionHasPixels({ type: 'rect', x: 0, y: 0, w: 0, h: 3 }), false);
+  assert.equal(maskApi.selectionHasPixels({ type: 'rect', x: 0, y: 0, w: 2, h: 3 }), true);
+
+  maskApi.maskSetRect(empty, 1, 1, 4, 3);
+  empty.count = maskApi.countMask(empty);
+  assert.equal(empty.count, 6);
+  assert.equal(maskApi.selectionHasPixels(empty), true);
+  assert.equal(maskApi.maskSetRect(null, 0, 0, 1, 1), 0);
+  assert.equal(maskApi.maskUpdateRect(empty, 0, 0, 1, 1, 'replace'), 0);
+  assert.throws(() => maskApi.createPackedMask(0, 10), RangeError);
+  assert.throws(() => maskApi.createPackedMask(10, Number.MAX_SAFE_INTEGER + 1), RangeError);
+  assert.throws(() => maskApi.createEmptySelectionMask(1.5, 2), RangeError);
+
+  const large = maskApi.createPackedMask(100000000, 100000000);
+  assert.equal(large.sparse, true);
+  assert.equal(large.full, false);
+  assert.equal(maskApi.countMask(large), 0n);
 });

@@ -4154,4 +4154,97 @@ module.exports = [
       assert.equal(result.overlayVisible, false);
     },
   },
+
+  {
+    freshPage: true,
+    name: 'SFP6 serializer validates tile geometry and writes prepared metadata before acquiring output bytes',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const makeProject = () => ({
+          width: 300,
+          height: 270,
+          activeLayerIndex: 0,
+          tileSize: 256,
+          layers: [{
+            name: 'Prepared layer',
+            visible: true,
+            baseColor: [8, 9, 10, 255],
+            tiles: [
+              { tx: 0, ty: 0, width: 256, height: 256, solidColor: null },
+              { tx: 1, ty: 1, width: 44, height: 14, solidColor: [4, 5, 6, 255] },
+            ],
+          }],
+          settings: { title: 'snapshot before writing', mode: 'pixel' },
+        });
+        const invalidCases = [];
+        const invalidProject = (name, mutate) => {
+          const candidate = makeProject();
+          mutate(candidate);
+          try { ProjectSerializer.prepareProject(candidate); invalidCases.push([name, false, '']); }
+          catch (error) { invalidCases.push([name, true, error.name]); }
+        };
+        invalidProject('duplicate', project => project.layers[0].tiles.push({ ...project.layers[0].tiles[0] }));
+        invalidProject('outside', project => { project.layers[0].tiles[1].tx = 2; });
+        invalidProject('wrong-edge-size', project => { project.layers[0].tiles[1].width = 43; });
+        invalidProject('sparse-rgba', project => { project.layers[0].baseColor = [1, , 3, 255]; });
+        invalidProject('invalid-channel', project => { project.layers[0].tiles[1].solidColor = [1, 2, 3, 256]; });
+        invalidProject('circular-settings', project => { project.settings.self = project.settings; });
+
+        const project = makeProject();
+        const prepared = ProjectSerializer.prepareProject(project);
+        project.settings.title = 'changed after preparation';
+        const chunks = [];
+        const writer = ProjectOutputWriter.createFileWriter({
+          async write(chunk) { chunks.push(chunk instanceof Uint8Array ? chunk.slice() : chunk); },
+          async close() {},
+          async abort() { chunks.length = 0; },
+        });
+        const progress = [];
+        const stages = [];
+        const summary = await ProjectSerializer.writeProject(writer, prepared, {
+          async encodeTile(tile) { return new Blob(['encoded-tile']); },
+          onStage(stage) { stages.push(stage); },
+          onProgress(update) { progress.push(update); },
+        });
+        await writer.close();
+        const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+        const footerOffset = bytes.length - 16;
+        const footerView = new DataView(bytes.buffer, bytes.byteOffset + footerOffset, 16);
+        const metadataByteLength = Number(footerView.getBigUint64(0, true));
+        const metadataStart = footerOffset - metadataByteLength;
+        const metadata = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(metadataStart, footerOffset)));
+        const asyncProgress = [];
+        const asyncPrepared = await ProjectSerializer.prepareProjectAsync(makeProject(), {
+          onProgress(update) { asyncProgress.push(update); },
+        });
+        return {
+          invalidCases,
+          preparedFrozen: Object.isFrozen(prepared),
+          encodedTileCount: summary.encodedTileCount,
+          solidTileCount: summary.solidTileCount,
+          payloadByteLength: String(summary.payloadByteLength),
+          metadata,
+          stages,
+          progressIsMonotonic: progress.every((update, index) => index === 0 || update.value >= progress[index - 1].value),
+          asyncPrepared: Object.isFrozen(asyncPrepared),
+          asyncProgress: asyncProgress.map(update => [update.completed, update.total, update.value]),
+        };
+      })()`);
+      assert.deepEqual(result.invalidCases.map(item => item[0]), [
+        'duplicate', 'outside', 'wrong-edge-size', 'sparse-rgba', 'invalid-channel', 'circular-settings',
+      ]);
+      assert.ok(result.invalidCases.every(item => item[1] === true));
+      assert.equal(result.preparedFrozen, true);
+      assert.equal(result.encodedTileCount, 1);
+      assert.equal(result.solidTileCount, 1);
+      assert.equal(result.payloadByteLength, '12');
+      assert.deepEqual(result.metadata.settings, { title: 'snapshot before writing', mode: 'pixel' });
+      assert.deepEqual(result.metadata.layers[0].tiles.map(tile => tile.bytes), [12, 0]);
+      assert.deepEqual(result.stages, ['write', 'encode-tile', 'write', 'metadata', 'finalize']);
+      assert.equal(result.progressIsMonotonic, true);
+      assert.equal(result.asyncPrepared, true);
+      assert.deepEqual(result.asyncProgress, [[0, 2, 0], [2, 2, 1]]);
+    },
+  },
+
 ];

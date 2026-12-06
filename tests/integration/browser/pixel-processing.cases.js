@@ -1881,4 +1881,142 @@ module.exports = [
       assert.equal(result.yields, 6, 'A simulated 5 ms per tile must trigger a yield after approximately two tiles, not after a fixed batch of eight.');
     },
   }
+
+  {
+    freshPage: true,
+    name: 'selection masks preserve packed byte boundaries and sparse tile-edge overrides',
+    run: async browser => {
+      const result = await browser.evaluate(`(() => {
+        initCanvas(520, 270, '00000000');
+        const dense = createPackedMask(19, 3);
+        const added = maskUpdateRect(dense, 3, 0, 13, 3, 'add');
+        const removed = maskUpdateRect(dense, 6, 1, 9, 2, 'subtract');
+        const denseSpans = [];
+        forEachMaskRowSpan(dense, 0, 0, 19, 3, true, (row, left, right) => {
+          denseSpans.push([row, left, right]);
+        });
+
+        const sparse = createEmptySelectionMask(520, 270);
+        maskSetSpan(sparse, 255, 250, 520, true);
+        maskSetSpan(sparse, 256, 250, 520, true);
+        maskSetSpan(sparse, 256, 250, 260, false);
+        sparse.count = countMask(sparse);
+        const sparseSpans = [];
+        forEachMaskRowSpan(sparse, 250, 255, 270, 2, true, (row, left, right) => {
+          sparseSpans.push([row, left, right]);
+        });
+        const clone = cloneMask(sparse);
+        maskSetSpan(clone, 255, 250, 251, false);
+        clone.count = countMask(clone);
+
+        const huge = createPackedMask(100000000, 100000000);
+        const hugeAdded = maskUpdateRect(huge, 0, 0, huge.w, huge.h, 'add');
+        maskSetSpan(huge, 0, 0, 1, false);
+        return {
+          added, removed, denseCount: countMask(dense), denseSpans,
+          sparseCount: countMask(sparse), sparseSpans,
+          edgePixels: [maskHasAt(sparse, 255, 255), maskHasAt(sparse, 256, 255),
+            maskHasAt(sparse, 250, 256), maskHasAt(sparse, 260, 256), maskHasAt(sparse, 519, 256)],
+          cloneCount: countMask(clone), originalCountAfterCloneEdit: countMask(sparse),
+          denseCloneEqual: selectionHasPixels(dense) && countMask(cloneMask(dense)) === countMask(dense),
+          hugeSparse: huge.sparse === true,
+          hugeAdded: String(hugeAdded),
+          hugeCount: String(countMask(huge)),
+        };
+      })()`);
+      assert.equal(result.added, 30);
+      assert.equal(result.removed, -3);
+      assert.equal(result.denseCount, 27);
+      assert.deepEqual(result.denseSpans, [[0, 3, 13], [1, 3, 6], [1, 9, 13], [2, 3, 13]]);
+      assert.equal(result.sparseCount, 530);
+      assert.deepEqual(result.sparseSpans, [[0, 0, 270], [1, 10, 270]]);
+      assert.deepEqual(result.edgePixels, [true, true, false, true, true]);
+      assert.equal(result.cloneCount, 529);
+      assert.equal(result.originalCountAfterCloneEdit, 530);
+      assert.equal(result.denseCloneEqual, true);
+      assert.equal(result.hugeSparse, true);
+      assert.equal(result.hugeAdded, '10000000000000000');
+      assert.equal(result.hugeCount, '9999999999999999');
+    },
+  },
+  {
+    freshPage: true,
+    name: 'pixel-operation helpers preserve selection equality, wand algebra and image-region semantics',
+    run: async browser => {
+      const result = await browser.evaluate(`(() => {
+        initCanvas(32, 24, '00000000');
+        const mask = createPackedMask(32, 24);
+        maskUpdateRect(mask, 2, 3, 5, 5, 'add');
+        mask.count = countMask(mask);
+        mask.bounds = { x: 2, y: 3, w: 3, h: 2 };
+        const clone = cloneMask(mask);
+        const rectEqualsMask = selectionEquals({ type: 'rect', x: 2, y: 3, w: 3, h: 2 }, mask);
+        const cloneEqual = selectionEquals(mask, clone);
+        clone.data[0] ^= 1;
+        const changedCloneEqual = selectionEquals(mask, clone);
+
+        const left = new Uint8Array([0b10101010, 0b00000001]);
+        const right = new Uint8Array([0b11001100, 0b00000010]);
+        const added = Array.from(combineWandTileBits(left, right, 'add', 10));
+        const subtracted = Array.from(combineWandTileBits(left, right, 'subtract', 10));
+        const intersected = Array.from(combineWandTileBits(left, right, 'intersect', 10));
+        const wandFullRect = wandSelectionIsCompletelyFull({ type: 'rect', x: 0, y: 0, w: 32, h: 24 }, 32, 24);
+        const sparseFull = { sparse: true, full: true, w: 32, h: 24, tiles: new Map() };
+        const sparseFullCanonical = wandSelectionIsCompletelyFull(sparseFull, 32, 24);
+        sparseFull.tiles.set('0:0', false);
+        const sparseFullWithException = wandSelectionIsCompletelyFull(sparseFull, 32, 24);
+        const output = createPackedMask(4, 3);
+        const tileWrite = writeWandTileResult(output, 0, 0, 4, 3,
+          new Uint8Array([0b01001101, 0b00000110]), false);
+
+        const image = new ImageData(new Uint8ClampedArray([
+          10, 20, 30, 255, 10, 20, 30, 255,
+          10, 20, 30, 255, 10, 20, 30, 255,
+        ]), 2, 2);
+        const same = new ImageData(new Uint8ClampedArray(image.data), 2, 2);
+        const changedOutside = new ImageData(new Uint8ClampedArray(image.data), 2, 2);
+        changedOutside.data[0] = 99;
+        const changedInside = new ImageData(new Uint8ClampedArray(image.data), 2, 2);
+        changedInside.data[4] = 99;
+        return {
+          rectEqualsMask, cloneEqual, changedCloneEqual,
+          added, subtracted, intersected,
+          wandFullRect, sparseFullCanonical, sparseFullWithException,
+          tileWriteCount: tileWrite.count, tileWriteBounds: tileWrite.bounds,
+          writtenPixelCount: countMask(output),
+          uniformColor: imageDataUniformColor(image),
+          bytesEqual: imageDataBytesEqual(image, same),
+          regionOutsideEqual: imageDataRegionEquals(image, changedOutside, { x: 1, y: 0, w: 1, h: 2 }, { x: 0, y: 0 }),
+          regionInsideEqual: imageDataRegionEquals(image, changedInside, { x: 1, y: 0, w: 1, h: 2 }, { x: 0, y: 0 }),
+          allPixelsMatch: imageDataMatchesColor(image, [10, 20, 30, 255]),
+          alreadySourceOver: imageDataAlreadyMatchesSourceOverFill(image, [10, 20, 30, 128]),
+          implicitForward: findWandImplicitAxis([0, 2], new Map([[0, 3], [2, 2]]), 4, 3, false),
+          implicitReverse: findWandImplicitAxis([0, 2], new Map([[0, 3], [2, 2]]), 4, 3, true),
+          union: unionRects({ x: 4, y: 5, w: 2, h: 2 }, { x: 1, y: 3, w: 5, h: 6 }),
+        };
+      })()`);
+      assert.equal(result.rectEqualsMask, true);
+      assert.equal(result.cloneEqual, true);
+      assert.equal(result.changedCloneEqual, false);
+      assert.deepEqual(result.added, [0b11101110, 0b00000011]);
+      assert.deepEqual(result.subtracted, [0b00100010, 0b00000001]);
+      assert.deepEqual(result.intersected, [0b10001000, 0]);
+      assert.equal(result.wandFullRect, true);
+      assert.equal(result.sparseFullCanonical, true);
+      assert.equal(result.sparseFullWithException, false);
+      assert.equal(result.tileWriteCount, 6);
+      assert.deepEqual(result.tileWriteBounds, { x: 0, y: 0, w: 4, h: 3 });
+      assert.equal(result.writtenPixelCount, 6);
+      assert.deepEqual(result.uniformColor, [10, 20, 30, 255]);
+      assert.equal(result.bytesEqual, true);
+      assert.equal(result.regionOutsideEqual, true);
+      assert.equal(result.regionInsideEqual, false);
+      assert.equal(result.allPixelsMatch, true);
+      assert.equal(result.alreadySourceOver, true);
+      assert.equal(result.implicitForward, 1);
+      assert.equal(result.implicitReverse, 3);
+      assert.deepEqual(result.union, { x: 1, y: 3, w: 5, h: 6 });
+    },
+  },
+
 ];

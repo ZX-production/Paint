@@ -221,6 +221,79 @@ function mutatePixel(harness, x, y, rgba) {
   return canvas;
 }
 
+test('history range primitives validate keys, use wide buckets and prune removed ranges', () => {
+  const harness = makeHistoryHarness(1, 1);
+  const { sandbox } = harness;
+  const ImageDataStub = class {
+    constructor(width, height) {
+      this.width = width;
+      this.height = height;
+      this.data = new Uint8ClampedArray(width * height * 4);
+    }
+  };
+  sandbox.ImageData = ImageDataStub;
+  const result = vm.runInContext(`(() => {
+    const valid = parseHistoryTileKey('12:34');
+    const invalid = [null, 4, '', ':2', '-1:0', '1:-2', '1:2:3', 'x:0', '9007199254740992:0']
+      .map(parseHistoryTileKey);
+    const small = { tx0: 0, ty0: 0, tx1: 2, ty1: 2 };
+    const wide = { tx0: 0, ty0: 0, tx1: 40, ty1: 40 };
+    const disjoint = { tx0: 80, ty0: 80, tx1: 81, ty1: 81 };
+    const ranges = [small, wide, disjoint];
+    const index = getHistoryRangeIndex(ranges);
+    const localHits = findHistoryRangeOverlaps(index, { tx0: 1, ty0: 1, tx1: 3, ty1: 3 });
+    const wideHits = findHistoryRangeOverlaps(index, { tx0: 20, ty0: 20, tx1: 21, ty1: 21 });
+    const store = { ranges: [], startSnapshotId: 7 };
+    const appendIndex = { length: 0, buckets: new Map(), wide: [] };
+    const first = { tx0: 0, ty0: 0, tx1: 1, ty1: 1 };
+    const second = { tx0: 40, ty0: 40, tx1: 80, ty1: 80 };
+    appendHistoryRange(store, appendIndex, first);
+    appendHistoryRange(store, appendIndex, second);
+    const beforeRemoval = { length: appendIndex.length, wide: appendIndex.wide.length, buckets: appendIndex.buckets.size };
+    const removed = removeHistoryRange(store, appendIndex, first);
+    const missingRemoval = removeHistoryRange(store, appendIndex, first);
+    const image = getEmptyHistoryTileImage(3, 5);
+    const reusedImage = getEmptyHistoryTileImage(3, 5);
+    const otherImage = getEmptyHistoryTileImage(5, 3);
+    return {
+      valid, invalid,
+      localHits: localHits.length,
+      wideHits: wideHits.length,
+      wideIsIndexed: index.wide.includes(wide),
+      intersect: historyRangesIntersect(small, { tx0: 2, ty0: 2, tx1: 4, ty1: 4 }),
+      disjoint: historyRangesIntersect(small, disjoint),
+      beforeRemoval,
+      removed, missingRemoval,
+      afterRemoval: { ranges: store.ranges.length, length: appendIndex.length, wide: appendIndex.wide.length },
+      emptyImageReused: image === reusedImage,
+      emptyImageDifferentShape: image !== otherImage,
+      emptyDataMarked: isEmptyHistoryTileData(image.data),
+      copiedDataMarked: isEmptyHistoryTileData(image.data.slice()),
+      sparseSurface: historyLayerHasSparseTiles({ isSparseSurface: true }),
+      normalCanvas: historyLayerHasSparseTiles({ isSparseSurface: false }),
+    };
+  })()`, sandbox);
+  assert.equal(result.valid.tx, 12);
+  assert.equal(result.valid.ty, 34);
+  assert.ok(result.invalid.every(value => value === null));
+  assert.equal(result.localHits, 2);
+  assert.equal(result.wideHits, 1);
+  assert.equal(result.wideIsIndexed, true);
+  assert.equal(result.intersect, true);
+  assert.equal(result.disjoint, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.beforeRemoval)), { length: 2, wide: 1, buckets: 1 });
+  assert.equal(result.removed, true);
+  assert.equal(result.missingRemoval, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.afterRemoval)), { ranges: 1, length: 1, wide: 1 });
+  assert.equal(result.emptyImageReused, true);
+  assert.equal(result.emptyImageDifferentShape, true);
+  assert.equal(result.emptyDataMarked, true);
+  assert.equal(result.copiedDataMarked, false);
+  assert.equal(result.sparseSurface, true);
+  assert.equal(result.normalCanvas, false);
+});
+
+
 test('history tile-range lookup stays indexed across many disjoint rectangles', () => {
   const harness = makeHistoryHarness(1, 1);
   const record = vm.runInContext('historyCanvasIndex.get(state.layers[0].canvas)[0]', harness.sandbox);

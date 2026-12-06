@@ -522,3 +522,44 @@ test('async project preparation yields to the event loop and honors cancellation
   }), error => error === reason);
   assert.equal(yieldedProgress, true);
 });
+
+
+test('serializer public entry points reject invalid writers, options and pre-aborted preparation', async () => {
+  const project = {
+    width: 1,
+    height: 1,
+    activeLayerIndex: 0,
+    tileSize: 256,
+    layers: [{ name: 'Layer', visible: true, baseColor: null, tiles: [] }],
+    settings: {},
+  };
+  assert.throws(() => ProjectSerializer.prepareProject(null), TypeError);
+  assert.throws(() => ProjectSerializer.prepareProject([]), TypeError);
+  assert.throws(() => ProjectSerializer.prepareProject({
+    ...project,
+    settings: [],
+  }), TypeError);
+
+  const prepared = ProjectSerializer.prepareProject(project);
+  const malformedWriter = { async write() {} };
+  assert.throws(() => ProjectSerializer.writeProject(malformedWriter, project, {
+    encodeTile: async () => new Blob(),
+  }), TypeError);
+
+  const writer = ProjectOutputWriter.createFileWriter({ write() {}, close() {}, abort() {} });
+  await assert.rejects(ProjectSerializer.writeProject(writer, project, null), TypeError);
+  await assert.rejects(ProjectSerializer.writeProject(writer, project, []), TypeError);
+  await assert.rejects(ProjectSerializer.writeProject(writer, project, {
+    onProgress() {},
+  }), TypeError);
+  await assert.rejects(ProjectSerializer.writeProject(writer, Object.freeze({}), {
+    encodeTile: async () => new Blob(),
+  }), TypeError);
+  await assert.rejects(ProjectSerializer.prepareProjectAsync(project, []), TypeError);
+  await assert.rejects(ProjectSerializer.prepareProjectAsync(project, {
+    signal: { aborted: true },
+  }), error => error?.name === 'AbortError' && error?.code === 'SAVE_CANCELLED');
+
+  assert.ok(prepared && typeof prepared === 'object');
+  await writer.abort();
+});

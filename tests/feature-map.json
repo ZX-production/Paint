@@ -175,6 +175,10 @@
         {
           "file": "tests/integration/browser/interface-rendering.cases.js",
           "name": "highly fragmented isolated-pixel selection outlines build without per-edge graph allocation"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "selection masks preserve packed byte boundaries and sparse tile-edge overrides"
         }
       ]
     },
@@ -200,7 +204,8 @@
       "title": "Заливка, волшебная палочка и пиксельные операции",
       "purpose": "Flood fill, выбор связных областей, отмена длительных операций и точность пиксельных результатов.",
       "unit": [
-        "tests/unit/pixel-core.test.js"
+        "tests/unit/pixel-core.test.js",
+        "tests/unit/pixel-operations.test.js"
       ],
       "integration": [
         "tests/integration/browser.test.js"
@@ -293,6 +298,10 @@
         {
           "file": "tests/integration/browser/real-input.cases.js",
           "name": "trusted Alt and Ctrl wand clicks keep empty-base Subtract and Intersect empty while Shift Add creates a mask"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "pixel-operation helpers preserve selection equality, wand algebra and image-region semantics"
         }
       ]
     },
@@ -330,6 +339,10 @@
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "history snapshots share base-color maps and invalidate them when a surface base color changes"
+        },
+        {
+          "file": "tests/integration/browser/document-storage.cases.js",
+          "name": "history range helpers validate tile keys, wide indexes, generations and empty-tile cache entries"
         }
       ]
     },
@@ -778,6 +791,10 @@
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "native save accepts uppercase matching file extensions for both formats"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "SFP6 serializer validates tile geometry and writes prepared metadata before acquiring output bytes"
         }
       ]
     },

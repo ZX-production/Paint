@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 180. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 21.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 184. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 22.
 
 ## Рисование кистью и обработка штрихов
 
@@ -58,6 +58,7 @@
 - `tests/integration/browser/editing-tools.cases.js` — floating resize applies the final coordinates when pointermove reports the initiating button released
 - `tests/integration/browser/interface-rendering.cases.js` — selection marching ants remain visible while outline cache is being built
 - `tests/integration/browser/interface-rendering.cases.js` — highly fragmented isolated-pixel selection outlines build without per-edge graph allocation
+- `tests/integration/browser/pixel-processing.cases.js` — selection masks preserve packed byte boundaries and sparse tile-edge overrides
 
 ## Прямоугольный инструмент и растеризация
 
@@ -73,7 +74,7 @@
 
 Flood fill, выбор связных областей, отмена длительных операций и точность пиксельных результатов.
 
-**Unit:** `tests/unit/pixel-core.test.js`
+**Unit:** `tests/unit/pixel-core.test.js`, `tests/unit/pixel-operations.test.js`
 **Integration:** `tests/integration/browser.test.js`
 
 **Проверяемые браузерные сценарии:**
@@ -99,6 +100,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/pixel-processing.cases.js` — near-full implicit sparse flood masks preserve excluded pixels when applied to a layer
 - `tests/integration/browser/pixel-processing.cases.js` — wand Subtract and Intersect without a base are no-ops while Add still creates a selection
 - `tests/integration/browser/real-input.cases.js` — trusted Alt and Ctrl wand clicks keep empty-base Subtract and Intersect empty while Shift Add creates a mask
+- `tests/integration/browser/pixel-processing.cases.js` — pixel-operation helpers preserve selection equality, wand algebra and image-region semantics
 
 ## Слои и история изменений
 
@@ -114,6 +116,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/interface-rendering.cases.js` — merge-visible-layers composites visible pixels and preserves hidden layers
 - `tests/integration/browser/editing-tools.cases.js` — mouse side buttons trigger undo and redo without starting drawing or browser navigation
 - `tests/integration/browser/project-io.cases.js` — history snapshots share base-color maps and invalidate them when a surface base color changes
+- `tests/integration/browser/document-storage.cases.js` — history range helpers validate tile keys, wide indexes, generations and empty-tile cache entries
 
 ## Текстовый инструмент
 
@@ -265,6 +268,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/project-io.cases.js` — invalid PAINT snapshot is rejected before requesting an exclusive file stream
 - `tests/integration/browser/project-io.cases.js` — native save rejects a selected filename with the wrong extension before opening a file stream
 - `tests/integration/browser/project-io.cases.js` — native save accepts uppercase matching file extensions for both formats
+- `tests/integration/browser/project-io.cases.js` — SFP6 serializer validates tile geometry and writes prepared metadata before acquiring output bytes
 
 ## Импорт изображений и PNG-экспорт
 

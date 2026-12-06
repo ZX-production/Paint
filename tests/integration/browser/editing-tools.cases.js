@@ -6161,6 +6161,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     },
   },
   {
+    freshPage: true,
     name: 'Escape rolls back floating resize, floating rotation and rectangular selection resize gestures',
     run: async browser => {
       const result = await browser.evaluate(`(() => {
@@ -6184,7 +6185,10 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
           }));
         };
         initCanvas(80, 60, '00000000');
+        state.gridEnabled = false;
+        state.gridSize = 1;
         state.view = { x: 25, y: 20, scale: 1 };
+        refreshCanvasRect();
         state.tool = 'arrow';
         const canvas = createLayerSurface(10, 10);
         canvas.getContext('2d').fillRect(0, 0, 10, 10);
@@ -6252,7 +6256,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
           active: hasActiveDocumentGesture(),
         };
       })()`);
-      assert.deepEqual(result.resizePreview, [15, 16]);
+      assert.deepEqual(result.resizePreview, [15, 16], JSON.stringify(result));
       assert.equal(result.resizeCursor, 'nwse-resize');
       assert.equal(result.resizeEscape, true);
       assert.deepEqual(result.afterResize.geometry, [10, 10, 10, 10]);

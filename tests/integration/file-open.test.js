@@ -40,8 +40,16 @@ async function installImageFile(browser) {
   const fixtureBase64 = fs.readFileSync(importFixture).toString('base64');
   const result = await browser.evaluate(`(() => {
     const input = document.querySelector('#fileOpen');
-    window.__fileOpenChangeCount = 0;
-    input.addEventListener('change', () => window.__fileOpenChangeCount++, true);
+    window.__fileOpenChange = null;
+    input.addEventListener('change', event => {
+      const selectedFile = event.target.files?.[0] || null;
+      window.__fileOpenChange = {
+        fileCount: event.target.files?.length || 0,
+        name: selectedFile?.name || null,
+        type: selectedFile?.type || null,
+        changeCount: (window.__fileOpenChange?.changeCount || 0) + 1,
+      };
+    }, true);
     const bytes = Uint8Array.from(atob(${JSON.stringify(fixtureBase64)}), character => character.charCodeAt(0));
     const file = new File([bytes], 'file-open-import.png', { type: 'image/png' });
     const transfer = new DataTransfer();
@@ -49,10 +57,8 @@ async function installImageFile(browser) {
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
     return {
-      fileCount: input.files.length,
-      name: input.files[0]?.name,
-      type: input.files[0]?.type,
-      changeCount: window.__fileOpenChangeCount,
+      ...(window.__fileOpenChange || {}),
+      inputClearedAfterHandling: input.files.length === 0,
     };
   })()`);
   assert.deepEqual(result, {
@@ -60,7 +66,8 @@ async function installImageFile(browser) {
     name: 'file-open-import.png',
     type: 'image/png',
     changeCount: 1,
-  }, 'The real file input must receive one local File and dispatch one change event.');
+    inputClearedAfterHandling: true,
+  }, 'The change event must expose the selected File before the application clears the input for repeat opens.');
   await browser.waitFor('state.canvasW === 3 && state.canvasH === 2 && state.layers.length === 1 && drawing === null', 15000);
 }
 

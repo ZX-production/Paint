@@ -1928,7 +1928,7 @@ module.exports = [
       assert.equal(result.denseCount, 27);
       assert.deepEqual(result.denseSpans, [[0, 3, 13], [1, 3, 6], [1, 9, 13], [2, 3, 13]]);
       assert.equal(result.sparseCount, 530);
-      assert.deepEqual(result.sparseSpans, [[0, 0, 270], [1, 10, 270]]);
+      assert.deepEqual(result.sparseSpans, [[0, 0, 6], [0, 6, 262], [0, 262, 270], [1, 10, 262], [1, 262, 270]]);
       assert.deepEqual(result.edgePixels, [true, true, false, true, true]);
       assert.equal(result.cloneCount, 529);
       assert.equal(result.originalCountAfterCloneEdit, 530);

@@ -25,6 +25,7 @@ const context = vm.createContext({
   setTimeout,
   clearTimeout,
   navigator: { deviceMemory: 8 },
+  window: { addEventListener() {} },
   performance: { now: () => 0, memory: { jsHeapSizeLimit: 512 * 1024 * 1024 } },
   state: { canvasW: 32, canvasH: 24 },
   console: { error() {}, warn() {}, log() {} },

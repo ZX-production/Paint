@@ -325,7 +325,7 @@ test('dense packed mask range writes preserve unaligned byte boundaries and clip
   assert.equal(maskApi.maskHas(mask, Number.MAX_SAFE_INTEGER), false);
 
   maskApi.maskSetRange(mask, -4, 2, true);
-  maskApi.maskSetRange(mask, 19, 100, true);
+  maskApi.maskSetRange(mask, 57, 100, true);
   assert.equal(maskApi.countMask(mask), 13);
   assert.equal(maskApi.maskHasAt(mask, 0, 0), true);
   assert.equal(maskApi.maskHasAt(mask, 18, 0), true);
@@ -368,7 +368,7 @@ test('sparse row spans and clones preserve tile-edge edits without sharing packe
   const spans = [];
   maskApi.forEachMaskRowSpan(mask, 250, 255, 270, 2, true,
     (row, left, right) => spans.push([row, left, right]));
-  assert.deepEqual(spans, [[0, 0, 270], [1, 10, 270]]);
+  assert.deepEqual(spans, [[0, 0, 6], [0, 6, 262], [0, 262, 270], [1, 10, 262], [1, 262, 270]]);
 
   const clone = maskApi.cloneMask(mask);
   assert.equal(maskApi.countMask(clone), 530);

@@ -542,7 +542,7 @@ test('serializer public entry points reject invalid writers, options and pre-abo
 
   const prepared = ProjectSerializer.prepareProject(project);
   const malformedWriter = { async write() {} };
-  assert.throws(() => ProjectSerializer.writeProject(malformedWriter, project, {
+  await assert.rejects(ProjectSerializer.writeProject(malformedWriter, project, {
     encodeTile: async () => new Blob(),
   }), TypeError);
 

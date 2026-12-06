@@ -2349,7 +2349,12 @@ module.exports = [
       assert.equal(result.sparse.afterAdd, '1320');
       assert.equal(result.sparse.count, '1040');
       assert.deepEqual(result.sparse.pixels, [true, true, true, false, false, false, true, true, false]);
-      assert.deepEqual(result.sparse.spans, [[0, 250, 520], [1, 0, 250], [2, 10, 520], [3, 0, 10]]);
+      assert.deepEqual(result.sparse.spans, [
+        [0, 250, 256], [0, 256, 512], [0, 512, 520],
+        [1, 0, 250],
+        [2, 10, 256], [2, 256, 512], [2, 512, 520],
+        [3, 0, 10],
+      ]);
       assert.deepEqual(result.dense, {
         count: 14,
         spans: [[0, 1, 5], [0, 8, 18]],

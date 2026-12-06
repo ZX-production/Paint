@@ -548,6 +548,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'palette swatch hover uses a black and white alternating pixel outline',
     run: async browser => {
       await browser.evaluate(`buildPalette(); document.querySelector('#palettePanel').classList.add('open');`);

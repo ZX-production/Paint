@@ -59,7 +59,7 @@ function discoverTestFiles(directory = testsDirectory) {
     const absolutePath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       files.push(...discoverTestFiles(absolutePath));
-    } else if (entry.isFile() && /\\.test\\.(?:js|cjs|mjs)$/i.test(entry.name)) {
+    } else if (entry.isFile() && /\.test\.(?:js|cjs|mjs)$/i.test(entry.name)) {
       files.push(path.relative(root, absolutePath).split(path.sep).join('/'));
     }
   }
@@ -193,11 +193,11 @@ try {
   const mode = process.argv[2] || '--check';
   if (mode === '--write') {
     fs.writeFileSync(markdownPath, markdown);
-    process.stdout.write(`Feature map generated: ${path.relative(root, markdownPath)} (${stats.featureCount} areas, ${stats.mappedScenarioCount} scenarios).\n`);
+    process.stdout.write(`Feature map generated: ${path.relative(root, markdownPath)} (${stats.featureCount} areas, ${stats.mappedScenarioCount} scenarios, ${stats.testFileCount} test files).\n`);
   } else if (mode === '--check') {
     const current = (fs.existsSync(markdownPath) ? fs.readFileSync(markdownPath, 'utf8') : '').replace(/\r\n/g, '\n');
     if (current !== markdown) throw new Error('tests/FEATURE-MAP.md is out of date. Run: node tests/feature-map.mjs --write');
-    process.stdout.write(`Feature map validated: ${stats.featureCount} areas, ${stats.mappedScenarioCount} scenarios across ${stats.browserCaseFileCount} browser modules.\n`);
+    process.stdout.write(`Feature map validated: ${stats.featureCount} areas, ${stats.mappedScenarioCount} scenarios across ${stats.browserCaseFileCount} browser modules and ${stats.testFileCount} test files.\n`);
   } else {
     throw new Error(`Unknown mode ${mode}. Use --check or --write.`);
   }

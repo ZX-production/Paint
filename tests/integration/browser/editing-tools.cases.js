@@ -5839,6 +5839,7 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     },
   },
   {
+    freshPage: true,
     name: 'selection handles take priority over overlapping canvas handles and Alt selects canvas resizing',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {

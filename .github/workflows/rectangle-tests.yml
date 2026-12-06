@@ -149,7 +149,7 @@ jobs:
 
   coverage:
     name: Chromium statement coverage and regression guard
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[coverage-baseline]'))
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 120

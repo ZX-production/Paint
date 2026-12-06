@@ -161,7 +161,7 @@ test('selection equality compares rectangles, packed masks and sparse overrides 
 test('wand full-default detection validates dimensions and sparse exceptions', () => {
   const fullRect = { type: 'rect', x: 0, y: 0, w: 32, h: 24 };
   assert.equal(pixelOps.wandMaskHasFullDefault(fullRect, 32, 24), true);
-  assert.equal(pixelOps.wandMaskHasFullDefault(fullRect, 31, 24), false);
+  assert.equal(pixelOps.wandMaskHasFullDefault(fullRect, 31, 24), true, 'A rectangle extending beyond the document still covers every document pixel.');
   assert.equal(pixelOps.wandMaskHasFullDefault({ type: 'rect', x: 1, y: 0, w: 31, h: 24 }, 32, 24), false);
   assert.equal(pixelOps.wandMaskHasFullDefault({ type: 'rect', x: 0, y: 0, w: 0, h: 24 }, 32, 24), false);
   const sparse = { sparse: true, full: true, w: 32, h: 24, tiles: new Map() };
@@ -224,7 +224,7 @@ test('wand implicit-axis search handles forward, reverse and fully occupied axes
 
 test('pixel image helpers compare uniform colors, exact bytes and cropped regions', () => {
   const uniform = { width: 3, height: 2, data: new Uint8ClampedArray(Array(6).fill([10, 20, 30, 255]).flat()) };
-  assert.deepEqual(pixelOps.imageDataUniformColor(uniform), [10, 20, 30, 255]);
+  assert.deepEqual(Array.from(pixelOps.imageDataUniformColor(uniform)), [10, 20, 30, 255]);
   assert.equal(pixelOps.imageDataUniformColor({ data: new Uint8ClampedArray(0) }), null);
   const mixed = { width: 3, height: 2, data: new Uint8ClampedArray(uniform.data) };
   mixed.data[4] = 11;

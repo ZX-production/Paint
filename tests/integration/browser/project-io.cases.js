@@ -4456,7 +4456,7 @@ module.exports = [
       assert.equal(result.encoderFailureCode, 'SAVE_PNG_ENCODER_FAILED');
       assert.equal(result.invalidSinkCode, '');
       assert.equal(result.invalidSinkName, 'TypeError');
-      assert.match(result.invalidSinkMessage, /поток вывода PNG/i);
+      assert.match(result.invalidSinkMessage, /PNG-экспорта требуется поток вывода/i);
       assert.equal(result.tilesBeforeRelease, 2);
       assert.equal(result.tilesAfterRelease, 0);
     },

@@ -273,6 +273,9 @@ module.exports = [
         state.gridSize = 13;
         state.fontSize = 27.5;
         state.sensitivity = 37;
+        state.rectangleThickness = 5;
+        setRectangleCornerDegree(135);
+        setTool('rectangle');
         state.activeLayerIndex = 1;
         window.__savedProjectBlob = null;
         const originalOnTestFileSaved = onTestFileSaved;
@@ -307,6 +310,11 @@ module.exports = [
           gridSize: state.gridSize,
           fontSize: state.fontSize,
           sensitivity: state.sensitivity,
+          tool: state.tool,
+          rectangleThickness: state.rectangleThickness,
+          rectangleCornerDegree: state.rectangleCornerDegree,
+          rectangleControlThickness: document.querySelector('#extraGroup input[type="number"]')?.value ?? null,
+          rectangleControlCorner: $('#rectangleCornerDegree')?.getAttribute('aria-valuenow') ?? null,
           serializedSensitivity: serializedMetadata.settings.sensitivity,
           serializedSensitivityScale: serializedMetadata.settings.sensitivityScale,
           serializedHasMetricSetting: Object.hasOwn(serializedMetadata.settings, 'sensitivityMetric'),
@@ -331,6 +339,11 @@ module.exports = [
       assert.equal(result.gridSize, 13);
       assert.equal(result.fontSize, 27.5);
       assert.equal(result.sensitivity, 37);
+      assert.equal(result.tool, 'rectangle');
+      assert.equal(result.rectangleThickness, 5);
+      assert.equal(result.rectangleCornerDegree, 135);
+      assert.equal(result.rectangleControlThickness, '5');
+      assert.equal(result.rectangleControlCorner, '135');
       assert.equal(result.serializedSensitivity, 37);
       assert.equal(result.serializedSensitivityScale, 255);
       assert.equal(result.serializedHasMetricSetting, false);

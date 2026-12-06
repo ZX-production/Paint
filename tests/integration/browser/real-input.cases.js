@@ -625,6 +625,83 @@ module.exports = [
   },
   {
     freshPage: true,
+    name: 'trusted Chromium mouse drag draws an undoable rectangle with the configured contour thickness',
+    run: async browser => {
+      const points = await browser.evaluate(`(() => {
+        initCanvas(100, 80, '00000000');
+        state.view = { x: 190, y: 145, scale: 1 };
+        state.gridEnabled = false;
+        state.primary = [210, 45, 65, 255];
+        state.rectangleThickness = 2;
+        state.rectangleCornerDegree = 0;
+        setTool('rectangle');
+        renderBase();
+        window.__rectanglePointerEvents = [];
+        for (const type of ['pointerdown', 'pointerup']) {
+          window.addEventListener(type, event => {
+            if (event.pointerType === 'mouse') {
+              window.__rectanglePointerEvents.push({
+                type: event.type,
+                trusted: event.isTrusted,
+                button: event.button,
+                buttons: event.buttons,
+              });
+            }
+          }, true);
+        }
+        const bounds = getDocumentClientRect().documentBounds;
+        return {
+          start: { x: bounds.left + 10.5, y: bounds.top + 12.5 },
+          end: { x: bounds.left + 34.5, y: bounds.top + 30.5 },
+        };
+      })()`);
+
+      await browser.mouseDrag(points.start, points.end, { steps: 8, intervalMs: 4 });
+
+      const drawn = await browser.evaluate(`(() => {
+        const context = activeLayer().canvas.getContext('2d');
+        const region = context.getImageData(8, 10, 30, 25);
+        let paintedPixels = 0;
+        for (let index = 3; index < region.data.length; index += 4) {
+          if (region.data[index] > 0) paintedPixels++;
+        }
+        return {
+          gestureFinished: rectangleGesture === null,
+          historyIndex: state.historyIndex,
+          paintedPixels,
+          topEdgePixel: Array.from(context.getImageData(20, 12, 1, 1).data),
+          interiorPixel: Array.from(context.getImageData(20, 20, 1, 1).data),
+          pointerDown: window.__rectanglePointerEvents.find(event => event.type === 'pointerdown') || null,
+          pointerUp: window.__rectanglePointerEvents.find(event => event.type === 'pointerup') || null,
+        };
+      })()`);
+
+      assert.equal(drawn.gestureFinished, true, 'The rectangle gesture must finish on pointerup.');
+      assert.equal(drawn.historyIndex, 1, 'One rectangle should create exactly one history entry.');
+      assert.ok(drawn.paintedPixels > 0, 'The rectangle must modify real Canvas pixels.');
+      assert.deepEqual(drawn.topEdgePixel, [210, 45, 65, 255], 'The configured contour color must reach the top edge.');
+      assert.deepEqual(drawn.interiorPixel, [0, 0, 0, 0], 'A contour-only rectangle must leave its interior transparent.');
+      assert.equal(drawn.pointerDown?.trusted, true);
+      assert.equal(drawn.pointerDown?.buttons, 1);
+      assert.equal(drawn.pointerUp?.trusted, true);
+      assert.equal(drawn.pointerUp?.buttons, 0);
+
+      const history = await browser.evaluate(`(() => {
+        undo();
+        const undone = Array.from(activeLayer().canvas.getContext('2d').getImageData(20, 12, 1, 1).data);
+        const undoIndex = state.historyIndex;
+        redo();
+        const redone = Array.from(activeLayer().canvas.getContext('2d').getImageData(20, 12, 1, 1).data);
+        return { undoIndex, undone, redone, finalIndex: state.historyIndex };
+      })()`);
+      assert.equal(history.undoIndex, 0);
+      assert.deepEqual(history.undone, [0, 0, 0, 0]);
+      assert.deepEqual(history.redone, drawn.topEdgePixel);
+      assert.equal(history.finalIndex, 1);
+    },
+  },
+  {
+    freshPage: true,
     name: 'trusted Chromium sensitivity slider ends on initiating mouseup with another button held and uses release coordinates',
     run: async browser => {
       const points = await browser.evaluate(`(() => {

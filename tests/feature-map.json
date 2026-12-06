@@ -185,8 +185,15 @@
       "unit": [
         "tests/rectangle.test.cjs"
       ],
-      "integration": [],
-      "scenarios": []
+      "integration": [
+        "tests/integration/browser.test.js"
+      ],
+      "scenarios": [
+        {
+          "file": "tests/integration/browser/real-input.cases.js",
+          "name": "trusted Chromium mouse drag draws an undoable rectangle with the configured contour thickness"
+        }
+      ]
     },
     {
       "id": "fill-wand-pixel-ops",

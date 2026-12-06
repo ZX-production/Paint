@@ -503,6 +503,8 @@ async function saveProject() {
           sensitivity: state.sensitivity,
           sensitivityScale: 255,
           stylusSize: state.stylusSize,
+          rectangleThickness: state.rectangleThickness,
+          rectangleCornerDegree: state.rectangleCornerDegree,
           fontFamily: state.fontFamily,
           fontSize: state.fontSize,
           textStyle: { ...state.textStyle },
@@ -563,8 +565,11 @@ async function saveProject() {
           state.gridEnabled === settings.gridEnabled && state.gridSize === settings.gridSize &&
           state.multiplier === settings.multiplier && state.sensitivity === settings.sensitivity &&
           settings.sensitivityScale === 255 &&
-          state.stylusSize === settings.stylusSize && state.fontFamily === settings.fontFamily &&
-          state.fontSize === settings.fontSize && state.tool === settings.tool &&
+          state.stylusSize === settings.stylusSize &&
+          state.rectangleThickness === settings.rectangleThickness &&
+          state.rectangleCornerDegree === settings.rectangleCornerDegree &&
+          state.fontFamily === settings.fontFamily && state.fontSize === settings.fontSize &&
+          state.tool === settings.tool &&
           sameRecord(state.textStyle, settings.textStyle);
       };
       const layersStillMatch = () => sourceLayers.every((saved, index) => {
@@ -1510,6 +1515,12 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
       state.sensitivity = clamp(Math.round(legacyPercent ? cfg.sensitivity * 255 / 100 : cfg.sensitivity), 0, 255);
     }
     if (Number.isSafeInteger(cfg.stylusSize) && cfg.stylusSize >= 1) state.stylusSize = cfg.stylusSize;
+    if (Number.isSafeInteger(cfg.rectangleThickness) && cfg.rectangleThickness >= 1) {
+      state.rectangleThickness = cfg.rectangleThickness;
+    }
+    if (Number.isSafeInteger(cfg.rectangleCornerDegree)) {
+      state.rectangleCornerDegree = clamp(cfg.rectangleCornerDegree, 0, 360);
+    }
     if (typeof cfg.gridEnabled === 'boolean') state.gridEnabled = cfg.gridEnabled;
     if (typeof cfg.fontFamily === 'string') state.fontFamily = resolveFontFamily(cfg.fontFamily);
     if (Number.isFinite(cfg.fontSize) && cfg.fontSize > 0 && Number.isSafeInteger(Math.round(cfg.fontSize * 10)) &&
@@ -1526,7 +1537,7 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
         align: ['left', 'center', 'right'].includes(style.align) ? style.align : state.textStyle.align,
       };
     }
-    const validTools = new Set(['stylus','select','wand','colors','text','arrow']);
+    const validTools = new Set(['stylus','select','wand','colors','text','arrow','rectangle']);
     state.tool = validTools.has(cfg.tool) ? cfg.tool : null;
     state.history = [baseline]; state.historyIndex = 0; rebuildHistoryCanvasIndex();
     setDocumentRecoveryRequired(false);

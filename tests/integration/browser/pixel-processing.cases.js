@@ -2377,5 +2377,148 @@ module.exports = [
       assert.equal(result.invalidRangeThrows, true);
     },
   },
+,
+
+  {
+    freshPage: true,
+    name: 'sparse mask updates cover dense packed rows, full-document inversion, tile compression and both traversal strategies',
+    run: async browser => {
+      const result = await browser.evaluate(`() => {
+        const sparse = createEmptySelectionMask(520, 270);
+        const tileAdd = maskUpdateRect(sparse, 0, 0, 256, 256, 'add');
+        const tileValueAfterAdd = sparse.tiles.get('0:0');
+        const tileInvert = maskUpdateRect(sparse, 0, 0, 256, 256, 'invert');
+        const tileRemovedAfterInvert = !sparse.tiles.has('0:0');
+        const partialAdd = maskUpdateRect(sparse, 254, 10, 258, 12, 'add');
+        const partialCount = countMask(sparse);
+        const partialInvert = maskUpdateRect(sparse, 254, 10, 258, 12, 'invert');
+        const partialTilesRemoved = sparse.tiles.size === 0;
+
+        const dense = createPackedMask(520, 270);
+        const denseAdd = maskUpdateRect(dense, 250, 0, 260, 2, 'add');
+        const denseSubtract = maskUpdateRect(dense, 254, 1, 258, 2, 'subtract');
+        const denseInvert = maskUpdateRect(dense, 254, 0, 256, 2, 'invert');
+        const denseSpans = [];
+        forEachMaskRowSpan(dense, 250, 0, 10, 2, true,
+          (row, left, right) => denseSpans.push([row, left, right]));
+
+        const document = createEmptySelectionMask(520, 270);
+        const documentAdd = maskUpdateRect(document, 0, 0, 520, 270, 'add');
+        const documentSubtract = maskUpdateRect(document, 0, 0, 520, 270, 'subtract');
+        const documentInvert = maskUpdateRect(document, 0, 0, 520, 270, 'invert');
+        document.tiles.set('0:0', false);
+        const exceptionSubtract = maskUpdateRect(document, 260, 257, 262, 259, 'subtract');
+        const beforeFlip = countMask(document);
+        const wholeInvert = maskUpdateRect(document, 0, 0, 520, 270, 'invert');
+        const afterFlip = countMask(document);
+        const tileFill = maskUpdateRect(document, 256, 256, 520, 270, 'add');
+        const afterTileFill = countMask(document);
+
+        const spansMask = createEmptySelectionMask(520, 270);
+        spansMask.full = true;
+        spansMask.tiles.set('1:0', false);
+        maskUpdateRect(spansMask, 10, 256, 13, 258, 'subtract');
+        spansMask.tiles.set('0:3', false);
+        const selectedSpans = [];
+        forEachMaskRowSpan(spansMask, 0, 255, 520, 3, true,
+          (row, left, right) => selectedSpans.push([row, left, right]));
+        const unselectedSpans = [];
+        forEachMaskRowSpan(spansMask, 0, 255, 520, 3, false,
+          (row, left, right) => unselectedSpans.push([row, left, right]));
+        const narrowSpans = [];
+        forEachMaskRowSpan(spansMask, 0, 256, 10, 2, true,
+          (row, left, right) => narrowSpans.push([row, left, right]));
+
+        const intersectionSource = createEmptySelectionMask(520, 270);
+        intersectionSource.tiles.set('0:0', true);
+        const partialTile = sparseMaskTileBuffer(intersectionSource, 0, 1, true);
+        for (const x of [10, 11, 12]) partialTile[x >>> 3] |= 1 << (x & 7);
+        compressSparseMaskTile(intersectionSource, 0, 1, partialTile);
+        intersectionSource.tiles.set('1:0', false);
+        intersectionSource.tiles.set('invalid-key', true);
+        intersectionSource.tiles.set('9:9', true);
+        const oneTileIntersection = intersectSparseMaskRect(intersectionSource, 0, 0, 256, 256);
+        const partialIntersection = intersectSparseMaskRect(intersectionSource, 0, 256, 256, 270);
+        const mapIntersection = intersectSparseMaskRect(intersectionSource, 0, 255, 520, 270);
+
+        const large = createEmptySelectionMask(100000000, 100000000);
+        const largeAdd = maskUpdateRect(large, 0, 0, 100000000, 100000000, 'add');
+        const largeCount = countMask(large);
+        const largeSubtract = maskUpdateRect(large, 2, 2, 3, 3, 'subtract');
+        const hugeRangeError = (() => {
+          try { maskSetRange(createPackedMask(100000000, 100000000), 0, 1, true); return null; }
+          catch (error) { return error.name; }
+        })();
+
+        return {
+          sparse: {
+            tileAdd, tileValueAfterAdd, tileInvert, tileRemovedAfterInvert,
+            partialAdd, partialCount, partialInvert, partialTilesRemoved,
+          },
+          dense: {
+            denseAdd, denseSubtract, denseInvert, count: countMask(dense),
+            pixels: [maskHasAt(dense, 250, 0), maskHasAt(dense, 254, 0), maskHasAt(dense, 254, 1), maskHasAt(dense, 258, 1)],
+            spans: denseSpans,
+          },
+          document: {
+            documentAdd: String(documentAdd), documentSubtract: String(documentSubtract),
+            documentInvert: String(documentInvert), exceptionSubtract,
+            beforeFlip: String(beforeFlip), wholeInvert: String(wholeInvert),
+            afterFlip: String(afterFlip), tileFill, afterTileFill: String(afterTileFill),
+            tiles: [...document.tiles.entries()].map(([key, value]) => [key, typeof value === 'boolean' ? value : 'bitmap']),
+          },
+          spans: {
+            selected: selectedSpans, unselected: unselectedSpans, narrow: narrowSpans,
+            count: String(countMask(spansMask)),
+          },
+          intersections: {
+            oneTile: { count: oneTileIntersection.count, bounds: oneTileIntersection.bounds,
+              pixels: [maskHasAt(oneTileIntersection, 0, 0), maskHasAt(oneTileIntersection, 255, 255)] },
+            partial: { count: partialIntersection.count, bounds: partialIntersection.bounds,
+              pixels: [maskHasAt(partialIntersection, 10, 256), maskHasAt(partialIntersection, 12, 256), maskHasAt(partialIntersection, 13, 256)] },
+            map: { count: mapIntersection.count, bounds: mapIntersection.bounds,
+              pixels: [maskHasAt(mapIntersection, 0, 255), maskHasAt(mapIntersection, 10, 256), maskHasAt(mapIntersection, 13, 256), maskHasAt(mapIntersection, 256, 255)] },
+          },
+          large: {
+            addType: typeof largeAdd, countType: typeof largeCount, count: String(largeCount),
+            subtractType: typeof largeSubtract, afterSubtract: String(countMask(large)),
+            hugeRangeError,
+          },
+        };
+      }`);
+      assert.deepEqual(result.sparse, {
+        tileAdd: 65536, tileValueAfterAdd: true, tileInvert: -65536, tileRemovedAfterInvert: true,
+        partialAdd: 8, partialCount: 8, partialInvert: -8, partialTilesRemoved: true,
+      });
+      assert.deepEqual(result.dense, {
+        denseAdd: 20, denseSubtract: -4, denseInvert: 0, count: 16,
+        pixels: [true, false, true, true],
+        spans: [[0, 0, 4], [1, 4, 10]],
+      });
+      assert.deepEqual(result.document, {
+        documentAdd: '140400', documentSubtract: '-140400', documentInvert: '140400',
+        exceptionSubtract: 4, beforeFlip: '74860', wholeInvert: -9320, afterFlip: '65540',
+        tileFill: 3692, afterTileFill: '69232',
+        tiles: [['0:0', true], ['1:1', true]],
+      });
+      assert.deepEqual(result.spans, {
+        selected: [[0, 0, 256], [1, 0, 10], [1, 13, 520], [2, 0, 10], [2, 13, 520]],
+        unselected: [[0, 256, 520], [1, 10, 13], [2, 10, 13]],
+        narrow: [[0, 0, 10], [1, 0, 10]],
+        count: '74858',
+      });
+      assert.deepEqual(result.intersections, {
+        oneTile: { count: 65536, bounds: { x: 0, y: 0, w: 256, h: 256 }, pixels: [true, true] },
+        partial: { count: 3, bounds: { x: 10, y: 256, w: 3, h: 1 }, pixels: [true, true, false] },
+        map: { count: 259, bounds: { x: 0, y: 255, w: 256, h: 2 },
+          pixels: [true, true, false, false] },
+      });
+      assert.deepEqual(result.large, {
+        addType: 'bigint', countType: 'bigint',
+        count: '10000000000000000', subtractType: 'number',
+        afterSubtract: '9999999999999999', hugeRangeError: 'RangeError',
+      });
+    },
+  },
 
 ];

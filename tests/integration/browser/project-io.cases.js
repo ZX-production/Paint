@@ -4661,5 +4661,104 @@ module.exports = [
       assert.equal(result.emptyMaskSelection, null);
     },
   },
+,
+
+  {
+    freshPage: true,
+    name: 'PNG preparation composites visible sparse and canvas layers with rotated floating content and disposes writers',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const makeSurface = (width, height, color) => {
+          const surface = new LayerSurface(width, height);
+          const context = surface.getContext('2d');
+          context.fillStyle = color;
+          context.fillRect(0, 0, width, height);
+          return surface;
+        };
+        const base = makeSurface(8, 6, '#204060');
+        const hidden = makeSurface(8, 6, '#ff00ff');
+        const empty = new LayerSurface(8, 6);
+        const overlay = document.createElement('canvas');
+        overlay.width = 3;
+        overlay.height = 2;
+        const overlayContext = overlay.getContext('2d');
+        overlayContext.fillStyle = '#20c060';
+        overlayContext.fillRect(0, 0, 3, 2);
+        const floating = makeSurface(4, 4, '#e04020');
+        const layers = [
+          { name: 'base', visible: true, canvas: base },
+          { name: 'hidden', visible: false, canvas: hidden },
+          { name: 'overlay', visible: true, canvas: overlay, offsetX: 1, offsetY: 1 },
+          { name: 'empty sparse', visible: true, canvas: empty },
+        ];
+        const writeSnapshot = async angle => {
+          const snapshot = {
+            canvasW: 8, canvasH: 6, layers,
+            floating: { canvas: floating, x: 3, y: 1, w: 4, h: 4, angle, layerIndex: 0 },
+          };
+          const progress = [];
+          const stages = [];
+          const prepared = await PngStreamExport.prepareFlattenedPng(snapshot, {
+            onProgress: (_stage, _message, value) => progress.push(value),
+            onStage: stage => stages.push(stage),
+          });
+          const chunks = [];
+          let closed = false;
+          let aborted = null;
+          const sink = {
+            async write(chunk) { chunks.push(chunk.slice()); },
+            async close() { closed = true; },
+            async abort(error) { aborted = error?.message || String(error || ''); chunks.length = 0; },
+          };
+          await prepared.writeTo(sink);
+          let consumedError = null;
+          try { await prepared.writeTo(sink); } catch (error) { consumedError = error.message; }
+          const blob = new Blob(chunks, { type: 'image/png' });
+          const bitmap = await createImageBitmap(blob);
+          const canvas = document.createElement('canvas');
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          context.drawImage(bitmap, 0, 0);
+          const pixels = context.getImageData(0, 0, 8, 6).data;
+          let floatingPixels = 0;
+          for (let index = 0; index < pixels.length; index += 4) {
+            if (pixels[index] > pixels[index + 1] * 1.4 && pixels[index] > pixels[index + 2] * 1.4 && pixels[index + 3] > 0) floatingPixels++;
+          }
+          const sample = (x, y) => Array.from(pixels.slice((y * 8 + x) * 4, (y * 8 + x) * 4 + 4));
+          bitmap.close();
+          prepared.dispose();
+          let disposedError = null;
+          try { await prepared.writeTo(sink); } catch (error) { disposedError = error.message; }
+          return {
+            dimensions: [canvas.width, canvas.height],
+            closed, aborted, consumedError, disposedError,
+            stages: [...new Set(stages)],
+            progressMonotonic: progress.every((value, index) => index === 0 || value >= progress[index - 1]),
+            pixels: { base: sample(0, 0), overlay: sample(1, 1), hidden: sample(7, 0) },
+            floatingPixels,
+          };
+        };
+        const rotated = await writeSnapshot(Math.PI / 5);
+        const unrotated = await writeSnapshot(0);
+        return { rotated, unrotated };
+      })()`);
+      for (const item of [result.rotated, result.unrotated]) {
+        assert.deepEqual(item.dimensions, [8, 6]);
+        assert.equal(item.closed, true);
+        assert.equal(item.aborted, null);
+        assert.match(item.consumedError, /already used/);
+        assert.match(item.disposedError, /already.*released|already.*freed/i);
+        assert.ok(item.stages.includes('prepare'));
+        assert.ok(item.stages.includes('encode'));
+        assert.ok(item.stages.includes('finalize'));
+        assert.equal(item.progressMonotonic, true);
+        assert.deepEqual(item.pixels.base, [32, 64, 96, 255]);
+        assert.deepEqual(item.pixels.overlay, [32, 192, 96, 255]);
+        assert.deepEqual(item.pixels.hidden, [32, 64, 96, 255]);
+        assert.ok(item.floatingPixels > 0);
+      }
+    },
+  },
 
 ];

@@ -214,3 +214,20 @@ test('bundle source locations are mapped back to their original file and line', 
     { filename: 'js/example.js', line: 40, column: 6, ruleId: 'no-unused-vars' },
   ]);
 });
+
+
+test('browser analysis rejects Node-only globals while test tooling still permits them', async () => {
+  const { browserGlobals, nodeGlobals } = await analyzerModule;
+  for (const name of ['process', 'Buffer', 'require', 'module', 'exports', '__dirname', '__filename', 'global', 'setImmediate']) {
+    assert.equal(browserGlobals.has(name), false, `${name} must not be a browser global`);
+    assert.equal(nodeGlobals.has(name), true, `${name} must remain available to Node-based tests`);
+  }
+
+  assert.deepEqual(summarize(await analyze('process.exit(); Buffer.from("x");', { globals: browserGlobals })), [
+    { ruleId: 'no-undef', message: "'process' is not defined." },
+    { ruleId: 'no-undef', message: "'Buffer' is not defined." },
+  ]);
+  assert.deepEqual(await analyze('process.exit(); Buffer.from("x");', { globals: nodeGlobals }), []);
+  assert.ok(browserGlobals.has('document'));
+  assert.ok(browserGlobals.has('window'));
+});

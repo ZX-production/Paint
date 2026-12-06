@@ -16,10 +16,12 @@ npm test
 
 This runs, in order:
 
-1. JavaScript syntax, static-analysis and feature-map checks.
+1. JavaScript syntax, environment-aware static analysis and feature-map checks.
 2. Unit and rectangle regression tests.
 3. Browser-backed integration tests (Canvas compatibility, `file://`, OPFS and local-resource checks).
 4. All Chromium browser scenarios, divided into six sequential shards by default.
+
+The GitHub Actions workflow additionally runs a real `file://` Chromium smoke test on Windows / Node.js 26.
 
 Useful focused commands:
 
@@ -75,7 +77,9 @@ npm run test:browser
 
 The summary measures executable JavaScript **statement coverage**, not branch coverage. Two large flood-fill stress scenarios are deliberately excluded from profiling because precise coverage adds disproportionate runtime overhead; they still run in the ordinary browser suite.
 
-Coverage is also run by the scheduled/manual GitHub Actions job. It uses six browser shards plus Canvas and `file://` coverage captures. Each coverage child process has a 12-minute watchdog; the CI job limit is 120 minutes.
+Coverage is run for pull requests and by the scheduled/manual GitHub Actions job. It uses six browser shards plus Canvas and `file://` coverage captures. Each coverage child process has a 12-minute watchdog; the CI job limit is 120 minutes.
+
+The first dedicated coverage run bootstraps `tests/coverage-baseline.json`; commit that generated file from the `paint-coverage-results` artifact. Subsequent runs compare overall statement coverage with a 1 percentage-point tolerance and existing modules with a 3 percentage-point tolerance. These tolerances absorb minor profiler/runtime noise while catching material regressions. New modules contribute to the aggregate metric immediately; they are added to per-module comparisons when the baseline is deliberately refreshed. Use `npm run test:coverage:baseline` only when intentionally accepting a new baseline, then review and commit the diff.
 
 `npm run test:coverage:report` rebuilds the summary from existing captures. Run it after `npm run test:coverage` or after downloading the coverage artifact from GitHub Actions.
 
@@ -88,10 +92,10 @@ npm run test:feature-map:write
 npm run test:feature-map
 ```
 
-The check verifies that all browser case modules are imported and represented in the feature map, and that every listed scenario exists.
+The check verifies that all browser case modules are imported and represented in the feature map, and that every listed scenario exists. Reusing the same browser scenario across different feature areas is allowed; duplicates within one feature are rejected.
 
 ## CI details
 
-The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 22, 24 and 26. Browser tests and coverage use Node 26 with the current stable Chrome for Testing; the installed Chromium version is printed in the job log.
+The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 22, 24 and 26. The full browser suite runs on Linux / Node 26, with an additional real-file-protocol Chromium smoke test on Windows / Node 26. Coverage uses Linux / Node 26 and the current stable Chrome for Testing; installed Chromium versions are printed in the job logs. Push-triggered CI is limited to `main`; pull requests targeting `main` run their own checks without an additional feature-branch push run. Each CI attempt gets a unique recorded shuffle seed so scheduled runs explore different orders while remaining reproducible.
 
 GitHub Actions dependencies are pinned to full commit SHAs. Dependabot checks for action updates weekly; review its update pull requests rather than following moving tags.

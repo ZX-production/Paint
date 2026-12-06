@@ -2,7 +2,11 @@ name: Paint CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
+    branches:
+      - main
   workflow_dispatch:
   schedule:
     - cron: '17 4 * * 1'
@@ -11,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: paint-ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: paint-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -58,7 +62,7 @@ jobs:
     timeout-minutes: 90
     env:
       PAINT_TEST_ORDER: shuffle
-      PAINT_TEST_SEED: ci-${{ github.sha }}
+      PAINT_TEST_SEED: ci-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
       PAINT_TEST_SHARD_CONCURRENCY: '1'
       PAINT_TEST_SHARD_TIMEOUT_MS: '720000'
       PAINT_TEST_REQUIRE_FILE_PROTOCOL: '1'
@@ -100,9 +104,52 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  browser-windows:
+    name: Chromium file protocol smoke (Windows / Node 26)
+    needs: checks
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+          package-manager-cache: false
+
+      - name: Install Chrome for Testing
+        id: chrome
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+        with:
+          chrome-version: stable
+
+      - name: Configure Chromium executable
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_ENV -Value 'CHROMIUM_BIN=${{ steps.chrome.outputs.chrome-path }}' -Encoding utf8
+
+      - name: Record Chromium version
+        shell: pwsh
+        run: '& "$env:CHROMIUM_BIN" --version'
+
+      - name: Run real file:// Chromium smoke test
+        run: npm run test:windows-browser
+        env:
+          PAINT_TEST_REQUIRE_FILE_PROTOCOL: '1'
+
+      - name: Upload Windows browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paint-windows-browser-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   coverage:
-    name: Scheduled Chromium statement coverage
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: Chromium statement coverage and regression guard
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[coverage-baseline]'))
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -134,11 +181,22 @@ jobs:
       - name: Collect V8 statement coverage and build report
         run: npm run test:coverage
 
+      - name: Check or bootstrap the coverage baseline
+        shell: bash
+        run: |
+          if [ -f tests/coverage-baseline.json ]; then
+            npm run test:coverage:check
+          else
+            npm run test:coverage:baseline
+          fi
+
       - name: Upload coverage report and diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paint-coverage-results
-          path: test-results/
+          path: |
+            test-results/
+            tests/coverage-baseline.json
           if-no-files-found: ignore
           retention-days: 30

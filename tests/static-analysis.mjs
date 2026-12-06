@@ -9,30 +9,33 @@ const { getLocalScriptFiles } = require('./support/chromium.js');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const diagnostics = [];
 
-const browserGlobals = new Set((`
+const nodeOnlyGlobalNames = new Set([
+  '__dirname', '__filename', 'require', 'module', 'exports', 'process', 'Buffer',
+  'global', 'setImmediate', 'clearImmediate',
+]);
+const sharedGlobals = new Set(
+  Object.getOwnPropertyNames(globalThis).filter(name => !nodeOnlyGlobalNames.has(name)),
+);
+const browserGlobals = new Set([...sharedGlobals, ...(`
   window self globalThis document navigator location history screen frames parent top opener
   alert confirm prompt open close print scroll scrollTo scrollBy matchMedia getComputedStyle
   requestAnimationFrame cancelAnimationFrame requestIdleCallback cancelIdleCallback
-  setTimeout clearTimeout setInterval clearInterval queueMicrotask
   HTMLElement Element Node NodeList HTMLCollection Document DocumentFragment ShadowRoot
   HTMLCanvasElement CanvasRenderingContext2D CanvasGradient CanvasPattern Path2D ImageData ImageBitmap
   Image File FileList FileReader Blob FileSystemHandle FileSystemFileHandle FileSystemDirectoryHandle
   FileSystemWritableFileStream showSaveFilePicker showOpenFilePicker
   DOMException DOMParser XMLSerializer MutationObserver ResizeObserver IntersectionObserver
   Event CustomEvent PointerEvent MouseEvent WheelEvent KeyboardEvent InputEvent ClipboardEvent
-  DataTransfer ClipboardItem CSSStyleDeclaration CSS SVGElement TextMetrics
+  DataTransfer ClipboardItem CSSStyleDeclaration SVG SVGElement TextMetrics
   localStorage sessionStorage indexedDB caches crypto performance console
   devicePixelRatio innerWidth innerHeight outerWidth outerHeight pageXOffset pageYOffset
   visualViewport isSecureContext atob btoa structuredClone getSelection
   URL URLSearchParams TextEncoder TextDecoder CompressionStream DecompressionStream
-  createImageBitmap ProjectOutputWriter ProjectSerializer
-  requestAnimationFrame cancelAnimationFrame OffscreenCanvas
-`).trim().split(/\s+/));
+  createImageBitmap ProjectOutputWriter ProjectSerializer OffscreenCanvas
+`).trim().split(/\s+/)]);
 const nodeGlobals = new Set([
-  ...Object.getOwnPropertyNames(globalThis),
-  '__dirname', '__filename', 'require', 'module', 'exports', 'process', 'Buffer',
-  'setImmediate', 'clearImmediate', 'global', 'console', 'performance', 'fetch',
-  'Headers', 'Request', 'Response', 'FormData', 'AbortController', 'AbortSignal',
+  ...sharedGlobals,
+  ...nodeOnlyGlobalNames,
 ]);
 
 function report(filename, ruleId, message, node, locationMapper = null) {
@@ -816,7 +819,7 @@ export function runAnalyzerSelfCheck() {
 async function main() {
   runAnalyzerSelfCheck();
   const app = readApplicationBundle();
-  analyzeSource(app.source, app.filename, app.sourceType, new Set([...nodeGlobals, ...browserGlobals, 'module', 'require']), app.mapLine);
+  analyzeSource(app.source, app.filename, app.sourceType, browserGlobals, app.mapLine);
 
   const testsDirectory = path.join(root, 'tests');
   for (const filename of listTestFiles(testsDirectory).sort()) {
@@ -843,3 +846,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exitCode = 1;
   });
 }
+
+export { browserGlobals, nodeGlobals };

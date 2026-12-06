@@ -100,6 +100,7 @@ function validateManifest(manifest) {
       }
     }
     if (!Array.isArray(feature.scenarios)) throw new Error(`Feature ${feature.id} must define browser scenarios.`);
+    const featureScenarioKeys = new Set();
     for (const scenario of feature.scenarios) {
       if (!scenario || typeof scenario.file !== 'string' || typeof scenario.name !== 'string' || !scenario.name.trim()) {
         throw new Error(`Feature ${feature.id} contains an invalid browser scenario reference.`);
@@ -108,8 +109,13 @@ function validateManifest(manifest) {
       if (!cases.some(testCase => testCase?.name === scenario.name)) {
         throw new Error(`Feature ${feature.id} references an unknown scenario in ${scenario.file}: ${scenario.name}`);
       }
+      const scenarioKey = `${scenario.file}::${scenario.name}`;
+      if (featureScenarioKeys.has(scenarioKey)) {
+        throw new Error(`Feature ${feature.id} maps the same browser scenario more than once: ${scenarioKey}`);
+      }
+      featureScenarioKeys.add(scenarioKey);
       mappedCaseFiles.add(scenario.file);
-      mappedScenarios.add(`${scenario.file}::${scenario.name}`);
+      mappedScenarios.add(scenarioKey);
     }
   }
 

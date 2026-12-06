@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const baselineModule = import('../coverage-baseline.mjs');
 const {
   getCoveragePaths,
   clearCoverageCapture,
@@ -111,4 +112,47 @@ test('coverage Markdown explains the measured metric and lists per-module totals
   assert.match(markdown, /Исключения из профилирования/);
   assert.match(markdown, /large stress case/);
   assert.match(markdown, /это не branch coverage/);
+});
+
+
+function baselineSummary(percent, modules) {
+  return {
+    version: 1,
+    totals: { coveredStatements: 80, totalStatements: 100, percent, modules: modules.length },
+    modules: modules.map(([file, value]) => ({
+      file,
+      statements: { covered: value, total: 100, percent: value },
+    })),
+  };
+}
+
+test('coverage baseline captures aggregate and per-module statement metrics', async () => {
+  const { createCoverageBaseline } = await baselineModule;
+  const baseline = createCoverageBaseline(baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70]]));
+  assert.equal(baseline.version, 1);
+  assert.equal(baseline.totals.percent, 80);
+  assert.deepEqual(baseline.modules.map(module => module.file), ['js/core.js', 'js/io.js']);
+  assert.equal(baseline.modules[0].percent, 90);
+});
+
+test('coverage ratchet allows small noise but rejects material total and module regressions', async () => {
+  const { createCoverageBaseline, compareCoverage } = await baselineModule;
+  const baseline = createCoverageBaseline(baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70]]));
+  const smallDrop = compareCoverage(baselineSummary(79.2, [['js/core.js', 88], ['js/io.js', 69]]), baseline);
+  assert.equal(smallDrop.passed, true);
+  assert.equal(smallDrop.comparedModules, 2);
+
+  const totalDrop = compareCoverage(baselineSummary(78.9, [['js/core.js', 90], ['js/io.js', 70]]), baseline);
+  assert.equal(totalDrop.passed, false);
+  assert.match(totalDrop.regressions[0], /Overall statement coverage fell/);
+
+  const moduleDrop = compareCoverage(baselineSummary(80, [['js/core.js', 86.9], ['js/io.js', 70]]), baseline);
+  assert.equal(moduleDrop.passed, false);
+  assert.match(moduleDrop.regressions[0], /js\/core\.js/);
+});
+
+test('coverage ratchet validates tolerance and rejects malformed baselines', async () => {
+  const { compareCoverage } = await baselineModule;
+  assert.throws(() => compareCoverage(baselineSummary(80, []), { version: 1, totals: {}, modules: [] }), /not a valid statement coverage baseline/);
+  assert.throws(() => compareCoverage(baselineSummary(80, []), { version: 1, totals: { percent: 80 }, modules: [] }, { totalTolerance: -1 }), /tolerances/);
 });

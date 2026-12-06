@@ -1,18 +1,27 @@
 'use strict';
 
-const RECTANGLE_PREVIEW_ID = 'rectangleToolPreview';
-
-function rectanglePointFromEvent(event) {
+function rectanglePointFromEvent(event, clampToCanvas = false) {
   const rect = viewCanvas.getBoundingClientRect();
-  const x = (event.clientX - rect.left - state.view.x) / state.view.scale;
-  const y = (event.clientY - rect.top - state.view.y) / state.view.scale;
-  if (![x, y].every(Number.isFinite)) return null;
-  const snapped = snapGridPointToCanvas({ x, y });
+  const rawX = (event.clientX - rect.left - state.view.x) / state.view.scale;
+  const rawY = (event.clientY - rect.top - state.view.y) / state.view.scale;
+  if (![rawX, rawY].every(Number.isFinite)) return null;
+
+  const maxX = Math.max(0, state.canvasW - 1);
+  const maxY = Math.max(0, state.canvasH - 1);
+  // A new gesture must begin on an actual document pixel. During an existing
+  // drag, pointer capture may deliver samples outside the document; clamp
+  // those samples so the shape terminates cleanly at the canvas edge.
+  if (!clampToCanvas &&
+      (rawX < 0 || rawY < 0 || rawX >= state.canvasW || rawY >= state.canvasH)) return null;
+
+  const point = clampToCanvas
+    ? { x: clamp(rawX, 0, maxX), y: clamp(rawY, 0, maxY) }
+    : { x: rawX, y: rawY };
+  const snapped = snapGridPointToCanvas(point);
+  if (!snapped || ![snapped.x, snapped.y].every(Number.isFinite)) return null;
   return {
-    // Match the brush: apply grid snapping first, then address the pixel cell.
-    // The canvas extent itself is an outer boundary, not a valid pixel index.
-    x: clamp(Math.floor(snapped.x), 0, Math.max(0, state.canvasW - 1)),
-    y: clamp(Math.floor(snapped.y), 0, Math.max(0, state.canvasH - 1)),
+    x: clamp(Math.floor(snapped.x), 0, maxX),
+    y: clamp(Math.floor(snapped.y), 0, maxY),
   };
 }
 
@@ -22,22 +31,32 @@ function rectangleGeometry(start, end, degree, square = false) {
   if (square) {
     const dx = end.x - start.x;
     const dy = end.y - start.y;
-    const side = Math.max(1, Math.abs(dx), Math.abs(dy));
+    const side = Math.max(Math.abs(dx), Math.abs(dy));
     // Keep the drag quadrant while matching both sides to the longer delta.
     endX = start.x + (dx < 0 ? -side : side);
     endY = start.y + (dy < 0 ? -side : side);
   }
   const x = Math.min(start.x, endX);
   const y = Math.min(start.y, endY);
-  const w = Math.max(1, Math.abs(endX - start.x));
-  const h = Math.max(1, Math.abs(endY - start.y));
-  const normalizedDegree = clamp(Math.round(Number(degree) || 0), 0, 360);
+  // Preserve zero-width/zero-height geometry. Expanding these dimensions to
+  // one pixel turns a horizontal/vertical drag into a two-row/two-column box.
+  const w = Math.abs(endX - start.x);
+  const h = Math.abs(endY - start.y);
+  const normalizedDegree = w === 0 || h === 0
+    ? 0
+    : clamp(Math.round(Number(degree) || 0), 0, 360);
   return { x, y, w, h, degree: normalizedDegree };
 }
 
 function traceRectanglePath(ctx, shape) {
   const { x, y, w, h, degree } = shape;
   ctx.beginPath();
+  if (w === 0 || h === 0) {
+    // Degenerate rectangles are intentional line segments, not 1px boxes.
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y + h);
+    return;
+  }
   if (degree === 0) {
     ctx.rect(x, y, w, h);
     return;
@@ -76,6 +95,18 @@ function* rectangleShapeSamples(shape, spacing) {
     }
   };
 
+  if (w === 0 && h === 0) {
+    yield { x, y };
+    return;
+  }
+  if (w === 0) {
+    yield* addLine(x, y, x, y + h);
+    return;
+  }
+  if (h === 0) {
+    yield* addLine(x, y, x + w, y);
+    return;
+  }
   if (degree === 0) {
     yield* addLine(x, y, x + w, y);
     yield* addLine(x + w, y, x + w, y + h);
@@ -151,7 +182,8 @@ function drawRectangleOnePixelContour(ctx, shape) {
 function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
   const tileSize = HISTORY_TILE_SIZE;
   // A 90° miter can extend to sqrt(2) * halfWidth from its vertex.
-  // Include that reach and a small coverage margin, without capping thickness.
+  // Include that reach and a small coverage margin. Thickness is never capped;
+  // the clip below limits work to pixels that can actually belong to the result.
   const pad = Math.max(1, thickness * Math.SQRT1_2 + 2);
   const columns = Math.ceil(state.canvasW / tileSize);
   const rows = Math.ceil(state.canvasH / tileSize);
@@ -214,6 +246,29 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
       }
     }
   };
+
+  const finishRegions = () => {
+    for (const region of result.values()) {
+      region.roiW = region.roiRight - region.roiX;
+      region.roiH = region.roiBottom - region.roiY;
+    }
+    return result;
+  };
+
+  // Once the stroke reaches the shape's smaller dimension, its inner hole is
+  // filled by renderRectangleScratchTile(). At that point every tile in the
+  // expanded shape bounds is a real candidate. Enumerate that clipped box
+  // directly instead of repeatedly visiting the same tiles along every edge.
+  // This keeps arbitrarily thick contours practical without imposing a limit.
+  if (thickness >= Math.min(shape.w, shape.h)) {
+    addRegion(
+      shape.x - pad,
+      shape.y - pad,
+      shape.x + shape.w + pad,
+      shape.y + shape.h + pad,
+    );
+    return finishRegions();
+  }
 
   const addLine = (x0, y0, x1, y1) => {
     const distance = Math.hypot(x1 - x0, y1 - y0);
@@ -280,16 +335,14 @@ function rectangleCandidateTiles(shape, thickness, visibleRect = null) {
     addArc(x + rx, y + ry, rx, ry, Math.PI, Math.PI * 1.5);
   }
 
-  for (const region of result.values()) {
-    region.roiW = region.roiRight - region.roiX;
-    region.roiH = region.roiBottom - region.roiY;
-  }
-  return result;
+  return finishRegions();
 }
 
 
 let rectangleScratchCanvas = null;
 let rectangleScratchContext = null;
+let rectangleCompareCanvas = null;
+let rectangleCompareContext = null;
 
 function getRectangleScratch() {
   const size = HISTORY_TILE_SIZE;
@@ -307,6 +360,79 @@ function getRectangleScratch() {
     }
   }
   return { canvas: rectangleScratchCanvas, ctx: rectangleScratchContext };
+}
+
+function getRectangleCompareScratch() {
+  const size = HISTORY_TILE_SIZE;
+  if (!rectangleCompareCanvas || rectangleCompareCanvas.width !== size || rectangleCompareCanvas.height !== size) {
+    rectangleCompareCanvas = document.createElement('canvas');
+    rectangleCompareCanvas.width = size;
+    rectangleCompareCanvas.height = size;
+    rectangleCompareContext = rectangleCompareCanvas.getContext('2d', { willReadFrequently: true });
+    if (!rectangleCompareContext) {
+      rectangleCompareCanvas.width = 1;
+      rectangleCompareCanvas.height = 1;
+      rectangleCompareCanvas = null;
+      rectangleCompareContext = null;
+      throw new Error('Не удалось создать временный холст сравнения прямоугольника.');
+    }
+  }
+  return { canvas: rectangleCompareCanvas, ctx: rectangleCompareContext };
+}
+
+function releaseRectangleScratch() {
+  for (const canvas of [rectangleScratchCanvas, rectangleCompareCanvas]) {
+    if (canvas) {
+      canvas.width = 1;
+      canvas.height = 1;
+    }
+  }
+  rectangleScratchCanvas = null;
+  rectangleScratchContext = null;
+  rectangleCompareCanvas = null;
+  rectangleCompareContext = null;
+}
+
+// Compare the exact source-over result on a scratch surface before mutating the
+// document. Identical pixels are skipped, so drawing the same opaque contour
+// twice does not create an empty Undo entry or invalidate document caches.
+function rectangleTileWouldChange(layerCtx, scratchCanvas, tile) {
+  const before = layerCtx.getImageData(
+    tile.x + tile.roiX,
+    tile.y + tile.roiY,
+    tile.roiW,
+    tile.roiH,
+  );
+  let comparison;
+  try {
+    comparison = getRectangleCompareScratch();
+  } catch (error) {
+    // The comparison surface is an optimization, not a prerequisite for
+    // drawing. Under memory pressure, preserve drawing functionality.
+    console.warn('Сравнение пикселей прямоугольника недоступно; операция будет продолжена:', error);
+    return true;
+  }
+
+  const ctx = comparison.ctx;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, HISTORY_TILE_SIZE, HISTORY_TILE_SIZE);
+  ctx.putImageData(before, 0, 0);
+  ctx.drawImage(
+    scratchCanvas,
+    tile.roiX, tile.roiY, tile.roiW, tile.roiH,
+    0, 0, tile.roiW, tile.roiH,
+  );
+
+  const after = ctx.getImageData(0, 0, tile.roiW, tile.roiH).data;
+  const original = before.data;
+  if (after.length !== original.length) return true;
+  for (let index = 0; index < after.length; index++) {
+    if (after[index] !== original[index]) return true;
+  }
+  return false;
 }
 
 
@@ -375,7 +501,11 @@ function drawRectangleGesturePreview(ctx) {
     ctx.scale(scale, scale);
     for (const tile of candidates.values()) {
       if (!renderRectangleScratchTile(scratch.ctx, shape, gesture, tile)) continue;
-      ctx.drawImage(scratch.canvas, 0, 0, tile.w, tile.h, tile.x, tile.y, tile.w, tile.h);
+      ctx.drawImage(
+    scratch.canvas,
+    tile.roiX, tile.roiY, tile.roiW, tile.roiH,
+    tile.x + tile.roiX, tile.y + tile.roiY, tile.roiW, tile.roiH,
+  );
     }
   } finally {
     ctx.restore();
@@ -385,7 +515,7 @@ function drawRectangleGesturePreview(ctx) {
 function updateRectanglePreview(event) {
   const gesture = rectangleGesture;
   if (!gesture) return;
-  const point = rectanglePointFromEvent(event);
+  const point = rectanglePointFromEvent(event, true);
   if (!point) return;
   gesture.current = point;
   gesture.lastClientX = event.clientX;
@@ -395,7 +525,6 @@ function updateRectanglePreview(event) {
 }
 
 function removeRectanglePreview() {
-  document.getElementById(RECTANGLE_PREVIEW_ID)?.remove();
   // The overlay renderer uses previous/current preview bounds to clear stale pixels.
   renderOverlay();
 }
@@ -450,7 +579,13 @@ function renderRectangleScratchTile(scratchCtx, shape, gesture, tile) {
       x: shape.x + pixelOffset,
       y: shape.y + pixelOffset,
     };
-    if (gesture.thickness === 1) {
+    if (shape.w === 0 && shape.h === 0) {
+      // A click is a square stamp whose side equals the selected contour width.
+      // Odd widths are centered on the target pixel; even widths use a stable
+      // positive-side tie break because an even pixel count has no single center.
+      const offset = Math.floor((gesture.thickness - 1) / 2);
+      scratchCtx.fillRect(shape.x - offset, shape.y - offset, gesture.thickness, gesture.thickness);
+    } else if (gesture.thickness === 1) {
       drawRectangleOnePixelContour(scratchCtx, pixelAlignedShape);
     } else {
       traceRectanglePath(scratchCtx, pixelAlignedShape);
@@ -489,7 +624,7 @@ function drawRectangleOnLayer(gesture) {
 
   const layerCtx = layer.canvas.getContext('2d', { willReadFrequently: true });
   if (!layerCtx) throw new Error('Не удалось получить контекст активного слоя.');
-  const transaction = beginDocumentMutation();
+  let transaction = null;
   const dirtyRects = [];
   let changed = false;
 
@@ -506,15 +641,25 @@ function drawRectangleOnLayer(gesture) {
 
       for (const tile of candidates.values()) {
         if (!renderRectangleScratchTile(scratch.ctx, shape, gesture, tile)) continue;
+        if (!rectangleTileWouldChange(layerCtx, scratch.canvas, tile)) continue;
 
-        // Capture the complete history tile before its first mutation, while
-        // only copying the affected ROI into the reusable scratch surface.
+        // A no-op is rejected before creating a document transaction. For a
+        // real mutation, capture and journal the complete history tile first.
+        if (!transaction) transaction = beginDocumentMutation();
         transaction.captureTile(layer, tile.x, tile.y, tile.w, tile.h);
-        transaction.markLayerDirty(layer, { x: tile.x, y: tile.y, w: tile.w, h: tile.h }, { invalidate: false });
+        transaction.markLayerDirty(layer, {
+          x: tile.x + tile.roiX,
+          y: tile.y + tile.roiY,
+          w: tile.roiW,
+          h: tile.roiH,
+        }, { invalidate: false });
+
+        // Copy only the affected ROI. Pixels outside it are deliberately not
+        // allowed to leak from the temporary raster surface into the layer.
         layerCtx.drawImage(
           scratch.canvas,
-          0, 0, tile.w, tile.h,
-          tile.x, tile.y, tile.w, tile.h,
+          tile.roiX, tile.roiY, tile.roiW, tile.roiH,
+          tile.x + tile.roiX, tile.y + tile.roiY, tile.roiW, tile.roiH,
         );
         dirtyRects.push({
           x: tile.x + tile.roiX,
@@ -528,10 +673,7 @@ function drawRectangleOnLayer(gesture) {
       layerCtx.restore();
     }
 
-    if (!changed) {
-      transaction.rollback();
-      return false;
-    }
+    if (!changed) return false;
 
     for (const rect of dirtyRects) invalidateCompositeRect(rect);
     invalidateFill();
@@ -542,11 +684,13 @@ function drawRectangleOnLayer(gesture) {
     renderOverlay();
     return true;
   } catch (error) {
-    try {
-      if (transaction.rollback() === false) setDocumentRecoveryRequired(true);
-    } catch (rollbackError) {
-      console.error('Не удалось откатить создание прямоугольника:', rollbackError);
-      setDocumentRecoveryRequired(true);
+    if (transaction) {
+      try {
+        if (transaction.rollback() === false) setDocumentRecoveryRequired(true);
+      } catch (rollbackError) {
+        console.error('Не удалось откатить создание прямоугольника:', rollbackError);
+        setDocumentRecoveryRequired(true);
+      }
     }
     throw error;
   }
@@ -567,7 +711,7 @@ function finishRectangleGesture(event = null) {
   const gesture = rectangleGesture;
   if (!gesture) return false;
   if (event) {
-    const point = rectanglePointFromEvent(event);
+    const point = rectanglePointFromEvent(event, true);
     if (point) gesture.current = point;
     gesture.square = Boolean(event.shiftKey);
     gesture.lastClientX = event.clientX;
@@ -622,7 +766,6 @@ document.addEventListener('pointerdown', event => {
     lastClientY: event.clientY,
     layer,
     color,
-    colorCss: layerColorCss(color),
     thickness: Number.isSafeInteger(Number(state.rectangleThickness)) && Number(state.rectangleThickness) >= 1
       ? Number(state.rectangleThickness) : 1,
     degree: clamp(Math.round(Number(state.rectangleCornerDegree) || 0), 0, 360),

@@ -262,3 +262,29 @@ test('coverage baseline refresh is wired to the documented CI triggers', () => {
   assert.match(workflow, /npm run test:coverage:baseline/);
   assert.match(workflow, /npm run test:coverage:check/);
 });
+
+
+test('baseline refresh enforces the module coverage floor for initial and existing baselines', async () => {
+  const { createCoverageBaseline, checkNewModulesBeforeBaselineWrite } = await baselineModule;
+
+  const lowInitial = baselineSummary([['js/new.js', 49.9]]);
+  assert.throws(
+    () => checkNewModulesBeforeBaselineWrite(lowInitial),
+    /Refusing to baseline new modules below 50% coverage/,
+  );
+
+  const validInitial = baselineSummary([['js/core.js', 90], ['js/ui.js', 50]]);
+  assert.deepEqual(checkNewModulesBeforeBaselineWrite(validInitial), []);
+
+  const previous = createCoverageBaseline(
+    baselineSummary([['js/core.js', 90], ['js/removed.js', 75]]),
+  );
+  const lowRefresh = baselineSummary([['js/core.js', 90], ['js/new.js', 49.9]]);
+  assert.throws(
+    () => checkNewModulesBeforeBaselineWrite(lowRefresh, previous),
+    /Refusing to baseline new modules below 50% coverage/,
+  );
+
+  const acceptedRefresh = baselineSummary([['js/core.js', 90], ['js/new.js', 50]]);
+  assert.deepEqual(checkNewModulesBeforeBaselineWrite(acceptedRefresh, previous), ['js/removed.js']);
+});

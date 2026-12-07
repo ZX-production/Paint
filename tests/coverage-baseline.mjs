@@ -192,11 +192,10 @@ function readJson(filename, label) {
   }
 }
 
-function checkNewModulesBeforeBaselineWrite(summary) {
-  if (!fs.existsSync(baselinePath)) return [];
-  const previous = readJson(baselinePath, 'existing coverage baseline');
-  validateBaseline(previous);
-  const known = new Set(previous.modules.map(module => module.file));
+export function checkNewModulesBeforeBaselineWrite(summary, previousBaseline = null) {
+  validateSummary(summary, 'Coverage report');
+  if (previousBaseline) validateBaseline(previousBaseline);
+  const known = new Set(previousBaseline?.modules.map(module => module.file) || []);
   const tooLow = summary.modules.filter(module =>
     !known.has(module.file) && module.statements.percent < NEW_MODULE_MINIMUM,
   );
@@ -205,9 +204,11 @@ function checkNewModulesBeforeBaselineWrite(summary) {
       `Refusing to baseline new modules below ${NEW_MODULE_MINIMUM}% coverage: ${tooLow.map(module => `${module.file} (${module.statements.percent}%)`).join(', ')}.`,
     );
   }
-  return previous.modules.filter(module =>
-    !summary.modules.some(current => current.file === module.file),
-  ).map(module => module.file);
+  return previousBaseline
+    ? previousBaseline.modules.filter(module =>
+      !summary.modules.some(current => current.file === module.file),
+    ).map(module => module.file)
+    : [];
 }
 
 function main() {
@@ -224,7 +225,10 @@ function main() {
   }
 
   if (mode === '--write') {
-    const removed = checkNewModulesBeforeBaselineWrite(summary);
+    const previous = fs.existsSync(baselinePath)
+      ? readJson(baselinePath, 'existing coverage baseline')
+      : null;
+    const removed = checkNewModulesBeforeBaselineWrite(summary, previous);
     fs.writeFileSync(baselinePath, `${JSON.stringify(candidate, null, 2)}\n`);
     process.stdout.write(`Coverage baseline created: ${candidate.totals.percent}% across ${candidate.modules.length} modules.\n`);
     if (removed.length) {

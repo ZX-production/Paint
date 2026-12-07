@@ -1340,6 +1340,7 @@ module.exports = [
     },
   },
   {
+freshPage: true,
     name: 'raster image import populates sparse tiles incrementally and omits transparent tiles',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -1380,6 +1381,7 @@ module.exports = [
     },
   },
   {
+freshPage: true,
     name: 'raster file opening commits the sparse document without retaining its source file',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {

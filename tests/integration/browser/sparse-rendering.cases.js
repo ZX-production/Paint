@@ -655,6 +655,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'PNG save writes a valid flattened image through the native file picker stream',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {

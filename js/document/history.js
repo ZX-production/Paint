@@ -54,6 +54,7 @@ const historyPayloadRecordsByData = new WeakMap();
 const historyPayloadRecords = new Set();
 const historyStoredPayloadRecords = new Set();
 const historyStoredFiles = new Map();
+const historySnapshotRetentions = new Map();
 let historyResidentPixelBytes = 0;
 let historyStoredPixelBytes = 0;
 let historyPayloadUsageSerial = 0;
@@ -1175,8 +1176,37 @@ async function readHistoryStoredPayload(record) {
   return new Uint8ClampedArray(buffer);
 }
 
+function retainHistorySnapshots(snapshots) {
+  const entries = Array.from(new Set((snapshots || []).filter(snapshot => snapshot?.tiles instanceof Map)));
+  for (const entry of entries) historySnapshotRetentions.set(entry, (historySnapshotRetentions.get(entry) || 0) + 1);
+  let released = false;
+  return { entries, release() {
+    if (released) return false;
+    released = true;
+    for (const entry of entries) {
+      const count = historySnapshotRetentions.get(entry) || 0;
+      if (count <= 1) historySnapshotRetentions.delete(entry);
+      else historySnapshotRetentions.set(entry, count - 1);
+    }
+    scheduleHistoryStorageMaintenance();
+    return true;
+  } };
+}
+
+function releaseHistorySnapshotsRetention(retention) {
+  return retention?.release?.() === true;
+}
+
 function pruneHistoryStorageReferences() {
   const liveEntries = new Set(state.history || []);
+  // Some editing tools keep a historical source outside the visible Undo stack
+  // so a sensitivity drag can be reapplied or cancelled without losing its pixels.
+  for (const snapshot of [state.lastFill?.sourceSnapshot, state.lastWand?.sourceSnapshot]) {
+    if (snapshot?.tiles instanceof Map) liveEntries.add(snapshot);
+  }
+  for (const [snapshot, count] of historySnapshotRetentions) {
+    if (count > 0) liveEntries.add(snapshot);
+  }
   for (const record of Array.from(historyPayloadRecords)) {
     for (const holder of Array.from(record.holders)) {
       const value = getEntryTileMap(holder.entry, holder.canvas)?.get(holder.key);

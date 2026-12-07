@@ -1679,3 +1679,38 @@ test('history remains complete in memory when OPFS is unavailable', async () => 
   assert.equal(state.historyIndex, 3);
   assert.equal(getPixel(canvas, 0, 0)[0], 60);
 });
+
+
+test('historical source snapshots retained outside the undo array survive pruning', () => {
+  const harness = makeHistoryHarness();
+  const { sandbox, state, canvas } = harness;
+  mutatePixel(harness, 0, 0, [90, 0, 0, 255]);
+  const sourceSnapshot = state.history[0];
+  const payload = sourceSnapshot.tiles.get(canvas)?.get('0:0');
+  assert.ok(payload);
+  state.lastFill = { sourceSnapshot };
+  state.history = state.history.slice(1);
+  state.historyIndex = 0;
+  vm.runInContext('pruneHistoryStorageReferences()', sandbox);
+  assert.equal(sourceSnapshot.tiles.get(canvas)?.get('0:0'), payload);
+  assert.ok(vm.runInContext('getHistoryMemoryStats().residentPixelBytes', sandbox) > 0);
+  state.lastFill = null;
+  vm.runInContext('pruneHistoryStorageReferences()', sandbox);
+  assert.equal(sourceSnapshot.tiles.get(canvas)?.size || 0, 0);
+});
+
+test('sensitivity checkpoints explicitly retain history snapshots from a replaced branch', () => {
+  const harness = makeHistoryHarness();
+  const { sandbox, state, canvas } = harness;
+  mutatePixel(harness, 0, 0, [40, 0, 0, 255]);
+  mutatePixel(harness, 1, 0, [80, 0, 0, 255]);
+  const retainedEntry = state.history[1];
+  const retention = vm.runInContext('retainHistorySnapshots([state.history[1]])', sandbox);
+  state.history = [state.history[0], state.history[2]];
+  state.historyIndex = 1;
+  vm.runInContext('pruneHistoryStorageReferences()', sandbox);
+  assert.ok(retainedEntry.tiles.get(canvas)?.size > 0);
+  assert.equal(releaseHistorySnapshotsRetention(retention), true);
+  vm.runInContext('pruneHistoryStorageReferences()', sandbox);
+  assert.equal(retainedEntry.tiles.get(canvas)?.size || 0, 0);
+});

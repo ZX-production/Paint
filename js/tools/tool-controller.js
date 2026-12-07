@@ -115,14 +115,27 @@ function captureSensitivityCheckpoint(options = {}) {
       Math.max(0, checkpoint.historyIndex), state.history.length - 1,
     );
   }
+  checkpoint.historyPayloadRetention = retainHistorySnapshots([
+    checkpoint.historyEntry,
+    ...(checkpoint.historyTail || []),
+  ]);
   return checkpoint;
 }
 
 function releaseSensitivityCheckpointCoverage(checkpoint) {
-  const retention = checkpoint?.historyCoverageRetention;
-  if (!retention) return false;
-  checkpoint.historyCoverageRetention = null;
-  return releaseHistoryCoverageStoresRetention(retention);
+  if (!checkpoint) return false;
+  let released = false;
+  const coverageRetention = checkpoint.historyCoverageRetention;
+  if (coverageRetention) {
+    checkpoint.historyCoverageRetention = null;
+    released = releaseHistoryCoverageStoresRetention(coverageRetention) || released;
+  }
+  const payloadRetention = checkpoint.historyPayloadRetention;
+  if (payloadRetention) {
+    checkpoint.historyPayloadRetention = null;
+    released = releaseHistorySnapshotsRetention(payloadRetention) || released;
+  }
+  return released;
 }
 
 function restoreSensitivityCheckpoint(checkpoint) {

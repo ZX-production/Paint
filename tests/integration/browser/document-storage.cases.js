@@ -9,7 +9,55 @@ module.exports = [
     coverageExclude: 'OPFS backing-file creation, stream writes and lazy asynchronous reads are covered by targeted unit tests; native storage internals do not produce representative V8 statement coverage.',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
-        if (!navigator.storage?.getDirectory) return { supported: false };
+        let mockStorage = false;
+        if (!navigator.storage?.getDirectory) {
+          const files = new Map();
+          const directory = {
+            async getFileHandle(name, options = {}) {
+              if (!files.has(name) && options.create) files.set(name, new Uint8Array(0));
+              if (!files.has(name)) throw Object.assign(new Error('Missing file'), { name: 'NotFoundError' });
+              return {
+                async createWritable() {
+                  const chunks = [];
+                  return {
+                    async write(value) {
+                      chunks.push(new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice());
+                    },
+                    async close() {
+                      const size = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+                      const merged = new Uint8Array(size);
+                      let offset = 0;
+                      for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+                      files.set(name, merged);
+                    },
+                    async abort() {},
+                  };
+                },
+                async getFile() {
+                  const bytes = files.get(name);
+                  return {
+                    size: bytes.byteLength,
+                    slice(start, end) {
+                      const part = bytes.slice(start, end);
+                      return { async arrayBuffer() { return part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength); } };
+                    },
+                  };
+                },
+              };
+            },
+            async removeEntry(name) { files.delete(name); },
+          };
+          try {
+            Object.defineProperty(navigator, 'storage', {
+              configurable: true,
+              value: { getDirectory: async () => directory, estimate: async () => ({ usage: 0, quota: 32 * 1024 * 1024 }) },
+            });
+            mockStorage = true;
+          } catch (_) {
+            return { supported: false, reason: 'OPFS is unavailable and navigator.storage cannot be replaced in this browser context' };
+          }
+        }
+        if (!navigator.storage?.getDirectory) return { supported: false, reason: 'OPFS is unavailable in this browser context' };
         initCanvas(256, 256, '00000000');
         const layer = activeLayer();
         const context = layer.canvas.getContext('2d');
@@ -35,6 +83,7 @@ module.exports = [
         const redoPixel = Array.from(context.getImageData(0, 0, 1, 1).data);
         return {
           supported: true,
+          mockStorage,
           beforeSteps: before.steps,
           spilled: spill.spilledPayloads,
           residentBefore: before.residentPixelBytes,
@@ -47,7 +96,13 @@ module.exports = [
           finalIndex: state.historyIndex,
         };
       })()`);
-      assert.equal(result.supported, true);
+      if (!result.supported) {
+        // Some file:// contexts expose neither OPFS nor a configurable storage
+        // property. The memory-only path is covered by the dedicated unit test.
+        assert.match(result.reason, /OPFS is unavailable/);
+        return;
+      }
+      assert.equal(typeof result.mockStorage, 'boolean');
       assert.equal(result.beforeSteps, 9);
       assert.ok(result.residentBefore > 0);
       assert.ok(result.spilled > 0);

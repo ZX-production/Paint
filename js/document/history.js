@@ -65,6 +65,7 @@ let historyStorageRetryAfter = 0;
 let historySpillScheduled = false;
 let historySpillInFlight = null;
 let historyStorageMaintenanceScheduled = false;
+let pendingDocumentMutationCount = 0;
 const historyCoverageStores = new WeakMap();
 const historyCoverageStoreRetentions = new WeakMap();
 
@@ -1199,6 +1200,7 @@ function scheduleHistoryStorageMaintenance() {
   historyStorageMaintenanceScheduled = true;
   const run = () => {
     historyStorageMaintenanceScheduled = false;
+    if (pendingDocumentMutationCount > 0) return;
     pruneHistoryStorageReferences();
     scheduleHistorySpill();
   };
@@ -1497,6 +1499,7 @@ function snapshotMutationState() {
 }
 
 function beginDocumentMutation() {
+  pendingDocumentMutationCount++;
   const backup = snapshotMutationState();
   const tileBackups = new Map();
   const capturedTileRanges = new Map();
@@ -1705,8 +1708,10 @@ function beginDocumentMutation() {
       for (let i = journal.length - 1; i >= 0; i--) {
         const change = journal[i];
         try {
-          if (change.map.get(change.index) === change.data) change.map.delete(change.index);
-          if (change.entry) removeEmptyEntryTileMap(change.entry, change.canvas, change.map);
+          if (change.map.get(change.index) === change.data) {
+            if (change.entry) deleteHistoryEntryTileValue(change.entry, change.canvas, change.index, change.data);
+            else change.map.delete(change.index);
+          }
         } catch (err) {
           failed = true;
           console.error('Не удалось откатить запись тайла истории:', err);
@@ -1849,6 +1854,8 @@ function beginDocumentMutation() {
     }
 
     settled = true;
+    if (pendingDocumentMutationCount > 0) pendingDocumentMutationCount--;
+    scheduleHistoryStorageMaintenance();
     if (failed) {
       setDocumentRecoveryRequired(true);
       try { showOperationError('Не удалось полностью восстановить документ после сбоя. Сохраните доступную версию проекта и перезагрузите редактор перед дальнейшим редактированием.'); } catch (_) {}
@@ -1915,6 +1922,8 @@ function beginDocumentMutation() {
       if (options.markRevision !== false && typeof markDocumentRevision === 'function') markDocumentRevision();
       pruneHistoryCoverageStoresForCanvases(historyCoverageStoreCleanupCanvases);
       settled = true;
+      if (pendingDocumentMutationCount > 0) pendingDocumentMutationCount--;
+      scheduleHistoryStorageMaintenance();
     },
     rollback,
     get settled() { return settled; },

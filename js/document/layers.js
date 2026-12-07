@@ -834,7 +834,6 @@ class LayerSurfaceContext {
 class LayerSurface {
   constructor(width, height) {
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) throw new RangeError('Размеры слоя должны быть положительными целыми числами.');
-    DocumentResourceLimits.assertDocumentDimensions(width, height);
     this.width = width;
     this.height = height;
     this.tiles = new Map();

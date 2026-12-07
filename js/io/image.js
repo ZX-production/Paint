@@ -1661,6 +1661,7 @@ $('#fileOpen').addEventListener('change', async e => {
 function transformCanvasForImage(w, h, recordHistory = true) {
   const transform = () => withDocumentTransaction(() => {
     const newW = Math.max(state.canvasW, w), newH = Math.max(state.canvasH, h);
+    DocumentResourceLimits.assertDocumentDimensions(newW, newH);
     if (newW === state.canvasW && newH === state.canvasH) return false;
     const dx = Math.floor((newW - state.canvasW) / 2), dy = Math.floor((newH - state.canvasH) / 2);
     const nextLayers = state.layers.map(l => {

@@ -254,6 +254,15 @@ function applyPastedImage(src, skipCheck, closeSource = true, loadToken = null) 
   const h = src.height || src.naturalHeight || 0;
   if (!w || !h || savingProject || documentRecoveryRequired) return false;
   if (loadToken) assertDocumentLoadToken(loadToken);
+  if (!layerSurfaceIs(src)) {
+    try {
+      DocumentResourceLimits.assertRasterDimensions(w, h);
+    } catch (error) {
+      showOperationError(`Не удалось вставить изображение: ${error.message}`);
+      if (closeSource) { try { src.close?.(); } catch (_) {} }
+      return false;
+    }
+  }
   if (!skipCheck && (w > state.canvasW || h > state.canvasH)) {
     showPasteConfirm(src, w, h, loadToken);
     return true;
@@ -289,6 +298,10 @@ async function tryPasteFromBlob(blob) {
   if (!blob) return false;
   if (await commitInteraction() === false || documentRecoveryRequired) return false;
   const loadToken = beginDocumentLoadToken();
+  const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+  assertDocumentLoadToken(loadToken);
+  const dimensions = await readRasterImageDimensions(blob, signature, loadToken.signal);
+  if (dimensions) DocumentResourceLimits.assertRasterDimensions(dimensions.width, dimensions.height);
   const bitmap = await createImageBitmap(blob);
   try {
     assertDocumentLoadToken(loadToken);
@@ -363,9 +376,13 @@ document.addEventListener('paste', e => {
   if (inRealInput) active.blur();
   processPasteEvent(e).catch(err => {
     if (isDocumentLoadSuperseded(err)) return;
-    console.error('Не удалось вставить изображение из буфера обмена:', err);
-    showOperationError(isDocumentLoadConflict(err)
-      ? 'Вставка изображения отменена, поскольку текущий документ изменился во время подготовки. Все внесённые изменения сохранены.'
-      : 'Не удалось вставить изображение из буфера обмена. Исходный документ не изменён.');
+    if (err?.code !== 'RESOURCE_LIMIT_EXCEEDED') {
+      console.error('Не удалось вставить изображение из буфера обмена:', err);
+    }
+    showOperationError(err?.code === 'RESOURCE_LIMIT_EXCEEDED'
+      ? err.message
+      : isDocumentLoadConflict(err)
+        ? 'Вставка изображения отменена, поскольку текущий документ изменился во время подготовки. Все внесённые изменения сохранены.'
+        : 'Не удалось вставить изображение из буфера обмена. Исходный документ не изменён.');
   });
 }, true);

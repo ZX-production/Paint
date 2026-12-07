@@ -16,12 +16,18 @@ module.exports = [
         const width = document.querySelector('#confW');
         width.value = String(DocumentResourceLimits.maxDocumentDimension + 1);
         width.dispatchEvent(new Event('input', { bubbles: true }));
+        const limit = DocumentResourceLimits.maxDocumentDimension;
+        const southEast = constrainCanvasResizeBounds('se', { left: 0, top: 0, right: limit + 500, bottom: limit + 900 });
+        const northWest = constrainCanvasResizeBounds('nw', { left: -limit, top: -limit, right: 100, bottom: 200 });
         return { directError, invalid: width.validity.customError && width.getAttribute('aria-invalid') === 'true', maximum: width.max,
-          unchanged: state.layers === before.layers && state.canvasW === before.width && state.canvasH === before.height };
+          unchanged: state.layers === before.layers && state.canvasW === before.width && state.canvasH === before.height,
+          southEast, northWest };
       })()`);
       assert.equal(result.directError?.code, 'RESOURCE_LIMIT_EXCEEDED');
       assert.match(result.directError.message, /1.*000.*000/);
       assert.equal(result.invalid, true); assert.equal(result.maximum, '1000000'); assert.equal(result.unchanged, true);
+      assert.deepEqual(result.southEast, { left: 0, top: 0, right: 1000000, bottom: 1000000 });
+      assert.deepEqual(result.northWest, { left: -999900, top: -999800, right: 100, bottom: 200 });
     },
   },
 

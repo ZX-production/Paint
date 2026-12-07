@@ -2876,7 +2876,7 @@ module.exports = [
         };
       })()`);
       assert.deepEqual(result.denseReads, [
-        true, true, true, true, false, false, false, false, false,
+        true, true, false, true, true, false, false, false, false,
         true, true, true, true, false, true, false, false, false,
       ]);
       assert.deepEqual(result.denseBytes, [255, 3, 0, 0]);

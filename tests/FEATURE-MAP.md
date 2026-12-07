@@ -106,6 +106,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/pixel-processing.cases.js` — pixel-operation helpers preserve selection equality, wand algebra and image-region semantics
 - `tests/integration/browser/pixel-processing.cases.js` — PixelCore dense, Canvas and sparse floods preserve exact clip, seed and application semantics
 - `tests/integration/browser/pixel-processing.cases.js` — selection and wand helpers preserve dense, packed and sparse tile edge semantics
+- `tests/integration/browser/pixel-processing.cases.js` — PixelCore mask primitives preserve dense packed and sparse storage boundaries
 
 ## Слои и история изменений
 

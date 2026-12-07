@@ -257,7 +257,7 @@ test('coverage baseline refresh is wired to the documented CI triggers', () => {
   const workflowPath = path.resolve(__dirname, '../../.github/workflows/rectangle-tests.yml');
   const workflow = fs.readFileSync(workflowPath, 'utf8');
   assert.match(workflow, /refresh_coverage_baseline:/);
-  assert.match(workflow, /github\.event\.name == 'push'/);
+  assert.match(workflow, /github\.event_name == 'push'/);
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '\[coverage-baseline\]'\)/);
   assert.match(workflow, /npm run test:coverage:baseline/);
   assert.match(workflow, /npm run test:coverage:check/);

@@ -8,6 +8,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      refresh_coverage_baseline:
+        description: "Regenerate and upload the statement-coverage baseline"
+        required: false
+        default: false
+        type: boolean
   schedule:
     - cron: '17 4 * * 1'
 
@@ -184,13 +190,15 @@ jobs:
       - name: Print measured per-module coverage snapshot
         run: npm run test:coverage:baseline:print
 
-      - name: Check or bootstrap the coverage baseline
+      - name: Check or refresh the coverage baseline
         shell: bash
+        env:
+          REFRESH_COVERAGE_BASELINE: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[coverage-baseline]')) || (github.event_name == 'workflow_dispatch' && inputs.refresh_coverage_baseline) }}
         run: |
-          if [ -f tests/coverage-baseline.json ]; then
-            npm run test:coverage:check
-          else
+          if [ ! -f tests/coverage-baseline.json ] || [ "$REFRESH_COVERAGE_BASELINE" = "true" ]; then
             npm run test:coverage:baseline
+          else
+            npm run test:coverage:check
           fi
 
       - name: Upload coverage report and diagnostics

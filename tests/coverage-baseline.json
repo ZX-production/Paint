@@ -1,180 +1,180 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T05:39:56.898Z",
+  "generatedAt": "2026-12-07T14:36:00.846Z",
   "totals": {
-    "coveredStatements": 11689,
+    "coveredStatements": 18146,
     "totalStatements": 20960,
-    "percent": 55.8,
+    "percent": 86.6,
     "modules": 28
   },
   "modules": [
     {
       "file": "js/core.js",
-      "covered": 397,
+      "covered": 476,
       "total": 542,
-      "percent": 73.2
+      "percent": 87.8
     },
     {
       "file": "js/document/history.js",
-      "covered": 1001,
+      "covered": 1422,
       "total": 1836,
-      "percent": 54.5
+      "percent": 77.5
     },
     {
       "file": "js/document/layers.js",
-      "covered": 1014,
+      "covered": 1560,
       "total": 1784,
-      "percent": 56.8
+      "percent": 87.4
     },
     {
       "file": "js/document/selection-mask.js",
-      "covered": 233,
+      "covered": 684,
       "total": 710,
-      "percent": 32.8
+      "percent": 96.3
     },
     {
       "file": "js/io/clipboard.js",
-      "covered": 191,
+      "covered": 325,
       "total": 360,
-      "percent": 53.1
+      "percent": 90.3
     },
     {
       "file": "js/io/image.js",
-      "covered": 684,
+      "covered": 1132,
       "total": 1230,
-      "percent": 55.6
+      "percent": 92
     },
     {
       "file": "js/io/project-serializer.js",
-      "covered": 118,
+      "covered": 249,
       "total": 281,
-      "percent": 42
+      "percent": 88.6
     },
     {
       "file": "js/io/project-writer.js",
-      "covered": 145,
+      "covered": 163,
       "total": 197,
-      "percent": 73.6
+      "percent": 82.7
     },
     {
       "file": "js/io/project.js",
-      "covered": 620,
+      "covered": 1100,
       "total": 1232,
-      "percent": 50.3
+      "percent": 89.3
     },
     {
       "file": "js/pixel-core.js",
-      "covered": 458,
+      "covered": 1021,
       "total": 1121,
-      "percent": 40.9
+      "percent": 91.1
     },
     {
       "file": "js/rendering/canvas-renderer.js",
-      "covered": 424,
+      "covered": 562,
       "total": 585,
-      "percent": 72.5
+      "percent": 96.1
     },
     {
       "file": "js/rendering/composite-cache.js",
-      "covered": 112,
+      "covered": 134,
       "total": 149,
-      "percent": 75.2
+      "percent": 89.9
     },
     {
       "file": "js/rendering/selection-renderer.js",
-      "covered": 964,
+      "covered": 1526,
       "total": 1605,
-      "percent": 60.1
+      "percent": 95.1
     },
     {
       "file": "js/rendering/viewport.js",
-      "covered": 648,
+      "covered": 890,
       "total": 1061,
-      "percent": 61.1
+      "percent": 83.9
     },
     {
       "file": "js/tools/brush.js",
-      "covered": 150,
+      "covered": 237,
       "total": 245,
-      "percent": 61.2
+      "percent": 96.7
     },
     {
       "file": "js/tools/font-catalog.js",
-      "covered": 78,
+      "covered": 98,
       "total": 103,
-      "percent": 75.7
+      "percent": 95.1
     },
     {
       "file": "js/tools/pixel-operations.js",
-      "covered": 522,
+      "covered": 1065,
       "total": 1341,
-      "percent": 38.9
+      "percent": 79.4
     },
     {
       "file": "js/tools/rectangle.js",
-      "covered": 317,
+      "covered": 379,
       "total": 621,
-      "percent": 51
+      "percent": 61
     },
     {
       "file": "js/tools/selection.js",
-      "covered": 296,
+      "covered": 468,
       "total": 569,
-      "percent": 52
+      "percent": 82.2
     },
     {
       "file": "js/tools/text.js",
-      "covered": 1031,
+      "covered": 1331,
       "total": 1594,
-      "percent": 64.7
+      "percent": 83.5
     },
     {
       "file": "js/tools/tool-controller.js",
-      "covered": 213,
+      "covered": 242,
       "total": 285,
-      "percent": 74.7
+      "percent": 84.9
     },
     {
       "file": "js/ui/accessibility.js",
-      "covered": 180,
+      "covered": 199,
       "total": 218,
-      "percent": 82.6
+      "percent": 91.3
     },
     {
       "file": "js/ui/bootstrap.js",
-      "covered": 23,
+      "covered": 24,
       "total": 43,
-      "percent": 53.5
+      "percent": 55.8
     },
     {
       "file": "js/ui/canvas-interaction.js",
-      "covered": 624,
+      "covered": 1302,
       "total": 1384,
-      "percent": 45.1
+      "percent": 94.1
     },
     {
       "file": "js/ui/controls.js",
-      "covered": 318,
+      "covered": 501,
       "total": 633,
-      "percent": 50.2
+      "percent": 79.1
     },
     {
       "file": "js/ui/layers-panel.js",
-      "covered": 439,
+      "covered": 567,
       "total": 651,
-      "percent": 67.4
+      "percent": 87.1
     },
     {
       "file": "js/ui/palette.js",
-      "covered": 205,
+      "covered": 231,
       "total": 238,
-      "percent": 86.1
+      "percent": 97.1
     },
     {
       "file": "js/ui/tool-options.js",
-      "covered": 160,
+      "covered": 258,
       "total": 342,
-      "percent": 46.8
+      "percent": 75.4
     }
   ]
 }

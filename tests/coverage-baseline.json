@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-06T19:11:42.677Z",
+  "generatedAt": "2026-12-07T05:39:56.898Z",
   "totals": {
-    "coveredStatements": 11601,
+    "coveredStatements": 11689,
     "totalStatements": 20960,
-    "percent": 55.3,
+    "percent": 55.8,
     "modules": 28
   },
   "modules": [
@@ -28,9 +28,9 @@
     },
     {
       "file": "js/document/selection-mask.js",
-      "covered": 241,
+      "covered": 233,
       "total": 710,
-      "percent": 33.9
+      "percent": 32.8
     },
     {
       "file": "js/io/clipboard.js",
@@ -40,9 +40,9 @@
     },
     {
       "file": "js/io/image.js",
-      "covered": 698,
+      "covered": 684,
       "total": 1230,
-      "percent": 56.7
+      "percent": 55.6
     },
     {
       "file": "js/io/project-serializer.js",
@@ -58,9 +58,9 @@
     },
     {
       "file": "js/io/project.js",
-      "covered": 634,
+      "covered": 620,
       "total": 1232,
-      "percent": 51.5
+      "percent": 50.3
     },
     {
       "file": "js/pixel-core.js",

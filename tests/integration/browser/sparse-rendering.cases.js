@@ -969,6 +969,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'very large sparse wand selections use tiled masks and survive history snapshots',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {

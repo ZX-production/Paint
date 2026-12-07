@@ -26,7 +26,7 @@ const browserGlobals = new Set([...sharedGlobals, ...(`
   FileSystemWritableFileStream showSaveFilePicker showOpenFilePicker
   DOMException DOMParser XMLSerializer MutationObserver ResizeObserver IntersectionObserver
   Event CustomEvent PointerEvent MouseEvent WheelEvent KeyboardEvent InputEvent ClipboardEvent
-  DataTransfer ClipboardItem CSSStyleDeclaration SVG SVGElement TextMetrics
+  DataTransfer ClipboardItem CSSStyleDeclaration SVG SVGElement TextMetrics DocumentResourceLimits
   localStorage sessionStorage indexedDB caches crypto performance console
   devicePixelRatio innerWidth innerHeight outerWidth outerHeight pageXOffset pageYOffset
   visualViewport isSecureContext atob btoa structuredClone getSelection

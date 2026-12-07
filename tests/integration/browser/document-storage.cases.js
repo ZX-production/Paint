@@ -13,6 +13,8 @@ module.exports = [
         initCanvas(256, 256, '00000000');
         const layer = activeLayer();
         const context = layer.canvas.getContext('2d');
+        context.fillStyle = 'rgb(1, 0, 0)';
+        context.fillRect(0, 0, 1, 1);
         for (let index = 1; index <= 8; index++) {
           withDocumentMutation([{ layer, rect: { x: 0, y: 0, w: 1, h: 1 } }], () => {
             markLayerDirty(layer, { x: 0, y: 0, w: 1, h: 1 });

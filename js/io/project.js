@@ -1221,9 +1221,6 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
   const reportProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
   reportProgress('Чтение структуры проекта…', null);
   assertDocumentLoadToken(loadToken);
-  if (file.size > DocumentResourceLimits.maxProjectFileBytes) {
-    throw DocumentResourceLimits.createResourceLimitError('Файл проекта превышает допустимый размер 1 ГиБ.');
-  }
   if (file.size < 8) throw new Error('Файл проекта слишком короткий.');
   const magic = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   assertDocumentLoadToken(loadToken);
@@ -1271,9 +1268,6 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
     offset = 4;
   } else {
     throw new Error('Неизвестный формат проекта.');
-  }
-  if (metadataBlob.size > DocumentResourceLimits.maxProjectMetadataBytes) {
-    throw DocumentResourceLimits.createResourceLimitError('Метаданные проекта превышают допустимый размер 64 МиБ.');
   }
   let rootMetadataBytesRead = 0;
   const meta = await parseProjectMetadata(metadataBlob, loadToken, null, {

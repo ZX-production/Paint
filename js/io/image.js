@@ -1562,9 +1562,6 @@ $('#fileOpen').addEventListener('change', async e => {
       operation.rejectCancellation?.(loadToken.signal.reason || createDocumentLoadCancelledError());
     };
     loadToken.signal?.addEventListener('abort', cancelImageOpen, { once: true });
-    if (sourceFile.size > DocumentResourceLimits.maxRasterFileBytes) {
-      throw DocumentResourceLimits.createResourceLimitError('Файл изображения превышает допустимый размер 256 МиБ.');
-    }
     const rasterDimensions = await readRasterImageDimensions(sourceFile, fileSignature, loadToken.signal);
     if (rasterDimensions) DocumentResourceLimits.assertRasterDimensions(rasterDimensions.width, rasterDimensions.height);
     const opaqueSource = await Promise.race([

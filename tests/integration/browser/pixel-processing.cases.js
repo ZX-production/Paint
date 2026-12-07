@@ -2755,4 +2755,144 @@ module.exports = [
     },
   },
 
+  {
+    freshPage: true,
+    name: 'PixelCore mask primitives preserve dense packed and sparse storage boundaries',
+    run: async browser => {
+      const result = await browser.evaluate(`() => {
+        const dense = PixelCore.createPackedMask(10, 3);
+        PixelCore.maskSetRange(dense, -2.8, 10.9);
+        PixelCore.maskSetSpan(dense, 1, 2.2, 6.1);
+        PixelCore.maskSetRange(dense, 0, 0);
+        const denseReads = [
+          PixelCore.maskHasAt(dense, 0, 0),
+          PixelCore.maskHasAt(dense, 9, 0),
+          PixelCore.maskHasAt(dense, 1, 1),
+          PixelCore.maskHasAt(dense, 2, 1),
+          PixelCore.maskHasAt(dense, 6, 1),
+          PixelCore.maskHasAt(dense, 0, 2),
+          PixelCore.maskHasAt(dense, -1, 0),
+          PixelCore.maskHasAt(dense, 10, 0),
+          PixelCore.maskHasAt(dense, 0.5, 0),
+          PixelCore.maskHas(dense, 0),
+          PixelCore.maskHas(dense.data, 2),
+          PixelCore.maskHas(new Uint8Array([0b00000101]), 2),
+          PixelCore.maskHas({ w: 4, h: 2, packed: false, data: new Uint8Array([0, 1, 1, 0, 0, 0, 0, 0]) }, 1),
+          PixelCore.maskHas({ w: 4, h: 2, packed: false, data: new Uint8Array([0, 1, 1, 0, 0, 0, 0, 0]) }, 0),
+          PixelCore.maskHas({ w: 4, h: 2, packed: true, data: new Uint8Array([0b00000110]) }, 2),
+          PixelCore.maskHas(null, 0),
+          PixelCore.maskHas(dense, -1),
+          PixelCore.maskHas(dense, 1000),
+        ];
+
+        const sparse = PixelCore.createPackedMask(8193, 8192);
+        PixelCore.maskSetSpan(sparse, 0, 254.8, 259.2);
+        const sparseBits = [
+          PixelCore.maskHasAt(sparse, 253, 0),
+          PixelCore.maskHasAt(sparse, 254, 0),
+          PixelCore.maskHasAt(sparse, 255, 0),
+          PixelCore.maskHasAt(sparse, 256, 0),
+          PixelCore.maskHasAt(sparse, 258, 0),
+          PixelCore.maskHasAt(sparse, 259, 0),
+          PixelCore.maskHasAt(sparse, 8192, 8191),
+        ];
+        const sparseKeys = [...sparse.tiles.keys()].sort();
+        const sparseRange = PixelCore.createPackedMask(8193, 8192);
+        PixelCore.maskSetRange(sparseRange, 254, 259);
+        const sparseRangeBits = [254, 255, 256, 257, 258, 259].map(x => PixelCore.maskHasAt(sparseRange, x, 0));
+
+        const sparseFull = {
+          sparse: true, full: true, w: 520, h: 300, tiles: new Map(),
+        };
+        PixelCore.maskSetRange(sparseFull, 0, 520 * 300);
+        PixelCore.maskSetSpan(sparseFull, 1, 0, 520);
+        sparseFull.tiles.set('0:0', false);
+        sparseFull.tiles.set('1:0', new Uint8Array([1]));
+        const sparseDefaultReads = [
+          PixelCore.maskHasAt(sparseFull, 0, 0),
+          PixelCore.maskHasAt(sparseFull, 256, 0),
+          PixelCore.maskHasAt(sparseFull, 300, 0),
+          PixelCore.maskHasAt(sparseFull, 0, 1),
+          PixelCore.maskHasAt(sparseFull, 256, 1),
+          PixelCore.maskHasAt({ sparse: true, full: false, w: 4, h: 2, tiles: new Map() }, 0, 0),
+        ];
+
+        const huge = PixelCore.createPackedMask(100000000, 100000000);
+        huge.full = true;
+        const hugeChecks = [
+          huge.sparse,
+          PixelCore.isFullMask(huge, 100000000, 100000000),
+          PixelCore.maskHas(huge, Number.MAX_SAFE_INTEGER),
+          PixelCore.maskHasAt(huge, 99999999, 99999999),
+        ];
+        let hugeRangeError = null;
+        try { PixelCore.maskSetRange(huge, 0, 1); }
+        catch (error) { hugeRangeError = error.name; }
+
+        const fullCount = PixelCore.createPackedMask(4, 3);
+        PixelCore.maskSetRange(fullCount, 0, 12);
+        const fullCountMask = { ...fullCount, count: 12 };
+        const emptySparseFull = { sparse: true, full: true, w: 4, h: 3, tiles: new Map() };
+        const isFullResults = [
+          PixelCore.isFullMask(fullCountMask),
+          PixelCore.isFullMask(emptySparseFull),
+          PixelCore.isFullMask({ ...emptySparseFull, tiles: new Map([['0:0', false]]) }),
+          PixelCore.isFullMask({ ...fullCountMask, w: 3 }),
+          PixelCore.isFullMask({ ...fullCountMask, rect: true }),
+          PixelCore.isFullMask({ ...fullCountMask, count: 'not-a-count', sparse: true, full: true, tiles: new Map() }),
+          PixelCore.isFullMask(null),
+          PixelCore.isFullMask({ ...fullCountMask, w: 0 }),
+        ];
+
+        const invalidSpan = PixelCore.createPackedMask(4, 2);
+        PixelCore.maskSetSpan(invalidSpan, -1, 0, 4);
+        PixelCore.maskSetSpan(invalidSpan, 2, 0, 4);
+        PixelCore.maskSetSpan(invalidSpan, 0, 3, 1);
+        PixelCore.maskSetSpan(invalidSpan, 0, -2.5, 2.2);
+        const invalidSpanBits = [0, 1, 2, 3].map(x => PixelCore.maskHasAt(invalidSpan, x, 0));
+
+        let invalidDimensions = 0;
+        for (const [width, height] of [[0, 1], [1, 0], [-1, 3], [1.5, 2]]) {
+          try { PixelCore.createPackedMask(width, height); } catch (error) { if (error.name === 'RangeError') invalidDimensions++; }
+        }
+        let missingMaskData = null;
+        try { PixelCore.maskSetRange({}, 0, 1); }
+        catch (error) { missingMaskData = error.message; }
+        return {
+          denseReads,
+          denseBytes: Array.from(dense.data),
+          sparseBits,
+          sparseKeys,
+          sparseRangeBits,
+          sparseRangeKeys: [...sparseRange.tiles.keys()].sort(),
+          sparseDefaultReads,
+          sparseFullKeys: [...sparseFull.tiles.keys()].sort(),
+          hugeChecks,
+          hugeRangeError,
+          isFullResults,
+          invalidSpanBits,
+          invalidDimensions,
+          missingMaskData,
+        };
+      }`);
+      assert.deepEqual(result.denseReads, [
+        true, true, true, true, false, false, false, false, false,
+        true, true, true, true, false, true, false, false, false,
+      ]);
+      assert.deepEqual(result.denseBytes, [255, 3, 0, 0]);
+      assert.deepEqual(result.sparseBits, [false, true, true, true, true, false, false]);
+      assert.deepEqual(result.sparseKeys, ['0:0', '1:0']);
+      assert.deepEqual(result.sparseRangeBits, [true, true, true, true, true, false]);
+      assert.deepEqual(result.sparseRangeKeys, ['0:0', '1:0']);
+      assert.deepEqual(result.sparseDefaultReads, [false, true, true, true, true, false]);
+      assert.deepEqual(result.sparseFullKeys, ['0:0', '1:0']);
+      assert.deepEqual(result.hugeChecks, [true, true, true, true]);
+      assert.equal(result.hugeRangeError, 'RangeError');
+      assert.deepEqual(result.isFullResults, [true, true, false, false, false, true, false, false]);
+      assert.deepEqual(result.invalidSpanBits, [true, true, true, false]);
+      assert.equal(result.invalidDimensions, 4);
+      assert.equal(result.missingMaskData, 'Missing packed mask data.');
+    },
+  },
+
 ];

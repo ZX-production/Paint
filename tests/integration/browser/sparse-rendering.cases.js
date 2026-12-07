@@ -1122,7 +1122,7 @@ module.exports = [
     freshPage: true,
     name: 'partial composite redraws evict least-recently-used offscreen tiles within a bounded cache',
     run: async browser => {
-      const result = await browser.evaluate(`() => {
+      const result = await browser.evaluate(`(() => {
         const tileCount = 261;
         const width = tileCount * COMPOSITE_VIEW_TILE_SIZE;
         initCanvas(width, COMPOSITE_VIEW_TILE_SIZE, '204060FF');

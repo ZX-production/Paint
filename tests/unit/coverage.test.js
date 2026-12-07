@@ -236,7 +236,7 @@ test('coverage validation rejects duplicate, unsafe and inconsistent module mani
 
   const inconsistentTotals = baselineSummary([['js/core.js', 90]]);
   inconsistentTotals.totals.coveredStatements++;
-  assert.throws(() => compareCoverage(inconsistentTotals, createCoverageBaseline(inconsistent)), /inconsistent aggregate statement coverage totals/);
+  assert.throws(() => compareCoverage(inconsistentTotals, baseline), /inconsistent aggregate statement coverage totals/);
 
   const inconsistentModule = baselineSummary([['js/core.js', 90]]);
   inconsistentModule.modules[0].statements.percent = 91;

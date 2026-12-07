@@ -105,4 +105,4 @@ GitHub Actions dependencies are pinned to full commit SHAs. Dependabot checks fo
 
 ## Resource limits
 
-Import and document-size budgets are documented in [RESOURCE-LIMITS.md](RESOURCE-LIMITS.md). Shared limits are enforced by canvas creation, layer actions, project serialization/import and raster-image import. Unit tests cover the budget counters; Chromium integration tests verify rejection before image decoding or document replacement.
+Import and project-file budgets are documented in [RESOURCE-LIMITS.md](RESOURCE-LIMITS.md). Canvas dimensions and layer count have no application-defined maximum; document dimensions are validated only as positive safe integers. Remaining import and project-file budgets are enforced by the relevant serializers and decoders. Unit tests cover the budget counters; Chromium integration tests verify safe rejection before document replacement.

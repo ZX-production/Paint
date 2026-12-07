@@ -982,7 +982,7 @@
       "scenarios": [
         {
           "file": "tests/integration/browser/layer-management.cases.js",
-          "name": "the add-layer action is disabled at the documented layer resource limit"
+          "name": "the add-layer action remains available beyond the former 512-layer limit"
         },
         {
           "file": "tests/integration/browser/layer-management.cases.js",
@@ -1033,7 +1033,7 @@
       "scenarios": [
         {
           "file": "tests/integration/browser/new-canvas.cases.js",
-          "name": "new canvas dimensions stop at the documented resource limit without replacing the document"
+          "name": "new canvases accept dimensions beyond the former one-million-pixel limit"
         },
         {
           "file": "tests/integration/browser/new-canvas.cases.js",

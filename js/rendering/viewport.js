@@ -418,19 +418,6 @@ function resizeCanvasSelection(selection, resize) {
   return { type: 'mask', ...next };
 }
 
-function constrainCanvasResizeBounds(handle, bounds) {
-  const limit = DocumentResourceLimits.maxDocumentDimension;
-  const constrainAxis = (start, end, movingStartEdge, movingEndEdge) => {
-    if (Math.max(1, Math.round(end - start)) <= limit) return { start, end };
-    if (movingStartEdge) return { start: end - limit, end };
-    if (movingEndEdge) return { start, end: start + limit };
-    const center = (start + end) / 2;
-    return { start: center - limit / 2, end: center + limit / 2 };
-  };
-  const horizontal = constrainAxis(bounds.left, bounds.right, handle.includes('w'), handle.includes('e'));
-  const vertical = constrainAxis(bounds.top, bounds.bottom, handle.includes('n'), handle.includes('s'));
-  return { left: horizontal.start, top: vertical.start, right: horizontal.end, bottom: vertical.end };
-}
 function startCanvasResize(handle, e) {
   if (hasActiveDocumentGesture()) return;
   const transactionHolder = { transaction: beginDocumentMutation() };
@@ -512,7 +499,7 @@ function startCanvasResize(handle, e) {
     }
 
     const snappedBounds = snapGridBounds(left, top, right, bottom, true);
-    const boundedBounds = constrainCanvasResizeBounds(handle, snappedBounds);
+    const boundedBounds = snappedBounds;
     left = boundedBounds.left;
     top = boundedBounds.top;
     right = boundedBounds.right;

@@ -338,7 +338,7 @@ Flood fill, выбор связных областей, отмена длите�
 **Integration:** `tests/integration/browser.test.js`
 
 **Проверяемые браузерные сценарии:**
-- `tests/integration/browser/layer-management.cases.js` — the add-layer action is disabled at the documented layer resource limit
+- `tests/integration/browser/layer-management.cases.js` — the add-layer action remains available beyond the former 512-layer limit
 - `tests/integration/browser/layer-management.cases.js` — virtualized layer list keeps keyboard navigation when a focused row scrolls out of the rendered range
 - `tests/integration/browser/layer-management.cases.js` — virtualized layer rows expose their position and rename input has an accessible name
 - `tests/integration/browser/layer-management.cases.js` — clicking an active layer does not create or roll back a document mutation
@@ -357,7 +357,7 @@ Flood fill, выбор связных областей, отмена длите�
 **Integration:** `tests/integration/browser.test.js`
 
 **Проверяемые браузерные сценарии:**
-- `tests/integration/browser/new-canvas.cases.js` — new canvas dimensions stop at the documented resource limit without replacing the document
+- `tests/integration/browser/new-canvas.cases.js` — new canvases accept dimensions beyond the former one-million-pixel limit
 - `tests/integration/browser/new-canvas.cases.js` — the confirmation double-click cannot start a brush gesture on the new canvas
 - `tests/integration/browser/new-canvas.cases.js` — holding Enter through canvas creation cannot reactivate the new-canvas command
 - `tests/integration/browser/new-canvas.cases.js` — pasting a prefixed eight-digit RGBA value into canvas setup preserves all eight digits

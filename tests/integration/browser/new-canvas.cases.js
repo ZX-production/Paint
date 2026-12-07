@@ -5,29 +5,23 @@ const assert = require('node:assert/strict');
 module.exports = [
   {
     freshPage: true,
-    name: 'new canvas dimensions stop at the documented resource limit without replacing the document',
+    name: 'new canvases accept dimensions beyond the former one-million-pixel limit',
     run: async browser => {
       const result = await browser.evaluate(`(() => {
         initCanvas(9, 7, '123456FF');
-        const before = { layers: state.layers, width: state.canvasW, height: state.canvasH };
-        let directError = null;
-        try { initCanvas(DocumentResourceLimits.maxDocumentDimension + 1, 1, '000000FF'); }
-        catch (error) { directError = { code: error.code, message: error.message }; }
         const width = document.querySelector('#confW');
-        width.value = String(DocumentResourceLimits.maxDocumentDimension + 1);
+        const height = document.querySelector('#confH');
+        width.value = '1000001';
+        height.value = '1000003';
         width.dispatchEvent(new Event('input', { bubbles: true }));
-        const limit = DocumentResourceLimits.maxDocumentDimension;
-        const southEast = constrainCanvasResizeBounds('se', { left: 0, top: 0, right: limit + 500, bottom: limit + 900 });
-        const northWest = constrainCanvasResizeBounds('nw', { left: -limit, top: -limit, right: 100, bottom: 200 });
-        return { directError, invalid: width.validity.customError && width.getAttribute('aria-invalid') === 'true', maximum: width.max,
-          unchanged: state.layers === before.layers && state.canvasW === before.width && state.canvasH === before.height,
-          southEast, northWest };
+        height.dispatchEvent(new Event('input', { bubbles: true }));
+        const formValid = !width.validity.customError && !height.validity.customError &&
+          !width.hasAttribute('aria-invalid') && !height.hasAttribute('aria-invalid');
+        const maximums = [width.max, height.max];
+        initCanvas(Number(width.value), Number(height.value), '000000FF');
+        return { formValid, maximums, width: state.canvasW, height: state.canvasH, layers: state.layers.length };
       })()`);
-      assert.equal(result.directError?.code, 'RESOURCE_LIMIT_EXCEEDED');
-      assert.match(result.directError.message, /1.*000.*000/);
-      assert.equal(result.invalid, true); assert.equal(result.maximum, '1000000'); assert.equal(result.unchanged, true);
-      assert.deepEqual(result.southEast, { left: 0, top: 0, right: 1000000, bottom: 1000000 });
-      assert.deepEqual(result.northWest, { left: -999900, top: -999800, right: 100, bottom: 200 });
+      assert.deepEqual(result, { formValid: true, maximums: ['', ''], width: 1000001, height: 1000003, layers: 1 });
     },
   },
 

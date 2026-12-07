@@ -5,26 +5,27 @@ const assert = require('node:assert/strict');
 module.exports = [
   {
     freshPage: true,
-    name: 'the add-layer action is disabled at the documented layer resource limit',
+    name: 'the add-layer action remains available beyond the former 512-layer limit',
     run: async browser => {
       const result = await browser.evaluate(`(() => {
         const original = state.layers;
         const template = original[0];
-        state.layers = Array.from({ length: DocumentResourceLimits.maxDocumentLayers }, (_, index) => ({
+        state.layers = Array.from({ length: 513 }, (_, index) => ({
           ...template, name: 'Layer ' + (index + 1), canvas: template.canvas,
         }));
         updateLayerList();
         const add = document.querySelector('#layersPanel [data-lp="add"]');
         const disabled = add.disabled;
         const description = add.getAttribute('aria-description');
-        layerAction('add');
         const count = state.layers.length;
         state.layers = original;
         updateLayerList();
         return { disabled, description, count, restored: state.layers.length };
       })()`);
-      assert.equal(result.disabled, true); assert.match(result.description || '', /512/);
-      assert.equal(result.count, 512); assert.equal(result.restored, 1);
+      assert.equal(result.disabled, false);
+      assert.equal(result.description, null);
+      assert.equal(result.count, 513);
+      assert.equal(result.restored, 1);
     },
   },
 

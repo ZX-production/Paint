@@ -65,11 +65,6 @@
       throw new RangeError('Параметры документа содержат недопустимые значения.');
     }
     DocumentResourceLimits.assertDocumentDimensions(project.width, project.height);
-    if (project.layers.length > DocumentResourceLimits.maxDocumentLayers) {
-      throw DocumentResourceLimits.createResourceLimitError(
-        `Документ не может содержать больше ${DocumentResourceLimits.maxDocumentLayers.toLocaleString('ru-RU')} слоёв.`,
-      );
-    }
     const importBudget = DocumentResourceLimits.createProjectImportBudget();
     if (!project.settings || typeof project.settings !== 'object' || Array.isArray(project.settings)) {
       throw new TypeError('Настройки документа должны быть объектом.');

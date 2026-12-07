@@ -10,8 +10,6 @@
   }
 })(typeof globalThis === 'object' ? globalThis : this, function createDocumentResourceLimits() {
   const limits = Object.freeze({
-    maxDocumentDimension: 1_000_000,
-    maxDocumentLayers: 512,
     maxProjectFileBytes: 1024 * 1024 * 1024,
     maxProjectMetadataBytes: 64 * 1024 * 1024,
     maxProjectTileRecords: 250_000,
@@ -28,11 +26,8 @@
   }
 
   function assertDocumentDimensions(width, height) {
-    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 ||
-        width > limits.maxDocumentDimension || height > limits.maxDocumentDimension) {
-      throw createResourceLimitError(
-        `Размер холста должен быть не больше ${limits.maxDocumentDimension.toLocaleString('ru-RU')} × ${limits.maxDocumentDimension.toLocaleString('ru-RU')} пикселей.`,
-      );
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
+      throw new RangeError('Размеры холста должны быть положительными безопасными целыми числами.');
     }
     return true;
   }

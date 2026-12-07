@@ -163,8 +163,8 @@ function tooltipFor(el) {
   if (el.dataset.tool) return TOOLTIP_LABELS.tool[el.dataset.tool] || el.dataset.tool;
   if (el.dataset.lp) return TOOLTIP_LABELS.lp[el.dataset.lp] || el.dataset.lp;
   if (el.dataset.pact) return TOOLTIP_LABELS.pact[el.dataset.pact] || el.dataset.pact;
-  if (el.id === 'confW') return `Ширина нового холста в пикселях. Допустимо от 1 до ${DocumentResourceLimits.maxDocumentDimension.toLocaleString('ru-RU')}.`;
-  if (el.id === 'confH') return `Высота нового холста в пикселях. Допустимо от 1 до ${DocumentResourceLimits.maxDocumentDimension.toLocaleString('ru-RU')}.`;
+  if (el.id === 'confW') return 'Ширина нового холста в пикселях. Положительное целое число.';
+  if (el.id === 'confH') return 'Высота нового холста в пикселях. Положительное целое число.';
   if (el.id === 'confColor') return 'Цвет фона: 6 шестнадцатеричных символов RRGGBB или 8 символов RRGGBBAA. Последние два символа задают прозрачность.';
   if (el.id === 'confClose') return 'Отменить создание холста';
   if (el.id === 'confCheck') return 'Создать холст с указанными параметрами';

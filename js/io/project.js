@@ -1296,11 +1296,6 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
     throw new Error('Некорректные метаданные проекта.');
   }
   DocumentResourceLimits.assertDocumentDimensions(meta.width, meta.height);
-  if (meta.layerCount > DocumentResourceLimits.maxDocumentLayers) {
-    throw DocumentResourceLimits.createResourceLimitError(
-      `Проект содержит больше ${DocumentResourceLimits.maxDocumentLayers.toLocaleString('ru-RU')} слоёв.`,
-    );
-  }
   const decodedLayers = [];
   const projectImportBudget = DocumentResourceLimits.createProjectImportBudget();
   const payloadStartOffset = offset;

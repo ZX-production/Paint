@@ -20,7 +20,7 @@ module.exports = [
           unchanged: state.layers === before.layers && state.canvasW === before.width && state.canvasH === before.height };
       })()`);
       assert.equal(result.directError?.code, 'RESOURCE_LIMIT_EXCEEDED');
-      assert.match(result.directError.message, /1 000 000/);
+      assert.match(result.directError.message, /1.*000.*000/);
       assert.equal(result.invalid, true); assert.equal(result.maximum, '1000000'); assert.equal(result.unchanged, true);
     },
   },

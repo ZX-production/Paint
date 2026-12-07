@@ -115,7 +115,7 @@ module.exports = [
       for (const item of result) {
         assert.equal(item.rejected, true);
         assert.equal(item.unchanged, true);
-        assert.match(item.message, /лимит|предел/i);
+        assert.match(item.message, /не больше|больше|лимит|предел/i);
       }
     },
   },

@@ -305,8 +305,16 @@
       const bytes = encoder.encode(metadataBuffer);
       metadataBuffer = '';
       assertOperationStable();
+      const nextMetadataByteLength = metadataByteLength + BigInt(bytes.byteLength);
+      if (nextMetadataByteLength > BigInt(DocumentResourceLimits.maxProjectMetadataBytes)) {
+        throw DocumentResourceLimits.createResourceLimitError('Метаданные проекта превышают допустимый размер 64 МиБ.');
+      }
+      const projectedFileByteLength = 4n + payloadByteLength + nextMetadataByteLength + 16n;
+      if (projectedFileByteLength > BigInt(DocumentResourceLimits.maxProjectFileBytes)) {
+        throw DocumentResourceLimits.createResourceLimitError('Файл проекта превысит допустимый размер 1 ГиБ.');
+      }
       await writer.write(bytes);
-      metadataByteLength += BigInt(bytes.byteLength);
+      metadataByteLength = nextMetadataByteLength;
       assertOperationStable();
     };
 

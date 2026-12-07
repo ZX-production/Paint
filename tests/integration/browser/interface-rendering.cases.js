@@ -2008,11 +2008,14 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'wheel zoom remains active while dragging selections with either mouse button',
     run: async browser => {
       for (const button of [0, 2]) {
         const result = await browser.evaluate(`(() => {
           initCanvas(120, 100, '00000000');
+          state.gridEnabled = false;
+          state.gridSize = 1;
           state.view = { x: 0, y: 0, scale: 1 };
           setTool('select');
           refreshCanvasRect();

@@ -322,6 +322,10 @@
         {
           "file": "tests/integration/browser/pixel-processing.cases.js",
           "name": "selection and wand helpers preserve dense, packed and sparse tile edge semantics"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "PixelCore mask primitives preserve dense packed and sparse storage boundaries"
         }
       ]
     },

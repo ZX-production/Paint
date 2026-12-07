@@ -211,3 +211,34 @@ jobs:
             tests/coverage-baseline.json
           if-no-files-found: ignore
           retention-days: 30
+
+  required-gate:
+    name: Required CI gate
+    if: always()
+    needs:
+      - checks
+      - browser
+      - browser-windows
+      - coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every CI job to pass
+        env:
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+          WINDOWS_BROWSER_RESULT: ${{ needs.browser-windows.result }}
+          COVERAGE_RESULT: ${{ needs.coverage.result }}
+        shell: bash
+        run: |
+          printf 'Static and unit tests: %s\\n' "$CHECKS_RESULT"
+          printf 'Chromium integration and browser scenarios: %s\\n' "$BROWSER_RESULT"
+          printf 'Windows file protocol smoke: %s\\n' "$WINDOWS_BROWSER_RESULT"
+          printf 'Chromium statement coverage: %s\\n' "$COVERAGE_RESULT"
+          if [[ "$CHECKS_RESULT" != "success" ||
+                "$BROWSER_RESULT" != "success" ||
+                "$WINDOWS_BROWSER_RESULT" != "success" ||
+                "$COVERAGE_RESULT" != "success" ]]; then
+            echo "::error::One or more required Paint CI jobs did not succeed."
+            exit 1
+          fi

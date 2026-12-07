@@ -5951,8 +5951,6 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(80, 60, '00000000');
-        state.gridEnabled = false;
-        state.gridSize = 1;
         state.view = { x: 25, y: 20, scale: 1 };
         state.tool = 'arrow';
         const pointerId = 9948;
@@ -6064,6 +6062,8 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(80, 60, '00000000');
+        state.gridEnabled = false;
+        state.gridSize = 1;
         state.view = { x: 25, y: 20, scale: 1 };
         state.tool = 'select';
         state.selection = { type: 'rect', x: 20, y: 20, w: 20, h: 20 };

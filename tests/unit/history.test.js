@@ -1710,7 +1710,8 @@ test('sensitivity checkpoints explicitly retain history snapshots from a replace
   state.historyIndex = 1;
   vm.runInContext('pruneHistoryStorageReferences()', sandbox);
   assert.ok(retainedEntry.tiles.get(canvas)?.size > 0);
-  assert.equal(releaseHistorySnapshotsRetention(retention), true);
+  sandbox.testRetention = retention;
+  assert.equal(vm.runInContext('releaseHistorySnapshotsRetention(testRetention)', sandbox), true);
   vm.runInContext('pruneHistoryStorageReferences()', sandbox);
   assert.equal(retainedEntry.tiles.get(canvas)?.size || 0, 0);
 });

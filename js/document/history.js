@@ -44,7 +44,27 @@ function isEmptyHistoryTileData(data) {
 
 const HISTORY_RANGE_BUCKET_SIZE = 8;
 const HISTORY_RANGE_MAX_BUCKETS = 16;
+const HISTORY_TILE_RECIPIENT_CACHE_LIMIT = 256;
+const HISTORY_SPILL_BATCH_BYTES = 16 * 1024 * 1024;
+const HISTORY_DEFAULT_MEMORY_BUDGET_BYTES = 64 * 1024 * 1024;
+const HISTORY_STORED_FILE_PREFIX = 'paint-history-';
 const historyTileRangeIndexes = new WeakMap();
+const historyTilePayloadHolders = new WeakMap();
+const historyPayloadRecordsByData = new WeakMap();
+const historyPayloadRecords = new Set();
+const historyStoredPayloadRecords = new Set();
+const historyStoredFiles = new Map();
+let historyResidentPixelBytes = 0;
+let historyStoredPixelBytes = 0;
+let historyPayloadUsageSerial = 0;
+let historySpillSequence = 0;
+let historyStorageDirectoryPromise = null;
+let historyStorageStatus = 'unknown';
+let historyStorageUnavailable = false;
+let historyStorageRetryAfter = 0;
+let historySpillScheduled = false;
+let historySpillInFlight = null;
+let historyStorageMaintenanceScheduled = false;
 const historyCoverageStores = new WeakMap();
 const historyCoverageStoreRetentions = new WeakMap();
 
@@ -958,6 +978,399 @@ function getEntryTileMap(entry, canvas, create = false) {
 
 function removeEmptyEntryTileMap(entry, canvas, tiles) {
   if (tiles?.size === 0 && entry.tiles.get(canvas) === tiles) entry.tiles.delete(canvas);
+}
+
+function historyPixelPayloadData(value) {
+  if (value?.kind === 'pixels') return value.data instanceof Uint8ClampedArray || value.data instanceof Uint8Array ? value.data : null;
+  if (value?.kind) return null;
+  if (value instanceof Uint8ClampedArray || value instanceof Uint8Array) return value;
+  return null;
+}
+
+function historyStoredPayloadForValue(value) {
+  return value?.kind === 'stored-pixels' && value.record ? value.record : null;
+}
+
+function historyTileHolderMap(entry, canvas, create = false) {
+  let byCanvas = historyTilePayloadHolders.get(entry);
+  if (!byCanvas && create) historyTilePayloadHolders.set(entry, byCanvas = new Map());
+  let byTile = byCanvas?.get(canvas);
+  if (!byTile && create) byCanvas.set(canvas, byTile = new Map());
+  return byTile || null;
+}
+
+function detachHistoryTileValue(entry, canvas, tileKey) {
+  const byTile = historyTileHolderMap(entry, canvas);
+  const holder = byTile?.get(tileKey);
+  if (!holder) return false;
+  byTile.delete(tileKey);
+  if (byTile.size === 0) {
+    const byCanvas = historyTilePayloadHolders.get(entry);
+    byCanvas?.delete(canvas);
+    if (byCanvas?.size === 0) historyTilePayloadHolders.delete(entry);
+  }
+  const record = holder.record;
+  record.holders.delete(holder);
+  if (holder.kind === 'memory' && record.holders.size === 0) {
+    historyPayloadRecords.delete(record);
+    historyPayloadRecordsByData.delete(record.data);
+    historyResidentPixelBytes = Math.max(0, historyResidentPixelBytes - record.byteLength);
+    record.data = null;
+  } else if (holder.kind === 'stored' && record.holders.size === 0) {
+    historyStoredPayloadRecords.delete(record);
+    historyStoredPixelBytes = Math.max(0, historyStoredPixelBytes - record.byteLength);
+    const fileRecords = historyStoredFiles.get(record.fileName);
+    fileRecords?.delete(record);
+    if (fileRecords?.size === 0) {
+      historyStoredFiles.delete(record.fileName);
+      void removeHistoryStorageFile(record.fileName);
+    }
+  }
+  return true;
+}
+
+function retainHistoryTileValue(entry, canvas, tileKey, value) {
+  const stored = historyStoredPayloadForValue(value);
+  if (stored) {
+    const holder = { entry, canvas, key: tileKey, record: stored, kind: 'stored', wrapped: value.wrapped === true };
+    stored.holders.add(holder);
+    historyStoredPayloadRecords.add(stored);
+    historyTileHolderMap(entry, canvas, true).set(tileKey, holder);
+    return;
+  }
+  const data = historyPixelPayloadData(value);
+  if (!data || isEmptyHistoryTileData(data)) return;
+  let record = historyPayloadRecordsByData.get(data);
+  if (!record) {
+    record = { data, byteLength: data.byteLength, holders: new Set(), lastUsed: ++historyPayloadUsageSerial };
+    historyPayloadRecordsByData.set(data, record);
+    historyPayloadRecords.add(record);
+    historyResidentPixelBytes += record.byteLength;
+  }
+  record.lastUsed = ++historyPayloadUsageSerial;
+  const holder = { entry, canvas, key: tileKey, record, kind: 'memory', wrapped: value?.kind === 'pixels' };
+  record.holders.add(holder);
+  historyTileHolderMap(entry, canvas, true).set(tileKey, holder);
+}
+
+function setHistoryEntryTileValue(entry, canvas, tileKey, value) {
+  const tiles = getEntryTileMap(entry, canvas, true);
+  if (tiles.has(tileKey) && tiles.get(tileKey) === value) return value;
+  detachHistoryTileValue(entry, canvas, tileKey);
+  tiles.set(tileKey, value);
+  retainHistoryTileValue(entry, canvas, tileKey, value);
+  return value;
+}
+
+function deleteHistoryEntryTileValue(entry, canvas, tileKey, expectedValue) {
+  const tiles = getEntryTileMap(entry, canvas);
+  if (!tiles || !tiles.has(tileKey)) return false;
+  if (arguments.length >= 4 && tiles.get(tileKey) !== expectedValue) return false;
+  detachHistoryTileValue(entry, canvas, tileKey);
+  tiles.delete(tileKey);
+  removeEmptyEntryTileMap(entry, canvas, tiles);
+  return true;
+}
+
+function historyMemoryBudgetBytes() {
+  const deviceMemory = typeof navigator !== 'undefined' ? Number(navigator.deviceMemory) : NaN;
+  if (!Number.isFinite(deviceMemory) || deviceMemory <= 0) return HISTORY_DEFAULT_MEMORY_BUDGET_BYTES;
+  const mebibytes = Math.max(32, Math.min(256, Math.round(deviceMemory * 16)));
+  return mebibytes * 1024 * 1024;
+}
+
+async function getHistoryStorageDirectory() {
+  if (historyStorageDirectoryPromise) return historyStorageDirectoryPromise;
+  if (historyStorageUnavailable || Date.now() < historyStorageRetryAfter) return null;
+  const storage = typeof navigator !== 'undefined' ? navigator.storage : null;
+  if (!storage || typeof storage.getDirectory !== 'function') {
+    historyStorageUnavailable = true;
+    historyStorageStatus = 'memory-only';
+    return null;
+  }
+  historyStorageDirectoryPromise = Promise.resolve().then(() => storage.getDirectory()).then(directory => {
+    historyStorageStatus = 'available';
+    return directory;
+  }).catch(error => {
+    historyStorageDirectoryPromise = null;
+    historyStorageStatus = 'unavailable';
+    historyStorageRetryAfter = Date.now() + 30000;
+    console.warn('Локальное хранилище истории временно недоступно; история остаётся в памяти.', error);
+    return null;
+  });
+  return historyStorageDirectoryPromise;
+}
+
+async function removeHistoryStorageFile(fileName) {
+  const directory = await getHistoryStorageDirectory();
+  if (!directory) return false;
+  try { await directory.removeEntry(fileName); return true; }
+  catch (error) {
+    if (error?.name === 'NotFoundError') return true;
+    historyStorageStatus = 'cleanup-pending';
+    return false;
+  }
+}
+
+async function writeHistoryPayloadBatch(records) {
+  const directory = await getHistoryStorageDirectory();
+  if (!directory) return null;
+  const totalBytes = records.reduce((sum, record) => sum + record.byteLength, 0);
+  const storage = typeof navigator !== 'undefined' ? navigator.storage : null;
+  if (typeof storage?.estimate === 'function') {
+    try {
+      const estimate = await storage.estimate();
+      if (Number.isFinite(estimate?.quota) && Number.isFinite(estimate?.usage) &&
+          estimate.quota - estimate.usage < totalBytes) {
+        historyStorageStatus = 'quota-limited';
+        historyStorageRetryAfter = Date.now() + 30000;
+        return null;
+      }
+    } catch (_) {}
+  }
+  const randomPart = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : String(Math.floor(Math.random() * 0x7fffffff));
+  const fileName = HISTORY_STORED_FILE_PREFIX + Date.now() + '-' + historySpillSequence++ + '-' + randomPart + '.bin';
+  let writer = null;
+  try {
+    const handle = await directory.getFileHandle(fileName, { create: true });
+    writer = await handle.createWritable({ keepExistingData: false });
+    const payloads = [];
+    let offset = 0;
+    for (const record of records) {
+      const data = record.data;
+      if (!(data instanceof Uint8ClampedArray || data instanceof Uint8Array)) throw new TypeError('Неверный тип пиксельного буфера истории.');
+      await writer.write(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+      payloads.push({ offset, byteLength: data.byteLength });
+      offset += data.byteLength;
+    }
+    await writer.close();
+    historyStorageStatus = 'available';
+    return { fileName, payloads, totalBytes };
+  } catch (error) {
+    try { await writer?.abort(); } catch (_) {}
+    try { await directory.removeEntry(fileName); } catch (_) {}
+    historyStorageStatus = 'write-failed-memory-fallback';
+    historyStorageRetryAfter = Date.now() + 30000;
+    console.warn('Не удалось перенести старые данные истории в локальное хранилище; исходные данные сохранены в памяти.', error);
+    return null;
+  }
+}
+
+async function readHistoryStoredPayload(record) {
+  const directory = await getHistoryStorageDirectory();
+  if (!directory) throw new Error('Локальное хранилище истории недоступно. Данные истории не были изменены.');
+  const handle = await directory.getFileHandle(record.fileName);
+  const file = await handle.getFile();
+  if (file.size < record.offset + record.byteLength) throw new Error('Файл истории повреждён или обрезан.');
+  const buffer = await file.slice(record.offset, record.offset + record.byteLength).arrayBuffer();
+  if (buffer.byteLength !== record.byteLength) throw new Error('Не удалось полностью прочитать данные истории.');
+  return new Uint8ClampedArray(buffer);
+}
+
+function pruneHistoryStorageReferences() {
+  const liveEntries = new Set(state.history || []);
+  for (const record of Array.from(historyPayloadRecords)) {
+    for (const holder of Array.from(record.holders)) {
+      const value = getEntryTileMap(holder.entry, holder.canvas)?.get(holder.key);
+      if (!liveEntries.has(holder.entry) || historyPixelPayloadData(value) !== record.data) {
+        deleteHistoryEntryTileValue(holder.entry, holder.canvas, holder.key, value);
+      }
+    }
+  }
+  for (const record of Array.from(historyStoredPayloadRecords)) {
+    for (const holder of Array.from(record.holders)) {
+      const value = getEntryTileMap(holder.entry, holder.canvas)?.get(holder.key);
+      if (!liveEntries.has(holder.entry) || historyStoredPayloadForValue(value) !== record) {
+        deleteHistoryEntryTileValue(holder.entry, holder.canvas, holder.key, value);
+      }
+    }
+  }
+}
+
+function scheduleHistoryStorageMaintenance() {
+  if (historyStorageMaintenanceScheduled) return;
+  historyStorageMaintenanceScheduled = true;
+  const run = () => {
+    historyStorageMaintenanceScheduled = false;
+    pruneHistoryStorageReferences();
+    scheduleHistorySpill();
+  };
+  if (typeof queueMicrotask === 'function') queueMicrotask(run);
+  else Promise.resolve().then(run);
+}
+
+function replaceMemoryHistoryPayloadWithStored(record, stored) {
+  for (const holder of Array.from(record.holders)) {
+    const current = getEntryTileMap(holder.entry, holder.canvas)?.get(holder.key);
+    if (historyPixelPayloadData(current) !== record.data) {
+      record.holders.delete(holder);
+      historyTileHolderMap(holder.entry, holder.canvas)?.delete(holder.key);
+      continue;
+    }
+    const value = { kind: 'stored-pixels', record: stored, wrapped: holder.wrapped };
+    const byTile = historyTileHolderMap(holder.entry, holder.canvas);
+    const map = getEntryTileMap(holder.entry, holder.canvas);
+    map.set(holder.key, value);
+    const storedHolder = { ...holder, record: stored, kind: 'stored' };
+    byTile?.set(holder.key, storedHolder);
+    stored.holders.add(storedHolder);
+  }
+  record.holders.clear();
+  historyPayloadRecords.delete(record);
+  historyPayloadRecordsByData.delete(record.data);
+  historyResidentPixelBytes = Math.max(0, historyResidentPixelBytes - record.byteLength);
+  record.data = null;
+}
+
+async function spillHistoryTilePayloads(force = false) {
+  if (historySpillInFlight) return historySpillInFlight;
+  historySpillInFlight = (async () => {
+    if (activeDocumentMutation || historyRestorePending) return { spilledBytes: 0, spilledPayloads: 0 };
+    const budget = historyMemoryBudgetBytes();
+    const targetBytes = force ? 0 : Math.floor(budget * 0.75);
+    let spilledBytes = 0;
+    let spilledPayloads = 0;
+    while (historyResidentPixelBytes > targetBytes) {
+      const candidates = Array.from(historyPayloadRecords)
+        .filter(record => record.data && record.holders.size)
+        .sort((left, right) => left.lastUsed - right.lastUsed);
+      const selected = [];
+      let selectedBytes = 0;
+      for (const record of candidates) {
+        if (selected.length && selectedBytes + record.byteLength > HISTORY_SPILL_BATCH_BYTES) break;
+        selected.push(record);
+        selectedBytes += record.byteLength;
+        if (selectedBytes >= HISTORY_SPILL_BATCH_BYTES || historyResidentPixelBytes - selectedBytes <= targetBytes) break;
+      }
+      if (!selected.length) break;
+      const written = await writeHistoryPayloadBatch(selected);
+      if (!written) break;
+      if (activeDocumentMutation || historyRestorePending) {
+        const directory = await getHistoryStorageDirectory();
+        try { await directory?.removeEntry(written.fileName); } catch (_) {}
+        break;
+      }
+      pruneHistoryStorageReferences();
+      const fileRecords = new Set();
+      for (let index = 0; index < selected.length; index++) {
+        const source = selected[index];
+        if (!source.data || !source.holders.size) continue;
+        const payload = written.payloads[index];
+        const stored = {
+          fileName: written.fileName,
+          offset: payload.offset,
+          byteLength: payload.byteLength,
+          holders: new Set(),
+        };
+        replaceMemoryHistoryPayloadWithStored(source, stored);
+        if (stored.holders.size) {
+          historyStoredPayloadRecords.add(stored);
+          historyStoredPixelBytes += stored.byteLength;
+          fileRecords.add(stored);
+          spilledBytes += stored.byteLength;
+          spilledPayloads++;
+        }
+      }
+      if (fileRecords.size) historyStoredFiles.set(written.fileName, fileRecords);
+      else void removeHistoryStorageFile(written.fileName);
+      if (spilledBytes === 0 && historyResidentPixelBytes > targetBytes) break;
+    }
+    return { spilledBytes, spilledPayloads };
+  })().catch(error => {
+    historyStorageStatus = 'write-failed-memory-fallback';
+    historyStorageRetryAfter = Date.now() + 30000;
+    console.warn('Сжатие истории в локальное хранилище не выполнено; история остаётся в памяти.', error);
+    return { spilledBytes: 0, spilledPayloads: 0 };
+  }).finally(() => {
+    historySpillInFlight = null;
+  });
+  return historySpillInFlight;
+}
+
+function scheduleHistorySpill() {
+  if (historySpillScheduled || historySpillInFlight || historyResidentPixelBytes <= historyMemoryBudgetBytes() ||
+      historyStorageUnavailable || Date.now() < historyStorageRetryAfter) return;
+  historySpillScheduled = true;
+  const run = () => {
+    historySpillScheduled = false;
+    void spillHistoryTilePayloads(false);
+  };
+  if (typeof queueMicrotask === 'function') queueMicrotask(run);
+  else Promise.resolve().then(run);
+}
+
+function historySnapshotHasStoredPayloads(snapshot) {
+  for (const tiles of snapshot?.tiles?.values?.() || []) {
+    for (const value of tiles.values()) if (historyStoredPayloadForValue(value)) return true;
+  }
+  return false;
+}
+
+function replaceStoredHistoryPayloadWithMemory(record, data) {
+  const memory = {
+    data,
+    byteLength: data.byteLength,
+    holders: new Set(),
+    lastUsed: ++historyPayloadUsageSerial,
+  };
+  historyPayloadRecordsByData.set(data, memory);
+  historyPayloadRecords.add(memory);
+  historyResidentPixelBytes += memory.byteLength;
+  for (const holder of Array.from(record.holders)) {
+    const current = getEntryTileMap(holder.entry, holder.canvas)?.get(holder.key);
+    if (historyStoredPayloadForValue(current) !== record) {
+      record.holders.delete(holder);
+      historyTileHolderMap(holder.entry, holder.canvas)?.delete(holder.key);
+      continue;
+    }
+    const value = holder.wrapped ? { kind: 'pixels', data } : data;
+    getEntryTileMap(holder.entry, holder.canvas).set(holder.key, value);
+    const memoryHolder = { ...holder, record: memory, kind: 'memory' };
+    historyTileHolderMap(holder.entry, holder.canvas, true).set(holder.key, memoryHolder);
+    memory.holders.add(memoryHolder);
+  }
+  record.holders.clear();
+  historyStoredPayloadRecords.delete(record);
+  historyStoredPixelBytes = Math.max(0, historyStoredPixelBytes - record.byteLength);
+  const fileRecords = historyStoredFiles.get(record.fileName);
+  fileRecords?.delete(record);
+  if (fileRecords?.size === 0) {
+    historyStoredFiles.delete(record.fileName);
+    void removeHistoryStorageFile(record.fileName);
+  }
+}
+
+async function ensureHistorySnapshotResident(snapshot) {
+  const records = new Set();
+  for (const tiles of snapshot?.tiles?.values?.() || []) {
+    for (const value of tiles.values()) {
+      const record = historyStoredPayloadForValue(value);
+      if (record) records.add(record);
+    }
+  }
+  if (!records.size) return false;
+  for (const record of records) {
+    if (!historyStoredPayloadRecords.has(record) || record.holders.size === 0) continue;
+    const data = await readHistoryStoredPayload(record);
+    replaceStoredHistoryPayloadWithMemory(record, data);
+  }
+  return true;
+}
+
+function getHistoryMemoryStats() {
+  return {
+    steps: state.history.length,
+    currentIndex: state.historyIndex,
+    residentPixelBytes: historyResidentPixelBytes,
+    residentPayloads: historyPayloadRecords.size,
+    spilledPixelBytes: historyStoredPixelBytes,
+    spilledPayloads: historyStoredPayloadRecords.size,
+    spillFiles: historyStoredFiles.size,
+    storageStatus: historyStorageStatus,
+    restorePending: historyRestorePending,
+  };
 }
 
 function getHistoryTileRecipients(canvas, tileKey, width, height) {

@@ -608,6 +608,7 @@ let lastMouseClient = null;
 
 let panning = null, drawing = null, rectangleGesture = null, selecting = null, pendingSelectionStart = null, movingFloating = null, selectionLiftPending = null;
 let pixelOperationPending = false;
+let historyRestorePending = false;
 let canvasResizeGestureActive = false, selectionResizeGestureActive = false, floatingResizeGestureActive = false;
 let floatingRotateGestureActive = false, layerDragActive = false, sensitivityDragActive = false, rectangleCornerSliderDragActive = false, textGeometryDragActive = false;
 
@@ -616,7 +617,7 @@ function hasActiveNonPixelDocumentGesture() {
 }
 
 function hasActiveDocumentGesture() {
-  return Boolean(pixelOperationPending || hasActiveNonPixelDocumentGesture());
+  return Boolean(pixelOperationPending || historyRestorePending || hasActiveNonPixelDocumentGesture());
 }
 
 let antsOffset = 0, maskFillCache = new WeakMap(), maskFillCompositeCache = null;

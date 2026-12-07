@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 193. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 22.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 195. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 22.
 
 ## Рисование кистью и обработка штрихов
 
@@ -105,6 +105,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/real-input.cases.js` — trusted Alt and Ctrl wand clicks keep empty-base Subtract and Intersect empty while Shift Add creates a mask
 - `tests/integration/browser/pixel-processing.cases.js` — pixel-operation helpers preserve selection equality, wand algebra and image-region semantics
 - `tests/integration/browser/pixel-processing.cases.js` — PixelCore dense, Canvas and sparse floods preserve exact clip, seed and application semantics
+- `tests/integration/browser/pixel-processing.cases.js` — selection and wand helpers preserve dense, packed and sparse tile edge semantics
 
 ## Слои и история изменений
 

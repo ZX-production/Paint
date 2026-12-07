@@ -116,18 +116,19 @@ function aggregateScriptCoverage(captures, root) {
           name: fn.functionName || '<anonymous>',
           startOffset: rootRange.startOffset,
           endOffset: rootRange.endOffset,
-          ranges: new Map(),
+          observations: [],
         };
-        for (const range of fn.ranges || []) {
-          const key = `${range.startOffset}:${range.endOffset}`;
-          const current = currentFunction.ranges.get(key) || {
+        // V8 range trees describe one execution epoch at a time. A nested
+        // zero-count block in one epoch must not mask a later epoch in which
+        // that block is folded into its parent because both counts match.
+        // Keep each function observation intact and union statement hits later.
+        currentFunction.observations.push({
+          ranges: (fn.ranges || []).map(range => ({
             startOffset: range.startOffset,
             endOffset: range.endOffset,
-            count: 0,
-          };
-          current.count += Number(range.count) || 0;
-          currentFunction.ranges.set(key, current);
-        }
+            count: Number(range.count) || 0,
+          })),
+        });
         module.functions.set(functionKey, currentFunction);
       }
       files.set(relativePath, module);
@@ -207,11 +208,30 @@ async function buildCoverageSummary(root = path.resolve(__dirname, '../..')) {
     const source = sources[relativePath] || fs.readFileSync(path.join(root, relativePath), 'utf8');
     const ast = Parser.parse(source, { ecmaVersion: 'latest', sourceType: 'script', locations: true });
     const statements = collectExecutableStatements(ast);
-    const ranges = [...files.get(relativePath).functions.values()].flatMap(fn => [...fn.ranges.values()]);
-    const mapped = statements.map(statement => ({
-      ...statement,
-      covered: isOffsetCovered(statement.start, ranges),
-    }));
+    const functions = [...files.get(relativePath).functions.values()];
+    const mapped = statements.map(statement => {
+      // A script-level range can include declarations for nested functions
+      // without executing their bodies. Attribute each statement to the
+      // narrowest V8 function range containing it, then union only that
+      // function's independent observations.
+      let smallestRange = Infinity;
+      const owners = [];
+      for (const fn of functions) {
+        if (statement.start < fn.startOffset || statement.start >= fn.endOffset) continue;
+        const rangeLength = fn.endOffset - fn.startOffset;
+        if (rangeLength < smallestRange) {
+          smallestRange = rangeLength;
+          owners.length = 0;
+          owners.push(fn);
+        } else if (rangeLength === smallestRange) {
+          owners.push(fn);
+        }
+      }
+      const covered = owners.some(fn =>
+        fn.observations.some(observation => isOffsetCovered(statement.start, observation.ranges)),
+      );
+      return { ...statement, covered };
+    });
     const covered = mapped.filter(statement => statement.covered).length;
     const total = mapped.length;
     const uncoveredLines = [...new Set(mapped.filter(statement => !statement.covered).map(statement => statement.line))].sort((a, b) => a - b);

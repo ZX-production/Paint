@@ -6,7 +6,6 @@ module.exports = [
   {
     freshPage: true,
     name: 'history tile snapshots spill to OPFS and restore lazily without trimming undo steps',
-    coverageExclude: 'OPFS backing-file creation, stream writes and lazy asynchronous reads are covered by targeted unit tests; native storage internals do not produce representative V8 statement coverage.',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         let mockStorage = false;

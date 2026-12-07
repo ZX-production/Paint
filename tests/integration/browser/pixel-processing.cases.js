@@ -2520,4 +2520,239 @@ module.exports = [
     },
   },
 
+  {
+    freshPage: true,
+    name: 'selection and wand helpers preserve dense, packed and sparse tile edge semantics',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        initCanvas(520, 520, '00000000');
+        const bounds = { x: 0, y: 0, w: 2, h: 1 };
+        const sparseA = {
+          w: 2, h: 2, count: 2, bounds, sparse: true, full: false,
+          tiles: new Map([['0:0', new Uint8Array([0b00000011])]]),
+        };
+        const sparseB = {
+          ...sparseA,
+          bounds: { ...bounds },
+          tiles: new Map([['0:0', new Uint8Array([0b00000011])]]),
+        };
+        const sparseMismatch = {
+          ...sparseA,
+          tiles: new Map([['0:0', new Uint8Array([0b00000101])]]),
+        };
+        const fallbackLeft = {
+          w: 2, h: 2, count: 2, bounds: { x: 0, y: 0, w: 2, h: 2 },
+          packed: false, data: new Uint8Array([1, 0, 0, 1]),
+        };
+        const fallbackRight = {
+          ...fallbackLeft, packed: true, data: new Uint8Array([0b00001001]),
+        };
+        const fallbackMismatch = {
+          ...fallbackRight, data: new Uint8Array([0b00000101]),
+        };
+        const emptyA = { w: 2, h: 2, count: 0, bounds: null };
+        const emptyB = { w: 2, h: 2, count: '0', bounds: null };
+        const oversizedA = {
+          w: 1001, h: 1000, count: 1,
+          bounds: { x: 0, y: 0, w: 1001, h: 1000 },
+        };
+        const oversizedB = { ...oversizedA, bounds: { ...oversizedA.bounds } };
+        const invalidCount = { ...emptyA, count: 'not-a-count' };
+        const rect = { type: 'rect', x: 1, y: 1, w: 2, h: 2 };
+        const rectMask = {
+          w: 520, h: 520, count: 4,
+          bounds: { x: 1, y: 1, w: 2, h: 2 },
+        };
+
+        const fullRect = { type: 'rect', x: -1, y: -1, w: 6, h: 6 };
+        const invalidRect = { type: 'rect', x: 0, y: 0, w: 0, h: 6 };
+        const sparseFull = { sparse: true, full: true, w: 4, h: 4, tiles: new Map() };
+        const sparseWrongSize = { ...sparseFull, w: 3 };
+        const denseFull = { w: 4, h: 4, count: '16' };
+        const sparseWithException = { ...sparseFull, tiles: new Map([['0:0', false]]) };
+
+        const rectCandidates = new Set();
+        await collectWandMaskTileCandidates(
+          { type: 'rect', x: 250, y: 250, w: 20, h: 20 },
+          rectCandidates, 520, 520,
+          { throwIfCancelled() {} },
+        );
+        const sparseCandidates = new Set();
+        await collectWandMaskTileCandidates({
+          sparse: true, full: false, w: 520, h: 520,
+          tiles: new Map([['0:0', true], ['1:0', false], ['bad-key', true], ['-1:0', true], ['99:0', true], ['0:1', true]]),
+        }, sparseCandidates, 520, 520, { throwIfCancelled() {} });
+        const denseData = new Uint8Array(16);
+        denseData[1] = 1;
+        denseData[14] = 1;
+        const denseCandidates = new Set();
+        await collectWandMaskTileCandidates({
+          w: 4, h: 4, count: 2, packed: false, data: denseData,
+        }, denseCandidates, 4, 4, { throwIfCancelled() {} });
+        const packedData = new Uint8Array(65);
+        packedData.fill(255, 0, 32);
+        packedData[32] = 1;
+        const packedCandidates = new Set();
+        await collectWandMaskTileCandidates({
+          w: 520, h: 1, count: 257, packed: true, data: packedData,
+        }, packedCandidates, 520, 1, { throwIfCancelled() {} });
+
+        const cancelTiles = new Map();
+        for (let index = 0; index < 4096; index++) {
+          const tx = index % 64;
+          const ty = Math.floor(index / 64);
+          cancelTiles.set(tx + ':' + ty, true);
+        }
+        let candidateCancel = null;
+        try {
+          await collectWandMaskTileCandidates({
+            sparse: true, full: false, w: 64 * 256, h: 64 * 256, tiles: cancelTiles,
+          }, new Set(), 64 * 256, 64 * 256, {
+            throwIfCancelled() { throw createPixelAbortError(); },
+          });
+        } catch (error) {
+          candidateCancel = { name: error.name, code: error.code };
+        }
+
+        const rectTile = readWandMaskTile({ type: 'rect', x: 0, y: 0, w: 2, h: 2 }, 0, 0, 2, 2, 2);
+        const partialRectTile = readWandMaskTile({ type: 'rect', x: 1, y: 0, w: 1, h: 2 }, 0, 0, 2, 2, 2);
+        const emptyRectTile = readWandMaskTile({ type: 'rect', x: 4, y: 4, w: 1, h: 1 }, 0, 0, 2, 2, 2);
+        const sparseMissingTile = readWandMaskTile({
+          sparse: true, full: true, w: 2, h: 2, tiles: new Map(),
+        }, 0, 0, 2, 2, 2);
+        const sparseFalseTile = readWandMaskTile({
+          sparse: true, full: true, w: 2, h: 2, tiles: new Map([['0:0', false]]),
+        }, 0, 0, 2, 2, 2);
+        const sparseBits = new Uint8Array([0b00001001]);
+        const sparseBitTile = readWandMaskTile({
+          sparse: true, full: false, w: 2, h: 2, tiles: new Map([['0:0', sparseBits]]),
+        }, 0, 0, 2, 2, 2);
+        const densePackedTile = readWandMaskTile({
+          w: 2, h: 2, count: 2, packed: true, data: new Uint8Array([0b00001001]),
+        }, 0, 0, 2, 2, 2);
+        const denseRawTile = readWandMaskTile({
+          w: 2, h: 2, count: 2, packed: false, data: new Uint8Array([1, 0, 0, 1]),
+        }, 0, 0, 2, 2, 2);
+
+        const leftBits = new Uint8Array([0b00101101]);
+        const rightBits = new Uint8Array([0b00010110]);
+        const addBits = combineWandTileBits(leftBits, rightBits, 'add', 5);
+        const subtractBits = combineWandTileBits(leftBits, rightBits, 'subtract', 5);
+        const intersectBits = combineWandTileBits(leftBits, rightBits, 'intersect', 5);
+        const inverseTail = combineWandTileBits(true, rightBits, 'subtract', 5);
+        const addFalseClone = combineWandTileBits(false, rightBits, 'add', 5);
+        const intersectTrueClone = combineWandTileBits(true, rightBits, 'intersect', 5);
+
+        const sparseTrueOutput = { sparse: true, tiles: new Map() };
+        const sparseTrueMetrics = writeWandTileResult(sparseTrueOutput, 0, 0, 2, 2, true, false);
+        const sparseFalseOutput = { sparse: true, tiles: new Map() };
+        const sparseFalseMetrics = writeWandTileResult(sparseFalseOutput, 1, 0, 2, 2, false, true);
+        const sparsePartialOutput = { sparse: true, tiles: new Map() };
+        const partialBits = new Uint8Array([0b00001001]);
+        const sparsePartialMetrics = writeWandTileResult(sparsePartialOutput, 0, 0, 2, 2, partialBits, false);
+        const denseOutput = PixelCore.createPackedMask(2, 2);
+        const denseMetrics = writeWandTileResult(denseOutput, 0, 0, 2, 2, true, false);
+
+        const axisCounts = new Map([[0, 3], [1, 2], [2, 3]]);
+        return {
+          equality: {
+            sparse: selectionMaskDataEqual(sparseA, sparseB),
+            sparseMismatch: selectionMaskDataEqual(sparseA, sparseMismatch),
+            fallbackPackedVsRaw: selectionMaskDataEqual(fallbackLeft, fallbackRight),
+            fallbackMismatch: selectionMaskDataEqual(fallbackLeft, fallbackMismatch),
+            emptyWithoutStorage: selectionMaskDataEqual(emptyA, emptyB),
+            areaGuard: selectionMaskDataEqual(oversizedA, oversizedB),
+            invalidCount: selectionMaskDataEqual(invalidCount, emptyB),
+            rectForward: selectionEquals(rect, rectMask),
+            rectReverse: selectionEquals(rectMask, rect),
+            invalidRect: selectionEquals({ ...rect, x: 1.5 }, rectMask),
+          },
+          fullDefaults: {
+            extendedRect: wandMaskHasFullDefault(fullRect, 4, 4),
+            invalidRect: wandMaskHasFullDefault(invalidRect, 4, 4),
+            sparse: wandMaskHasFullDefault(sparseFull, 4, 4),
+            sparseWrongSize: wandMaskHasFullDefault(sparseWrongSize, 4, 4),
+            dense: wandMaskHasFullDefault(denseFull, 4, 4),
+            canonical: wandSelectionIsCompletelyFull(sparseFull, 4, 4),
+            exception: wandSelectionIsCompletelyFull(sparseWithException, 4, 4),
+          },
+          candidates: {
+            rect: [...rectCandidates].sort(),
+            sparse: [...sparseCandidates].sort(),
+            dense: [...denseCandidates].sort(),
+            packed: [...packedCandidates].sort(),
+            cancelled: candidateCancel,
+          },
+          reads: {
+            rectFull: rectTile,
+            rectPartial: Array.from(partialRectTile),
+            rectEmpty: emptyRectTile,
+            sparseMissing: sparseMissingTile,
+            sparseFalse: sparseFalseTile,
+            sparseBits: sparseBitTile === sparseBits,
+            densePacked: Array.from(densePackedTile),
+            denseRaw: Array.from(denseRawTile),
+          },
+          combined: {
+            add: Array.from(addBits),
+            subtract: Array.from(subtractBits),
+            intersect: Array.from(intersectBits),
+            inverseTail: Array.from(inverseTail),
+            addFalseClone: addFalseClone !== rightBits && Array.from(addFalseClone).join(',') === Array.from(rightBits).join(','),
+            intersectTrueClone: intersectTrueClone !== rightBits && Array.from(intersectTrueClone).join(',') === Array.from(rightBits).join(','),
+          },
+          writes: {
+            sparseTrue: [sparseTrueMetrics.count, sparseTrueMetrics.bounds, sparseTrueOutput.tiles.get('0:0')],
+            sparseFalse: [sparseFalseMetrics.count, sparseFalseMetrics.bounds, sparseFalseOutput.tiles.get('1:0')],
+            sparsePartial: [sparsePartialMetrics.count, sparsePartialMetrics.bounds, sparsePartialOutput.tiles.get('0:0') === partialBits],
+            dense: [denseMetrics.count, denseMetrics.bounds,
+              PixelCore.maskHasAt(denseOutput, 0, 0), PixelCore.maskHasAt(denseOutput, 1, 1)],
+          },
+          implicitAxes: {
+            emptyForward: findWandImplicitAxis([], new Map(), 4, 3, false),
+            emptyReverse: findWandImplicitAxis([], new Map(), 4, 3, true),
+            firstForward: findWandImplicitAxis([0, 1, 2], axisCounts, 4, 3, false),
+            firstReverse: findWandImplicitAxis([0, 1, 2], axisCounts, 4, 3, true),
+            fullyOccupied: findWandImplicitAxis([0, 1, 2, 3], new Map([[0, 3], [1, 3], [2, 3], [3, 3]]), 4, 3, false),
+          },
+        };
+      })()`);
+      assert.deepEqual(result.equality, {
+        sparse: true, sparseMismatch: false,
+        fallbackPackedVsRaw: true, fallbackMismatch: false,
+        emptyWithoutStorage: true, areaGuard: false, invalidCount: false,
+        rectForward: true, rectReverse: true, invalidRect: false,
+      });
+      assert.deepEqual(result.fullDefaults, {
+        extendedRect: true, invalidRect: false, sparse: true,
+        sparseWrongSize: false, dense: true, canonical: true, exception: false,
+      });
+      assert.deepEqual(result.candidates.rect, ['0:0', '0:1', '1:0', '1:1']);
+      assert.deepEqual(result.candidates.sparse, ['0:0', '0:1', '1:0']);
+      assert.deepEqual(result.candidates.dense, ['0:0']);
+      assert.deepEqual(result.candidates.packed, ['0:0', '1:0']);
+      assert.deepEqual(result.candidates.cancelled, { name: 'AbortError', code: 'ABORT' });
+      assert.deepEqual(result.reads, {
+        rectFull: true, rectPartial: [10], rectEmpty: false,
+        sparseMissing: true, sparseFalse: false, sparseBits: true,
+        densePacked: [9], denseRaw: [9],
+      });
+      assert.deepEqual(result.combined, {
+        add: [31], subtract: [9], intersect: [4], inverseTail: [9],
+        addFalseClone: true, intersectTrueClone: true,
+      });
+      assert.deepEqual(result.writes, {
+        sparseTrue: [4, { x: 0, y: 0, w: 2, h: 2 }, true],
+        sparseFalse: [0, null, false],
+        sparsePartial: [2, { x: 0, y: 0, w: 2, h: 2 }, true],
+        dense: [4, { x: 0, y: 0, w: 2, h: 2 }, true, true],
+      });
+      assert.deepEqual(result.implicitAxes, {
+        emptyForward: 0, emptyReverse: 3,
+        firstForward: 1, firstReverse: 3,
+        fullyOccupied: null,
+      });
+    },
+  },
+
 ];

@@ -231,10 +231,10 @@ jobs:
           COVERAGE_RESULT: ${{ needs.coverage.result }}
         shell: bash
         run: |
-          printf 'Static and unit tests: %s\\n' "$CHECKS_RESULT"
-          printf 'Chromium integration and browser scenarios: %s\\n' "$BROWSER_RESULT"
-          printf 'Windows file protocol smoke: %s\\n' "$WINDOWS_BROWSER_RESULT"
-          printf 'Chromium statement coverage: %s\\n' "$COVERAGE_RESULT"
+          printf 'Static and unit tests: %s\n' "$CHECKS_RESULT"
+          printf 'Chromium integration and browser scenarios: %s\n' "$BROWSER_RESULT"
+          printf 'Windows file protocol smoke: %s\n' "$WINDOWS_BROWSER_RESULT"
+          printf 'Chromium statement coverage: %s\n' "$COVERAGE_RESULT"
           if [[ "$CHECKS_RESULT" != "success" ||
                 "$BROWSER_RESULT" != "success" ||
                 "$WINDOWS_BROWSER_RESULT" != "success" ||

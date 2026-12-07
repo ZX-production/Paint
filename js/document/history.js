@@ -1234,7 +1234,7 @@ function replaceMemoryHistoryPayloadWithStored(record, stored) {
 async function spillHistoryTilePayloads(force = false) {
   if (historySpillInFlight) return historySpillInFlight;
   historySpillInFlight = (async () => {
-    if (activeDocumentMutation || historyRestorePending) return { spilledBytes: 0, spilledPayloads: 0 };
+    if (activeDocumentMutation || pendingDocumentMutationCount > 0 || historyRestorePending) return { spilledBytes: 0, spilledPayloads: 0 };
     const budget = historyMemoryBudgetBytes();
     const targetBytes = force ? 0 : Math.floor(budget * 0.75);
     let spilledBytes = 0;
@@ -1254,7 +1254,7 @@ async function spillHistoryTilePayloads(force = false) {
       if (!selected.length) break;
       const written = await writeHistoryPayloadBatch(selected);
       if (!written) break;
-      if (activeDocumentMutation || historyRestorePending) {
+      if (activeDocumentMutation || pendingDocumentMutationCount > 0 || historyRestorePending) {
         const directory = await getHistoryStorageDirectory();
         try { await directory?.removeEntry(written.fileName); } catch (_) {}
         break;
@@ -1292,13 +1292,14 @@ async function spillHistoryTilePayloads(force = false) {
     return { spilledBytes: 0, spilledPayloads: 0 };
   }).finally(() => {
     historySpillInFlight = null;
+    if (pendingDocumentMutationCount === 0) scheduleHistorySpill();
   });
   return historySpillInFlight;
 }
 
 function scheduleHistorySpill() {
   const memoryStats = getHistoryMemoryStats();
-  if (historySpillScheduled || historySpillInFlight || memoryStats.residentPixelBytes <= historyMemoryBudgetBytes() ||
+  if (pendingDocumentMutationCount > 0 || historySpillScheduled || historySpillInFlight || memoryStats.residentPixelBytes <= historyMemoryBudgetBytes() ||
       historyStorageUnavailable || Date.now() < historyStorageRetryAfter) return;
   historySpillScheduled = true;
   const run = () => {

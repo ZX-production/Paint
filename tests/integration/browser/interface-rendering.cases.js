@@ -1009,6 +1009,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'outside-start selection begins at the closest edge or corner and commits on the real pointer event path',
     run: async browser => {
       const cases = [
@@ -1026,6 +1027,8 @@ module.exports = [
         const item = cases[index];
         const result = await browser.evaluate(`(() => {
           initCanvas(160, 120, '000000FF');
+          state.gridEnabled = false;
+          state.gridSize = 1;
           state.view = { x: 240, y: 180, scale: 1 };
           setTool('select');
           state.selection = null;
@@ -1058,6 +1061,8 @@ module.exports = [
       await browser.send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 820, deviceScaleFactor: 2, mobile: false });
       const highDensity = await browser.evaluate(`(() => {
         initCanvas(160, 120, '000000FF');
+          state.gridEnabled = false;
+          state.gridSize = 1;
         state.view = { x: 240.375, y: 180.625, scale: 0.37 };
         setTool('select');
         state.selection = null;

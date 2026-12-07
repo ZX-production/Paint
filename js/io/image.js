@@ -1641,7 +1641,9 @@ $('#fileOpen').addEventListener('change', async e => {
   } catch (err) {
     if (!operation?.cancelled && !isDocumentLoadSuperseded(err) && !isDocumentLoadCancelled(err)) {
       if (!isProjectFile) {
-        console.error('Failed to open image:', err);
+        if (err?.code !== 'RESOURCE_LIMIT_EXCEEDED') {
+          console.error('Failed to open image:', err);
+        }
         showOperationError(imageOpenErrorMessage(err, stage));
       }
     }

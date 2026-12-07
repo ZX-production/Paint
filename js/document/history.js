@@ -586,6 +586,7 @@ function historyTileStateForCurrent(canvas, tx, ty, x, y, width, height, context
 
 function historyTileStatePixels(value) {
   if (value?.kind === 'pixels') return value.data;
+  if (value?.kind === 'stored-pixels') return null;
   if (value?.kind || isEmptyHistoryTileData(value)) return null;
   return value;
 }
@@ -597,6 +598,9 @@ function sameSurfaceBaseColor(left, right) {
 }
 
 function sameHistoryTileState(left, right) {
+  if (left?.kind === 'stored-pixels' || right?.kind === 'stored-pixels') {
+    return left?.kind === 'stored-pixels' && right?.kind === 'stored-pixels' && left.record === right.record;
+  }
   if (left?.kind === 'empty' || isEmptyHistoryTileData(left)) return right?.kind === 'empty' || isEmptyHistoryTileData(right);
   if (right?.kind === 'empty' || isEmptyHistoryTileData(right)) return false;
   if (left?.kind === 'solid' || right?.kind === 'solid') {
@@ -968,6 +972,7 @@ function rebuildHistoryCanvasIndex() {
   syncHistoryLayerLayoutCache();
   cachedMaterializedHistoryLayoutRef = null;
   cachedMaterializedHistoryLayers = null;
+  scheduleHistoryStorageMaintenance();
 }
 
 function getEntryTileMap(entry, canvas, create = false) {
@@ -1406,7 +1411,7 @@ function getHistoryTileRecipients(canvas, tileKey, width, height) {
     }
   }
   cached.scannedThrough = state.historyIndex;
-  if (!sparseCanvas) while (byTile.size > 256) byTile.delete(byTile.keys().next().value);
+  while (byTile.size > HISTORY_TILE_RECIPIENT_CACHE_LIMIT) byTile.delete(byTile.keys().next().value);
   return cached;
 }
 
@@ -2002,7 +2007,7 @@ function markLayerDirty(layer, rect = null, options = {}) {
     try {
       for (const item of pending) {
         for (const recipient of item.recipients) {
-          getEntryTileMap(recipient.entry, canvas, true).set(item.index, item.previous);
+          setHistoryEntryTileValue(recipient.entry, canvas, item.index, item.previous);
         }
       }
       const currentSnapshot = state.history[state.historyIndex];
@@ -2017,8 +2022,7 @@ function markLayerDirty(layer, rect = null, options = {}) {
       for (let index = journal.length - 1; index >= 0; index--) {
         const change = journal[index];
         try {
-          if (change.map.get(change.index) === change.data) change.map.delete(change.index);
-          removeEmptyEntryTileMap(change.entry, change.canvas, change.map);
+          deleteHistoryEntryTileValue(change.entry, change.canvas, change.index, change.data);
         } catch (_) {}
       }
       for (let index = rangeJournals.length - 1; index >= 0; index--) {
@@ -2077,7 +2081,7 @@ function markLayerDirty(layer, rect = null, options = {}) {
   try {
     for (const item of pending) {
       for (const recipient of item.recipients) {
-        getEntryTileMap(recipient.entry, canvas, true).set(item.idx, item.data);
+        setHistoryEntryTileValue(recipient.entry, canvas, item.idx, item.data);
         applied++;
       }
     }
@@ -2085,8 +2089,7 @@ function markLayerDirty(layer, rect = null, options = {}) {
     for (let i = applied - 1; i >= 0; i--) {
       const change = journal[i];
       try {
-        if (change.map.get(change.index) === change.data) change.map.delete(change.index);
-        removeEmptyEntryTileMap(change.entry, change.canvas, change.map);
+        deleteHistoryEntryTileValue(change.entry, change.canvas, change.index, change.data);
       } catch (_) {}
     }
     if (journal.length && activeDocumentMutation?.historyJournals[activeDocumentMutation.historyJournals.length - 1] === journal) activeDocumentMutation.historyJournals.pop();
@@ -2218,9 +2221,8 @@ function restoreSnapshotPixelsInPlace(targetSnapshot) {
       if (!plan.needsWrite) continue;
       const recipients = getHistoryTileRebaseRecipients(plan.canvas, plan.index, plan.layer.w, plan.layer.h);
       for (const recipient of recipients) {
-        const map = getEntryTileMap(recipient.entry, plan.canvas, true);
-        mapChanges.push({ map, entry: recipient.entry, canvas: plan.canvas, index: plan.index });
-        map.set(plan.index, plan.oldState);
+        mapChanges.push({ entry: recipient.entry, canvas: plan.canvas, index: plan.index, value: plan.oldState });
+        setHistoryEntryTileValue(recipient.entry, plan.canvas, plan.index, plan.oldState);
         changedHistoryEntries.add(recipient.entry);
       }
       markHistoryTileRebased(plan.canvas, plan.index);
@@ -2238,8 +2240,7 @@ function restoreSnapshotPixelsInPlace(targetSnapshot) {
     for (let i = mapChanges.length - 1; i >= 0; i--) {
       const change = mapChanges[i];
       try {
-        change.map.delete(change.index);
-        removeEmptyEntryTileMap(change.entry, change.canvas, change.map);
+        deleteHistoryEntryTileValue(change.entry, change.canvas, change.index, change.value);
       } catch (rollbackError) {
         rollbackFailed = true;
         console.error('Не удалось откатить индекс тайла истории:', rollbackError);
@@ -2334,13 +2335,15 @@ const snapshot = layoutChange => documentSnapshot(state.layers, state.canvasW, s
 function updateHistoryButtons() {
   const undoButton = $('[data-act="undo"]');
   const redoButton = $('[data-act="redo"]');
-  const unavailable = Boolean(savingProject || documentRecoveryRequired);
+  const unavailable = Boolean(savingProject || documentRecoveryRequired || historyRestorePending);
   const undoDisabled = unavailable || state.historyIndex <= 0;
   const redoDisabled = unavailable || state.historyIndex >= state.history.length - 1;
   undoButton.classList.toggle('disabled', undoDisabled);
   redoButton.classList.toggle('disabled', redoDisabled);
   undoButton.setAttribute('aria-disabled', String(undoDisabled));
   redoButton.setAttribute('aria-disabled', String(redoDisabled));
+  undoButton.setAttribute('aria-busy', String(historyRestorePending));
+  redoButton.setAttribute('aria-busy', String(historyRestorePending));
 }
 
 function prepareHistoryIndexAppend(entry, historyIndex) {
@@ -2462,6 +2465,7 @@ function pushPreparedHistory(nextSnapshot) {
   syncHistoryLayerLayoutCache();
   if (typeof markDocumentRevision === 'function') markDocumentRevision();
   invalidateFill();
+  scheduleHistoryStorageMaintenance();
   try { updateHistoryButtons(); } catch (err) { console.error('Не удалось обновить кнопки истории:', err); }
   try { renderBase(); } catch (err) { console.error('Не удалось обновить отображение документа:', err); }
 }
@@ -2530,6 +2534,7 @@ function replaceTopHistory(options = {}) {
   historyTileRebaseRecipientCache = new WeakMap();
   syncHistoryLayerLayoutCache();
   if (typeof markDocumentRevision === 'function') markDocumentRevision();
+  scheduleHistoryStorageMaintenance();
   try { updateHistoryButtons(); } catch (err) { console.error('Не удалось обновить кнопки истории:', err); }
 }
 
@@ -2593,22 +2598,44 @@ function restoreSnapshot(s, targetHistoryIndex = null) {
   return true;
 }
 
+function restoreHistoryEntry(targetEntry, targetIndex, sourceIndex) {
+  if (!targetEntry) return false;
+  if (!historySnapshotHasStoredPayloads(targetEntry)) return restoreSnapshot(targetEntry, targetIndex);
+  if (historyRestorePending) return false;
+  const historyRef = state.history;
+  historyRestorePending = true;
+  updateHistoryButtons();
+  return ensureHistorySnapshotResident(targetEntry).then(() => {
+    if (state.history !== historyRef || state.historyIndex !== sourceIndex || state.history[targetIndex] !== targetEntry) return false;
+    return restoreSnapshot(targetEntry, targetIndex);
+  }).catch(error => {
+    console.error('Не удалось загрузить данные истории из локального хранилища:', error);
+    try { showOperationError('Не удалось загрузить сохранённые данные истории. Текущее состояние документа не изменено; повторите Undo/Redo после восстановления доступа к хранилищу.'); }
+    catch (reportError) { console.error('Не удалось сообщить об ошибке чтения истории:', reportError); }
+    return false;
+  }).finally(() => {
+    historyRestorePending = false;
+    updateHistoryButtons();
+    scheduleHistorySpill();
+  });
+}
+
 const undo = () => {
   if (documentRecoveryRequired) { showOperationError('Документ требует восстановления. Сохраните доступную версию проекта и перезагрузите редактор.'); return; }
   if (savingProject || hasActiveDocumentGesture() || state.historyIndex <= 0) return;
   if (state.textField && rasterizeTextField(state.textField, true) === false) return;
-  const targetIndex = state.historyIndex - 1;
-  const targetEntry = state.history[targetIndex];
-  if (targetEntry) restoreSnapshot(targetEntry, targetIndex);
+  const sourceIndex = state.historyIndex;
+  const targetIndex = sourceIndex - 1;
+  return restoreHistoryEntry(state.history[targetIndex], targetIndex, sourceIndex);
 };
 
 const redo = () => {
   if (documentRecoveryRequired) { showOperationError('Документ требует восстановления. Сохраните доступную версию проекта и перезагрузите редактор.'); return; }
   if (savingProject || hasActiveDocumentGesture() || state.historyIndex >= state.history.length - 1) return;
   if (state.textField && rasterizeTextField(state.textField, true) === false) return;
-  const targetIndex = state.historyIndex + 1;
-  const targetEntry = state.history[targetIndex];
-  if (targetEntry) restoreSnapshot(targetEntry, targetIndex);
+  const sourceIndex = state.historyIndex;
+  const targetIndex = sourceIndex + 1;
+  return restoreHistoryEntry(state.history[targetIndex], targetIndex, sourceIndex);
 };
 
 function removeTextFieldDOM() {

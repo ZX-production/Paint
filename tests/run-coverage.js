@@ -36,10 +36,13 @@ async function main() {
     PAINT_TEST_COVERAGE: '1',
     PAINT_TEST_ORDER: 'shuffle',
     PAINT_TEST_SEED: seed,
+    // Coverage should measure each scenario from a clean application state;
+    // the regular browser suite still exercises shuffled shared-state order.
+    PAINT_TEST_ISOLATION: 'each',
   };
 
   fs.rmSync(paths.directory, { recursive: true, force: true });
-  process.stdout.write(`Coverage run uses Chromium V8 Precise Coverage; browser order seed: ${seed}; child timeout: ${timeoutMs} ms.\n`);
+  process.stdout.write(`Coverage run uses Chromium V8 Precise Coverage; browser order seed: ${seed}; scenario isolation: each; child timeout: ${timeoutMs} ms.\n`);
 
   for (let index = 1; index <= shardCount; index++) {
     await run(`browser coverage shard ${index}/${shardCount}`, [

@@ -94,8 +94,14 @@ test('child process runner terminates a stalled process tree at its watchdog dea
   assert.match(result.stderr, /exceeded its 60 ms timeout/);
   const grandchildPid = Number(result.stdout);
   assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 0);
-  if (fs.existsSync(`/proc/${grandchildPid}/stat`)) {
-    const stat = fs.readFileSync(`/proc/${grandchildPid}/stat`, 'utf8');
+  let stat = null;
+  try {
+    stat = fs.readFileSync(`/proc/${grandchildPid}/stat`, 'utf8');
+  } catch (error) {
+    // The process may exit completely between the watchdog check and this read.
+    if (error.code !== 'ENOENT') throw error;
+  }
+  if (stat) {
     const state = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0];
     assert.ok(state === 'Z' || state === 'X', `The watchdog left a live Chromium descendant process ${grandchildPid}.`);
   }

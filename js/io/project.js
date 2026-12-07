@@ -1221,6 +1221,9 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
   const reportProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
   reportProgress('Чтение структуры проекта…', null);
   assertDocumentLoadToken(loadToken);
+  if (file.size > DocumentResourceLimits.maxProjectFileBytes) {
+    throw DocumentResourceLimits.createResourceLimitError('Файл проекта превышает допустимый размер 1 ГиБ.');
+  }
   if (file.size < 8) throw new Error('Файл проекта слишком короткий.');
   const magic = new Uint8Array(await file.slice(0, 4).arrayBuffer());
   assertDocumentLoadToken(loadToken);
@@ -1269,6 +1272,9 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
   } else {
     throw new Error('Неизвестный формат проекта.');
   }
+  if (metadataBlob.size > DocumentResourceLimits.maxProjectMetadataBytes) {
+    throw DocumentResourceLimits.createResourceLimitError('Метаданные проекта превышают допустимый размер 64 МиБ.');
+  }
   let rootMetadataBytesRead = 0;
   const meta = await parseProjectMetadata(metadataBlob, loadToken, null, {
     mode: 'root',
@@ -1289,7 +1295,14 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
       (Object.hasOwn(meta, 'settings') && (!meta.settings || typeof meta.settings !== 'object' || Array.isArray(meta.settings)))) {
     throw new Error('Некорректные метаданные проекта.');
   }
+  DocumentResourceLimits.assertDocumentDimensions(meta.width, meta.height);
+  if (meta.layerCount > DocumentResourceLimits.maxDocumentLayers) {
+    throw DocumentResourceLimits.createResourceLimitError(
+      `Проект содержит больше ${DocumentResourceLimits.maxDocumentLayers.toLocaleString('ru-RU')} слоёв.`,
+    );
+  }
   const decodedLayers = [];
+  const projectImportBudget = DocumentResourceLimits.createProjectImportBudget();
   const payloadStartOffset = offset;
   const payloadBytesTotal = Math.max(0, payloadEnd - payloadStartOffset);
   let layerMetadataBytesRead = 0;
@@ -1370,6 +1383,7 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
           (hasSolidColor ? tileInfo.bytes !== 0 : tileInfo.bytes < 1)) {
         throw new Error('Некорректные координаты или размеры тайла.');
       }
+      projectImportBudget.addTile(tileInfo.width, tileInfo.height, !hasSolidColor);
       item._seenTiles.add(key);
       const surface = item._surface;
       if (hasSolidColor) {
@@ -1450,6 +1464,7 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
       offset += item.bytes;
       const pngDimensions = await readPngDimensions(pngBlob);
       if (pngDimensions.width !== root.width || pngDimensions.height !== root.height) throw new Error('Размер PNG слоя не соответствует размерам документа.');
+      projectImportBudget.addLegacyLayer(pngDimensions.width, pngDimensions.height);
       assertDocumentLoadToken(loadToken);
       const bitmap = await decodeImageBlob(pngBlob, loadToken?.signal);
       try {

@@ -1219,6 +1219,105 @@ function assertImageSourceProbeActive(signal) {
   if (signal?.aborted) throw signal.reason || createDocumentLoadCancelledError();
 }
 
+function imageProbeUint16LE(bytes, offset) {
+  return bytes[offset] | (bytes[offset + 1] << 8);
+}
+
+function imageProbeUint24LE(bytes, offset) {
+  return bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
+}
+
+function jpegImageDimensions(bytes) {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  const startOfFrameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  let offset = 2;
+  while (offset + 4 <= bytes.length) {
+    if (bytes[offset] !== 0xff) { offset++; continue; }
+    while (bytes[offset] === 0xff) offset++;
+    if (offset >= bytes.length) return null;
+    const marker = bytes[offset++];
+    if (marker === 0xd9 || marker === 0xda) return null;
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 2 > bytes.length) return null;
+    const segmentLength = (bytes[offset] << 8) | bytes[offset + 1];
+    if (segmentLength < 2 || offset + segmentLength > bytes.length) return null;
+    if (startOfFrameMarkers.has(marker)) {
+      if (segmentLength < 7) return null;
+      return { width: (bytes[offset + 5] << 8) | bytes[offset + 6], height: (bytes[offset + 3] << 8) | bytes[offset + 4] };
+    }
+    offset += segmentLength;
+  }
+  return null;
+}
+
+async function readRasterImageDimensions(file, signature, signal = null) {
+  assertImageSourceProbeActive(signal);
+  const startsWith = values => values.every((value, index) => signature[index] === value);
+  if (startsWith([0x89, 0x50, 0x4e, 0x47])) {
+    if (file.size < 24) return null;
+    const header = new Uint8Array(await file.slice(0, 24).arrayBuffer());
+    assertImageSourceProbeActive(signal);
+    if (header.length !== 24 || ![137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => header[index] === value) ||
+        readUint32BigEndian(header, 8) !== 13 || String.fromCharCode(...header.subarray(12, 16)) !== 'IHDR') {
+      throw new Error('Повреждён заголовок PNG.');
+    }
+    return { width: readUint32BigEndian(header, 16), height: readUint32BigEndian(header, 20) };
+  }
+  if (startsWith([0x42, 0x4d])) {
+    const header = new Uint8Array(await file.slice(0, 26).arrayBuffer());
+    assertImageSourceProbeActive(signal);
+    if (header.length !== 26) return null;
+    const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
+    return { width: view.getInt32(18, true), height: Math.abs(view.getInt32(22, true)) };
+  }
+  if (startsWith([0x47, 0x49, 0x46, 0x38])) {
+    const header = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+    assertImageSourceProbeActive(signal);
+    if (header.length !== 10 || header[5] !== 0x61) return null;
+    return { width: imageProbeUint16LE(header, 6), height: imageProbeUint16LE(header, 8) };
+  }
+  if (startsWith([0x52, 0x49, 0x46, 0x46])) {
+    const header = new Uint8Array(await file.slice(0, 30).arrayBuffer());
+    assertImageSourceProbeActive(signal);
+    if (header.length < 20 || String.fromCharCode(...header.subarray(8, 12)) !== 'WEBP') return null;
+    const chunkType = String.fromCharCode(...header.subarray(12, 16));
+    if (chunkType === 'VP8X' && header.length >= 30) {
+      return { width: imageProbeUint24LE(header, 24) + 1, height: imageProbeUint24LE(header, 27) + 1 };
+    }
+    if (chunkType === 'VP8L' && header.length >= 25 && header[20] === 0x2f) {
+      const bits = header[21] | (header[22] << 8) | (header[23] << 16) | (header[24] << 24);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+    }
+    if (chunkType === 'VP8 ' && header.length >= 30 && header[23] === 0x9d && header[24] === 0x01 && header[25] === 0x2a) {
+      return { width: imageProbeUint16LE(header, 26) & 0x3fff, height: imageProbeUint16LE(header, 28) & 0x3fff };
+    }
+    return null;
+  }
+  if (startsWith([0xff, 0xd8])) {
+    const header = new Uint8Array(await file.slice(0, Math.min(file.size, 4 * 1024 * 1024)).arrayBuffer());
+    assertImageSourceProbeActive(signal);
+    const dimensions = jpegImageDimensions(header);
+    if (!dimensions) throw new Error('Не удалось безопасно определить размеры JPEG до декодирования.');
+    return dimensions;
+  }
+  if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) {
+    const prefix = await file.slice(0, Math.min(file.size, 65536)).text();
+    assertImageSourceProbeActive(signal);
+    const svgTag = prefix.match(/<svg\b[^>]*>/i)?.[0];
+    if (!svgTag) throw new Error('Не удалось безопасно определить размеры SVG до декодирования.');
+    const widthMatch = svgTag.match(/\bwidth\s*=\s*['"]\s*([\d.]+)\s*(?:px)?\s*['"]/i);
+    const heightMatch = svgTag.match(/\bheight\s*=\s*['"]\s*([\d.]+)\s*(?:px)?\s*['"]/i);
+    const viewBoxMatch = svgTag.match(/\bviewBox\s*=\s*['"]\s*[-+\d.eE]+[ ,]+[-+\d.eE]+[ ,]+([\d.eE+-]+)[ ,]+([\d.eE+-]+)\s*['"]/i);
+    const viewWidth = viewBoxMatch ? Math.ceil(Number(viewBoxMatch[1])) : 300;
+    const viewHeight = viewBoxMatch ? Math.ceil(Number(viewBoxMatch[2])) : 150;
+    return {
+      width: widthMatch ? Math.ceil(Number(widthMatch[1])) : viewWidth,
+      height: heightMatch ? Math.ceil(Number(heightMatch[1])) : viewHeight,
+    };
+  }
+  return null;
+}
+
 async function isOpaquePngFile(file, signal = null) {
   assertImageSourceProbeActive(signal);
   if (file.size < 29) return false;
@@ -1292,6 +1391,7 @@ async function isKnownOpaqueRasterSource(file, signature, signal = null) {
 }
 
 async function importRasterSourceToLayerSurface(source, width, height, loadToken, opaqueSource = false, onProgress = null) {
+  DocumentResourceLimits.assertRasterDimensions(width, height);
   const surface = createLayerSurface(width, height);
   const columns = Math.ceil(width / LAYER_TILE_SIZE);
   const rows = Math.ceil(height / LAYER_TILE_SIZE);
@@ -1379,6 +1479,9 @@ function imageOpenErrorMessage(error, stage) {
   if (error?.code === 'IMAGE_OPEN_ROLLBACK_FAILED') {
     return 'Не удалось полностью восстановить предыдущий документ после ошибки открытия изображения. Требуется восстановление документа; не продолжайте редактирование до восстановления.';
   }
+  if (error?.code === 'RESOURCE_LIMIT_EXCEEDED') {
+    return `Не удалось открыть изображение: ${error.message} Предыдущий документ не изменён.`;
+  }
   if (isCanvasMemoryPressureError(error)) {
     return 'Не удалось открыть изображение: браузеру не хватило памяти или графических ресурсов. Предыдущий документ не изменён.';
   }
@@ -1459,6 +1562,11 @@ $('#fileOpen').addEventListener('change', async e => {
       operation.rejectCancellation?.(loadToken.signal.reason || createDocumentLoadCancelledError());
     };
     loadToken.signal?.addEventListener('abort', cancelImageOpen, { once: true });
+    if (sourceFile.size > DocumentResourceLimits.maxRasterFileBytes) {
+      throw DocumentResourceLimits.createResourceLimitError('Файл изображения превышает допустимый размер 256 МиБ.');
+    }
+    const rasterDimensions = await readRasterImageDimensions(sourceFile, fileSignature, loadToken.signal);
+    if (rasterDimensions) DocumentResourceLimits.assertRasterDimensions(rasterDimensions.width, rasterDimensions.height);
     const opaqueSource = await Promise.race([
       isKnownOpaqueRasterSource(sourceFile, fileSignature, loadToken.signal),
       cancellationPromise,
@@ -1477,6 +1585,7 @@ $('#fileOpen').addEventListener('change', async e => {
     const w = image.naturalWidth || image.width;
     const h = image.naturalHeight || image.height;
     if (!w || !h) throw new Error('Изображение имеет некорректные размеры.');
+    DocumentResourceLimits.assertRasterDimensions(w, h);
     stage = 'import';
     updateDocumentLoadingUi(loadToken, 'Импорт изображения…', 0);
     const surface = await importRasterSourceToLayerSurface(image, w, h, loadToken, opaqueSource, (processed, total) => {

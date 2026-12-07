@@ -741,13 +741,18 @@
       "purpose": "Сериализация проекта SFP6 с CRC32, потоковая запись через File System Access API, потоковый разбор метаданных и обратная совместимость с SFP1–SFP5.",
       "unit": [
         "tests/unit/project-serializer.test.js",
-        "tests/unit/project-writer.test.js"
+        "tests/unit/project-writer.test.js",
+        "tests/unit/resource-limits.test.js"
       ],
       "integration": [
         "tests/integration/browser.test.js",
         "tests/integration/opfs-exclusive.test.js"
       ],
       "scenarios": [
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "project import rejects oversized dimensions and layer counts before replacing the current document"
+        },
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "native project save and reopen preserve dimensions, layers, settings and actual pixels"
@@ -842,6 +847,10 @@
         "tests/integration/canvas-compat.test.js"
       ],
       "scenarios": [
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "oversized PNG dimensions are rejected before creating an object URL or decoding an image"
+        },
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "raster image import populates sparse tiles incrementally and omits transparent tiles"
@@ -969,6 +978,10 @@
       "scenarios": [
         {
           "file": "tests/integration/browser/layer-management.cases.js",
+          "name": "the add-layer action is disabled at the documented layer resource limit"
+        },
+        {
+          "file": "tests/integration/browser/layer-management.cases.js",
           "name": "virtualized layer list keeps keyboard navigation when a focused row scrolls out of the rendered range"
         },
         {
@@ -1014,6 +1027,10 @@
         "tests/integration/browser.test.js"
       ],
       "scenarios": [
+        {
+          "file": "tests/integration/browser/new-canvas.cases.js",
+          "name": "new canvas dimensions stop at the documented resource limit without replacing the document"
+        },
         {
           "file": "tests/integration/browser/new-canvas.cases.js",
           "name": "the confirmation double-click cannot start a brush gesture on the new canvas"

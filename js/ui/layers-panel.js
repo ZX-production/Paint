@@ -265,12 +265,16 @@ function syncLayerActionAvailability() {
   const lockState = layerActionLockState();
   for (const button of document.querySelectorAll('#layersPanel [data-lp]')) {
     const action = button.dataset.lp;
-    const reason = lockState.reason || (action === 'stack' && visibleCount < 2
-      ? 'Для объединения требуется не менее двух видимых слоёв.'
-      : action === 'remove' && layerCount <= 1
-        ? 'Нельзя удалить последний слой документа.'
-        : '');
-    const disabled = Boolean(lockState.locked || (action === 'stack' && visibleCount < 2) || (action === 'remove' && layerCount <= 1));
+    const reason = lockState.reason || (action === 'add' && layerCount >= DocumentResourceLimits.maxDocumentLayers
+      ? `Достигнут предел в ${DocumentResourceLimits.maxDocumentLayers.toLocaleString('ru-RU')} слоёв.`
+      : action === 'stack' && visibleCount < 2
+        ? 'Для объединения требуется не менее двух видимых слоёв.'
+        : action === 'remove' && layerCount <= 1
+          ? 'Нельзя удалить последний слой документа.'
+          : '');
+    const disabled = Boolean(lockState.locked ||
+      (action === 'add' && layerCount >= DocumentResourceLimits.maxDocumentLayers) ||
+      (action === 'stack' && visibleCount < 2) || (action === 'remove' && layerCount <= 1));
     button.classList.toggle('disabled', disabled);
     button.disabled = disabled;
     button.setAttribute('aria-disabled', String(disabled));
@@ -696,6 +700,7 @@ function layerAction(a) {
   syncLayerActionAvailability();
   if (documentRecoveryRequired || savingProject || hasActiveDocumentGesture()) return;
   if (!['add', 'stack', 'remove'].includes(a)) return;
+  if (a === 'add' && state.layers.length >= DocumentResourceLimits.maxDocumentLayers) return;
   if (a === 'stack' && getVisibleLayerCountForActions() < 2) return;
   if (a === 'remove' && state.layers.length <= 1) return;
   if (state.textField) {

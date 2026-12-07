@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 196. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 22.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 200. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 23.
 
 ## Рисование кистью и обработка штрихов
 
@@ -253,10 +253,11 @@ Flood fill, выбор связных областей, отмена длите�
 
 Сериализация проекта SFP6 с CRC32, потоковая запись через File System Access API, потоковый разбор метаданных и обратная совместимость с SFP1–SFP5.
 
-**Unit:** `tests/unit/project-serializer.test.js`, `tests/unit/project-writer.test.js`
+**Unit:** `tests/unit/project-serializer.test.js`, `tests/unit/project-writer.test.js`, `tests/unit/resource-limits.test.js`
 **Integration:** `tests/integration/browser.test.js`, `tests/integration/opfs-exclusive.test.js`
 
 **Проверяемые браузерные сценарии:**
+- `tests/integration/browser/project-io.cases.js` — project import rejects oversized dimensions and layer counts before replacing the current document
 - `tests/integration/browser/project-io.cases.js` — native project save and reopen preserve dimensions, layers, settings and actual pixels
 - `tests/integration/browser/project-io.cases.js` — project export locks new edits until completion and releases the lock after errors
 - `tests/integration/browser/project-io.cases.js` — legacy SFP1 and SFP2 projects are imported into sparse layer surfaces
@@ -286,6 +287,7 @@ Flood fill, выбор связных областей, отмена длите�
 **Integration:** `tests/integration/browser.test.js`, `tests/integration/canvas-compat.test.js`
 
 **Проверяемые браузерные сценарии:**
+- `tests/integration/browser/project-io.cases.js` — oversized PNG dimensions are rejected before creating an object URL or decoding an image
 - `tests/integration/browser/project-io.cases.js` — raster image import populates sparse tiles incrementally and omits transparent tiles
 - `tests/integration/browser/sparse-rendering.cases.js` — PNG export uses native CompressionStream and preserves exact pixels
 - `tests/integration/browser/editing-tools.cases.js` — PNG export yields during large layer and tile passes and keeps exact row pixels
@@ -335,6 +337,7 @@ Flood fill, выбор связных областей, отмена длите�
 **Integration:** `tests/integration/browser.test.js`
 
 **Проверяемые браузерные сценарии:**
+- `tests/integration/browser/layer-management.cases.js` — the add-layer action is disabled at the documented layer resource limit
 - `tests/integration/browser/layer-management.cases.js` — virtualized layer list keeps keyboard navigation when a focused row scrolls out of the rendered range
 - `tests/integration/browser/layer-management.cases.js` — virtualized layer rows expose their position and rename input has an accessible name
 - `tests/integration/browser/layer-management.cases.js` — clicking an active layer does not create or roll back a document mutation
@@ -353,6 +356,7 @@ Flood fill, выбор связных областей, отмена длите�
 **Integration:** `tests/integration/browser.test.js`
 
 **Проверяемые браузерные сценарии:**
+- `tests/integration/browser/new-canvas.cases.js` — new canvas dimensions stop at the documented resource limit without replacing the document
 - `tests/integration/browser/new-canvas.cases.js` — the confirmation double-click cannot start a brush gesture on the new canvas
 - `tests/integration/browser/new-canvas.cases.js` — holding Enter through canvas creation cannot reactivate the new-canvas command
 - `tests/integration/browser/new-canvas.cases.js` — pasting a prefixed eight-digit RGBA value into canvas setup preserves all eight digits

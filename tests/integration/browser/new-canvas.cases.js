@@ -5,6 +5,28 @@ const assert = require('node:assert/strict');
 module.exports = [
   {
     freshPage: true,
+    name: 'new canvas dimensions stop at the documented resource limit without replacing the document',
+    run: async browser => {
+      const result = await browser.evaluate(`(() => {
+        initCanvas(9, 7, '123456FF');
+        const before = { layers: state.layers, width: state.canvasW, height: state.canvasH };
+        let directError = null;
+        try { initCanvas(DocumentResourceLimits.maxDocumentDimension + 1, 1, '000000FF'); }
+        catch (error) { directError = { code: error.code, message: error.message }; }
+        const width = document.querySelector('#confW');
+        width.value = String(DocumentResourceLimits.maxDocumentDimension + 1);
+        width.dispatchEvent(new Event('input', { bubbles: true }));
+        return { directError, invalid: width.validity.customError && width.getAttribute('aria-invalid') === 'true', maximum: width.max,
+          unchanged: state.layers === before.layers && state.canvasW === before.width && state.canvasH === before.height };
+      })()`);
+      assert.equal(result.directError?.code, 'RESOURCE_LIMIT_EXCEEDED');
+      assert.match(result.directError.message, /1 000 000/);
+      assert.equal(result.invalid, true); assert.equal(result.maximum, '1000000'); assert.equal(result.unchanged, true);
+    },
+  },
+
+  {
+    freshPage: true,
     name: 'the confirmation double-click cannot start a brush gesture on the new canvas',
     run: async browser => {
       await browser.evaluate(`(() => {

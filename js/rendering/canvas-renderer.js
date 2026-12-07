@@ -2,9 +2,7 @@
 
 function initCanvas(w, h, hex) {
   if (savingProject || documentRecoveryRequired || hasActiveDocumentGesture()) throw new Error('Нельзя заменить документ во время текущей операции.');
-  if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w < 1 || h < 1) {
-    throw new Error('Размеры холста должны быть положительными целыми числами.');
-  }
+  DocumentResourceLimits.assertDocumentDimensions(w, h);
   const c = createLayerSurface(w, h);
   c.setBaseColor(hexRgba(hex), false);
   const nextLayers = [{ name: 'Layer 1', visible: true, canvas: c }];

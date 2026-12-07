@@ -4,7 +4,10 @@
   const writerApi = typeof module === 'object' && module && module.exports
     ? require('./project-writer.js')
     : root?.ProjectOutputWriter;
-  const api = factory(writerApi);
+  const resourceLimitsApi = typeof module === 'object' && module && module.exports
+    ? require('../document/resource-limits.js')
+    : root?.DocumentResourceLimits;
+  const api = factory(writerApi, resourceLimitsApi);
   if (typeof module === 'object' && module && module.exports) module.exports = api;
   if (root) {
     Object.defineProperty(root, 'ProjectSerializer', {
@@ -14,7 +17,7 @@
       writable: false,
     });
   }
-})(typeof globalThis === 'object' ? globalThis : this, function createProjectSerializerApi(ProjectOutputWriter) {
+})(typeof globalThis === 'object' ? globalThis : this, function createProjectSerializerApi(ProjectOutputWriter, DocumentResourceLimits) {
   const METADATA_CHUNK_CODE_UNITS = 65536;
   const preparedProjects = new WeakMap();
 
@@ -61,6 +64,13 @@
         project.activeLayerIndex < 0 || project.layers.length < 1 || project.activeLayerIndex >= project.layers.length) {
       throw new RangeError('Параметры документа содержат недопустимые значения.');
     }
+    DocumentResourceLimits.assertDocumentDimensions(project.width, project.height);
+    if (project.layers.length > DocumentResourceLimits.maxDocumentLayers) {
+      throw DocumentResourceLimits.createResourceLimitError(
+        `Документ не может содержать больше ${DocumentResourceLimits.maxDocumentLayers.toLocaleString('ru-RU')} слоёв.`,
+      );
+    }
+    const importBudget = DocumentResourceLimits.createProjectImportBudget();
     if (!project.settings || typeof project.settings !== 'object' || Array.isArray(project.settings)) {
       throw new TypeError('Настройки документа должны быть объектом.');
     }
@@ -104,6 +114,7 @@
         if (tile.solidColor !== null && tile.solidColor !== undefined && !isRgbaColor(tile.solidColor)) {
           throw new TypeError('Сплошной цвет тайла должен быть корректным цветом RGBA.');
         }
+        importBudget.addTile(tile.width, tile.height, tile.solidColor === null || tile.solidColor === undefined);
         yield 1;
       }
     }

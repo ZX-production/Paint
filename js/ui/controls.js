@@ -316,8 +316,10 @@ function setCanvasSetupValidity(input, message = '') {
 
 function updateCanvasDimensionValidity(input, label) {
   const value = Number(input.value);
-  const valid = input.value.trim() !== '' && Number.isSafeInteger(value) && value >= 1;
-  setCanvasSetupValidity(input, valid ? '' : `${label} должна быть целым числом не меньше 1.`);
+  const valid = input.value.trim() !== '' && Number.isSafeInteger(value) &&
+    value >= 1 && value <= DocumentResourceLimits.maxDocumentDimension;
+  setCanvasSetupValidity(input, valid ? '' :
+    `${label} должна быть целым числом от 1 до ${DocumentResourceLimits.maxDocumentDimension.toLocaleString('ru-RU')}.`);
   return valid;
 }
 

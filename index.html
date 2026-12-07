@@ -116,8 +116,8 @@
 
 <div id="canvasSetupBackdrop"></div>
 <div id="canvasSetupPanel" role="dialog" aria-modal="true" aria-label="Создание холста" aria-hidden="true" tabindex="-1">
-  <input class="field" type="number" id="confW" aria-label="Ширина холста в пикселях" placeholder="Ширина" value="1890" min="1" step="1" required inputmode="numeric">
-  <input class="field" type="number" id="confH" aria-label="Высота холста в пикселях" placeholder="Высота" value="945" min="1" step="1" required inputmode="numeric">
+  <input class="field" type="number" id="confW" aria-label="Ширина холста в пикселях" placeholder="Ширина" value="1890" min="1" max="1000000" step="1" required inputmode="numeric">
+  <input class="field" type="number" id="confH" aria-label="Высота холста в пикселях" placeholder="Высота" value="945" min="1" max="1000000" step="1" required inputmode="numeric">
   <input class="field" type="text" id="confColor" aria-label="Цвет фона в формате RGBA" placeholder="Цвет RGBA" value="000000FF">
   <div class="confirmRow">
     <button id="confClose" type="button" aria-label="Отменить создание холста"><span class="material-symbols-outlined" data-icon="close" aria-hidden="true">close</span></button>
@@ -135,6 +135,7 @@
 <div id="tfLayer"></div>
 <input type="file" id="fileOpen" accept="image/*,.paint,.sfp,application/x-single-file-paint" style="display:none">
 
+<script src="./js/document/resource-limits.js"></script>
 <script src="./js/ui/accessibility.js"></script>
 <script src="./js/document/selection-mask.js"></script>
 <script src="./js/tools/font-catalog.js"></script>

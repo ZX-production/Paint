@@ -5,6 +5,31 @@ const assert = require('node:assert/strict');
 module.exports = [
   {
     freshPage: true,
+    name: 'the add-layer action is disabled at the documented layer resource limit',
+    run: async browser => {
+      const result = await browser.evaluate(`(() => {
+        const original = state.layers;
+        const template = original[0];
+        state.layers = Array.from({ length: DocumentResourceLimits.maxDocumentLayers }, (_, index) => ({
+          ...template, name: 'Layer ' + (index + 1), canvas: template.canvas,
+        }));
+        updateLayerList();
+        const add = document.querySelector('#layersPanel [data-lp="add"]');
+        const disabled = add.disabled;
+        const description = add.getAttribute('aria-description');
+        layerAction('add');
+        const count = state.layers.length;
+        state.layers = original;
+        updateLayerList();
+        return { disabled, description, count, restored: state.layers.length };
+      })()`);
+      assert.equal(result.disabled, true); assert.match(result.description || '', /512/);
+      assert.equal(result.count, 512); assert.equal(result.restored, 1);
+    },
+  },
+
+  {
+    freshPage: true,
     name: 'virtualized layer list keeps keyboard navigation when a focused row scrolls out of the rendered range',
     run: async browser => {
       const isOpen = await browser.evaluate(`document.querySelector('#layersPanel').classList.contains('open')`);

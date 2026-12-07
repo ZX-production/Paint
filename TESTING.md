@@ -101,3 +101,8 @@ The check verifies that all browser case modules are imported and represented in
 The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 22, 24 and 26. The full browser suite runs on Linux / Node 26, with an additional real-file-protocol Chromium smoke test on Windows / Node 26. Coverage uses Linux / Node 26 and the current stable Chrome for Testing; installed Chromium versions are printed in the job logs. Push-triggered CI is limited to `main`; pull requests targeting `main` run their own checks without an additional feature-branch push run. Each CI attempt gets a unique recorded shuffle seed so scheduled runs explore different orders while remaining reproducible.
 
 GitHub Actions dependencies are pinned to full commit SHAs. Dependabot checks for action updates weekly; review its update pull requests rather than following moving tags.
+
+
+## Resource limits
+
+Import and document-size budgets are documented in [RESOURCE-LIMITS.md](RESOURCE-LIMITS.md). Shared limits are enforced by canvas creation, layer actions, project serialization/import and raster-image import. Unit tests cover the budget counters; Chromium integration tests verify rejection before image decoding or document replacement.

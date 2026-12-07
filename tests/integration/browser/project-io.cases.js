@@ -78,6 +78,49 @@ function makeBmpFixture({ bitsPerPixel, compression = 0, dibSize = 40 }) {
 
 module.exports = [
   {
+    freshPage: true,
+    name: 'project import rejects oversized dimensions and layer counts before replacing the current document',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        initCanvas(7, 5, '345678FF');
+        const originalLayers = state.layers;
+        const originalCanvas = state.layers[0].canvas;
+        const buildFile = metadata => {
+          const bytes = new TextEncoder().encode(JSON.stringify(metadata));
+          const footer = new Uint8Array(12);
+          new DataView(footer.buffer).setBigUint64(0, BigInt(bytes.length), true);
+          footer.set([0x53, 0x46, 0x54, 0x35], 8);
+          return new File([new Uint8Array([0x53, 0x46, 0x50, 0x35]), bytes, footer], 'resource-limit.paint');
+        };
+        const base = {
+          format: 'SingleFilePaint', version: 5, width: 1, height: 1, activeLayerIndex: 0, tileSize: LAYER_TILE_SIZE,
+          layers: [{ name: 'Layer', visible: true, baseColor: null, tiles: [] }],
+        };
+        const cases = [
+          { name: 'dimension', metadata: { ...base, width: DocumentResourceLimits.maxDocumentDimension + 1 } },
+          { name: 'layers', metadata: { ...base, layers: Array.from({ length: DocumentResourceLimits.maxDocumentLayers + 1 }, (_, index) => ({
+            name: 'Layer ' + (index + 1), visible: true, baseColor: null, tiles: [],
+          })) } },
+        ];
+        const results = [];
+        for (const item of cases) {
+          let error = null;
+          try { await openProjectFile(buildFile(item.metadata)); } catch (caught) { error = caught; }
+          results.push({ name: item.name, rejected: error?.code === 'RESOURCE_LIMIT_EXCEEDED', message: error?.message || '',
+            unchanged: state.layers === originalLayers && state.layers[0].canvas === originalCanvas && state.canvasW === 7 && state.canvasH === 5 });
+        }
+        return results;
+      })()`);
+      assert.equal(result.length, 2);
+      for (const item of result) {
+        assert.equal(item.rejected, true);
+        assert.equal(item.unchanged, true);
+        assert.match(item.message, /лимит|предел/i);
+      }
+    },
+  },
+
+  {
     name: 'PNG opacity probing matches decoded alpha for RGB, grayscale, indexed and RGBA files',
     freshPage: true,
     run: async browser => {
@@ -4774,4 +4817,41 @@ module.exports = [
     },
   },
 
+  {
+    freshPage: true,
+    name: 'oversized PNG dimensions are rejected before creating an object URL or decoding an image',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        initCanvas(5, 4, 'abcdefFF');
+        const originalLayers = state.layers;
+        const header = new Uint8Array(24);
+        header.set([137, 80, 78, 71, 13, 10, 26, 10]);
+        const view = new DataView(header.buffer);
+        view.setUint32(8, 13, false); header.set([73, 72, 68, 82], 12);
+        view.setUint32(16, 100000, false); view.setUint32(20, 100000, false);
+        const file = new File([header], 'oversized.png', { type: 'image/png' });
+        const input = document.querySelector('#fileOpen');
+        const transfer = new DataTransfer(); transfer.items.add(file); input.files = transfer.files;
+        const originalCreateObjectURL = URL.createObjectURL;
+        const originalDecode = HTMLImageElement.prototype.decode;
+        const originalError = showOperationError;
+        let objectUrlCalls = 0, decodeCalls = 0; const errors = [];
+        URL.createObjectURL = (...args) => { objectUrlCalls++; return originalCreateObjectURL(...args); };
+        HTMLImageElement.prototype.decode = async function() { decodeCalls++; return originalDecode.call(this); };
+        showOperationError = message => errors.push(message);
+        try {
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          const started = performance.now();
+          while (documentLoadingUiActive) {
+            if (performance.now() - started > 5000) throw new Error('Oversized image rejection did not finish.');
+            await new Promise(resolve => setTimeout(resolve, 0));
+          }
+        } finally { URL.createObjectURL = originalCreateObjectURL; HTMLImageElement.prototype.decode = originalDecode; showOperationError = originalError; }
+        return { objectUrlCalls, decodeCalls, errors, inputFiles: input.files.length, unchanged: state.layers === originalLayers && state.canvasW === 5 && state.canvasH === 4 };
+      })()`);
+      assert.equal(result.objectUrlCalls, 0); assert.equal(result.decodeCalls, 0);
+      assert.equal(result.inputFiles, 0); assert.equal(result.unchanged, true);
+      assert.equal(result.errors.length, 1); assert.match(result.errors[0], /лимит импорта/i);
+    },
+  },
 ];

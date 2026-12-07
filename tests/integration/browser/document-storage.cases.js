@@ -940,6 +940,7 @@ module.exports = [
         context.fillRect(10, 10, 1, 1);
         const after = layer.canvas.tileEntries().map(tile => !!tile.solidColor);
         setTool('wand');
+        state.sensitivity = 0;
         const success = await doWandAsync(0, 0, true);
         return {
           before,

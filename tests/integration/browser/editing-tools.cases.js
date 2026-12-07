@@ -5410,8 +5410,6 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     run: async browser => {
       const result = await browser.evaluate(`(() => {
         initCanvas(40, 30, '00000000');
-        state.gridEnabled = false;
-        state.gridSize = 1;
         state.view = { x: 20, y: 20, scale: 1 };
         state.tool = 'arrow';
         const canvas = createLayerSurface(10, 10);
@@ -5440,6 +5438,8 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
     run: async browser => {
       const result = await browser.evaluate(`(() => {
         initCanvas(40, 30, '00000000');
+        state.gridEnabled = false;
+        state.gridSize = 1;
         state.view = { x: 20, y: 20, scale: 1 };
         state.tool = 'arrow';
         const canvas = createLayerSurface(8, 8);

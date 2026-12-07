@@ -189,7 +189,7 @@ test('coverage ratchet rejects missing baseline modules and requires new modules
   const { createCoverageBaseline, compareCoverage } = await baselineModule;
   const baseline = createCoverageBaseline(baselineSummary([['js/core.js', 90], ['js/io.js', 70]]));
 
-  const missing = compareCoverage(baselineSummary(90, [['js/core.js', 90]]), baseline);
+  const missing = compareCoverage(baselineSummary([['js/core.js', 90]]), baseline);
   assert.equal(missing.passed, false);
   assert.deepEqual(missing.missingModules, ['js/io.js']);
   assert.ok(missing.regressions.some(message => message.includes('js/io.js') && message.includes('missing from the current coverage report')));
@@ -210,24 +210,24 @@ test('coverage ratchet rejects missing baseline modules and requires new modules
   assert.ok(addedAboveFloor.regressions.some(message => message.includes('baseline has not been updated')));
 
   const refreshed = createCoverageBaseline(
-    baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70], ['js/new.js', 55]]),
+    baselineSummary([['js/core.js', 90], ['js/io.js', 70], ['js/new.js', 55]]),
   );
   assert.equal(compareCoverage(
-    baselineSummary(80, [['js/core.js', 90], ['js/io.js', 70], ['js/new.js', 55]]),
+    baselineSummary([['js/core.js', 90], ['js/io.js', 70], ['js/new.js', 55]]),
     refreshed,
   ).passed, true);
 });
 
 test('coverage validation rejects duplicate, unsafe and inconsistent module manifests', async () => {
   const { compareCoverage, createCoverageBaseline } = await baselineModule;
-  const baseline = createCoverageBaseline(baselineSummary(80, [['js/core.js', 90]]));
+  const baseline = createCoverageBaseline(baselineSummary([['js/core.js', 90]]));
 
   assert.throws(
-    () => createCoverageBaseline(baselineSummary(80, [['js/core.js', 90], ['js/core.js', 90]])),
+    () => createCoverageBaseline(baselineSummary([['js/core.js', 90], ['js/core.js', 90]])),
     /invalid or duplicate application module entry/,
   );
   assert.throws(
-    () => createCoverageBaseline(baselineSummary(80, [['js/..\\outside.js', 90]])),
+    () => createCoverageBaseline(baselineSummary([['js/..\\outside.js', 90]])),
     /invalid or duplicate application module entry/,
   );
   const inconsistent = baselineSummary([['js/core.js', 90]]);
@@ -245,7 +245,7 @@ test('coverage validation rejects duplicate, unsafe and inconsistent module mani
 
 test('coverage ratchet validates tolerance and rejects malformed baselines', async () => {
   const { compareCoverage, createCoverageBaseline } = await baselineModule;
-  assert.throws(() => compareCoverage(baselineSummary(80, []), { version: 1, totals: {}, modules: [] }), /not a valid statement coverage baseline/);
+  assert.throws(() => compareCoverage(baselineSummary([]), { version: 1, totals: {}, modules: [] }), /not a valid statement coverage baseline/);
   const validBaseline = createCoverageBaseline(baselineSummary([]));
   assert.throws(() => compareCoverage(baselineSummary([]), validBaseline, { totalTolerance: -1 }), /tolerances/);
   const inconsistentBaseline = structuredClone(validBaseline);

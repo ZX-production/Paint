@@ -30,6 +30,48 @@ function accessibilityProperty(node, name) {
 module.exports = [
   {
     freshPage: true,
+    name: 'selection marching ants respect the system reduced-motion preference and resume when it is cleared',
+    run: async browser => {
+      await browser.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+      });
+      await browser.waitFor('prefersReducedMotion === true');
+      await browser.evaluate(`(() => {
+        state.selection = null;
+        state.floating = { x: 1, y: 1, w: 16, h: 16, angle: 0, mask: null };
+        renderOverlay();
+      })()`);
+      await browser.waitFor('antsOverlayVisible === true && antsAnimationTimerId === 0');
+
+      const reduced = await browser.evaluate(`({
+        preferred: prefersReducedMotion,
+        timer: antsAnimationTimerId,
+        timestamp: antsAnimationTimestamp,
+        visible: antsOverlayVisible,
+      })`);
+      assert.deepEqual(reduced, {
+        preferred: true,
+        timer: 0,
+        timestamp: null,
+        visible: true,
+      }, 'The outline must remain visible without scheduling repeated animation frames.');
+
+      await browser.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+      });
+      await browser.waitFor('prefersReducedMotion === false && antsAnimationTimerId > 0');
+      const resumed = await browser.evaluate(`({
+        preferred: prefersReducedMotion,
+        timer: antsAnimationTimerId,
+        visible: antsOverlayVisible,
+      })`);
+      assert.equal(resumed.preferred, false);
+      assert.ok(resumed.timer > 0, 'The marching-ants animation must resume when reduced motion is disabled.');
+      assert.equal(resumed.visible, true);
+    },
+  },
+  {
+    freshPage: true,
     name: 'canvas accessibility exposes the artwork canvas and hides visible presentation-only canvases',
     run: async browser => {
       const antsDisplay = await browser.evaluate(`(() => {

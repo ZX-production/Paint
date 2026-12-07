@@ -58,9 +58,31 @@ const ANTS_DASH_SIZE = 2;
 const ANTS_PERIOD = ANTS_DASH_SIZE * 2;
 const ANTS_SPEED_PX_PER_SECOND = 22;
 const ANTS_FRAME_INTERVAL_MS = 1000 / 30;
+const prefersReducedMotionQuery = typeof window.matchMedia === 'function'
+  ? window.matchMedia('(prefers-reduced-motion: reduce)')
+  : null;
+let prefersReducedMotion = prefersReducedMotionQuery?.matches === true;
 let antsAnimationTimestamp = null;
 let nextAntsAnimationAt = 0;
 let antsAnimationTimerId = 0;
+
+function handleReducedMotionPreferenceChange(event) {
+  const nextPreference = event?.matches === true;
+  if (nextPreference === prefersReducedMotion) return;
+  prefersReducedMotion = nextPreference;
+  antsAnimationTimestamp = null;
+  nextAntsAnimationAt = 0;
+  antsDirty = true;
+  scheduleRender();
+}
+
+if (prefersReducedMotionQuery) {
+  if (typeof prefersReducedMotionQuery.addEventListener === 'function') {
+    prefersReducedMotionQuery.addEventListener('change', handleReducedMotionPreferenceChange);
+  } else if (typeof prefersReducedMotionQuery.addListener === 'function') {
+    prefersReducedMotionQuery.addListener(handleReducedMotionPreferenceChange);
+  }
+}
 let previousStaticOverlayRects = [];
 let antsOverlayVisible = false;
 let staticOverlayNeedsFullClear = true;
@@ -102,7 +124,7 @@ function updateAntsAnimation(timestamp, animate, advance = true) {
 
 function loop(timestamp) {
   renderFrameId = 0;
-  const animate = hasAnimatedSelection() && !document.hidden;
+  const animate = hasAnimatedSelection() && !document.hidden && !prefersReducedMotion;
   const now = Number.isFinite(timestamp) ? timestamp : performance.now();
   const animationFrameDue = animate && (nextAntsAnimationAt === 0 || now >= nextAntsAnimationAt - 0.5);
   updateAntsAnimation(now, animate, animationFrameDue);

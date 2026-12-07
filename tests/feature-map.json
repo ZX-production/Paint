@@ -173,6 +173,10 @@
           "name": "selection marching ants remain visible while outline cache is being built"
         },
         {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "selection marching ants respect the system reduced-motion preference and resume when it is cleared"
+        },
+        {
           "file": "tests/integration/browser/interface-rendering.cases.js",
           "name": "highly fragmented isolated-pixel selection outlines build without per-edge graph allocation"
         },

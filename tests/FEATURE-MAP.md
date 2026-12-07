@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 195. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 22.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 196. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 22.
 
 ## Рисование кистью и обработка штрихов
 
@@ -57,6 +57,7 @@
 - `tests/integration/browser/editing-tools.cases.js` — floating rotation applies the final pointerup coordinates without an intermediate pointermove
 - `tests/integration/browser/editing-tools.cases.js` — floating resize applies the final coordinates when pointermove reports the initiating button released
 - `tests/integration/browser/interface-rendering.cases.js` — selection marching ants remain visible while outline cache is being built
+- `tests/integration/browser/accessibility.cases.js` — selection marching ants respect the system reduced-motion preference and resume when it is cleared
 - `tests/integration/browser/interface-rendering.cases.js` — highly fragmented isolated-pixel selection outlines build without per-edge graph allocation
 - `tests/integration/browser/pixel-processing.cases.js` — selection masks preserve packed byte boundaries and sparse tile-edge overrides
 - `tests/integration/browser/pixel-processing.cases.js` — sparse selection rectangle intersection preserves full defaults, tile-grid pruning and partial byte spans

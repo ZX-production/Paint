@@ -1132,19 +1132,25 @@ module.exports = [
           { x: tx * COMPOSITE_VIEW_TILE_SIZE, y: 0, w: COMPOSITE_VIEW_TILE_SIZE, h: COMPOSITE_VIEW_TILE_SIZE },
           true,
         );
+        const getStats = () => ({
+          tileCount: compositeViewTiles.size,
+          bytes: compositeViewCacheBytes,
+          maxBytes: COMPOSITE_VIEW_CACHE_MAX_BYTES,
+          maxTiles: COMPOSITE_VIEW_CACHE_MAX_TILES,
+        });
         for (let tx = 0; tx < 260; tx++) buildTile(tx);
 
-        const initial = getCompositeViewCacheStats();
+        const initial = getStats();
         const firstLod = [...compositeViewTiles.keys()][0].split(':')[0];
         const cacheKey = tx => firstLod + ':' + tx + ':0';
         buildTile(4);
         buildTile(260);
-        const afterEviction = getCompositeViewCacheStats();
+        const afterEviction = getStats();
         const refreshedTileKept = compositeViewTiles.has(cacheKey(4));
         const leastRecentTileEvicted = !compositeViewTiles.has(cacheKey(5));
 
         buildTile(5);
-        const afterReload = getCompositeViewCacheStats();
+        const afterReload = getStats();
         const reloadedTileKept = compositeViewTiles.has(cacheKey(5));
         const nextLeastRecentTileEvicted = !compositeViewTiles.has(cacheKey(6));
         const restoredPixel = [...compositeViewTiles.get(cacheKey(5)).getContext('2d').getImageData(0, 0, 1, 1).data];

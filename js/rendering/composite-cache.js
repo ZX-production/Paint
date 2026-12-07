@@ -57,15 +57,6 @@ function evictCompositeViewTiles(protectedKeys = new Set()) {
   }
 }
 
-function getCompositeViewCacheStats() {
-  return Object.freeze({
-    tileCount: compositeViewTiles.size,
-    bytes: compositeViewCacheBytes,
-    maxBytes: COMPOSITE_VIEW_CACHE_MAX_BYTES,
-    maxTiles: COMPOSITE_VIEW_CACHE_MAX_TILES,
-  });
-}
-
 function clearCompositeViewTiles(predicate = null) {
   let cleared = false;
   for (const [key, canvas] of compositeViewTiles) {

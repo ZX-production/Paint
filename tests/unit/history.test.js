@@ -164,6 +164,7 @@ function makeHistoryHarness(width = 300, height = 280, suppliedCanvas = null) {
     Error,
     RangeError,
     documentRecoveryRequired: false,
+    historyRestorePending: false,
     savingProject: false,
     testRevision: 0,
     markDocumentRevision() {},
@@ -1573,4 +1574,108 @@ test('sparse tile coverage survives a redo-branch rebuild when the first capture
   vm.runInContext('undo()', sandbox);
   assert.deepEqual(getPixel(canvas, 8, 8), [0, 0, 0, 0]);
   assert.equal(canvas.tiles.has('0:0'), false);
+});
+
+
+test('history retains every step beyond one thousand actions without trimming the undo stack', () => {
+  const harness = makeHistoryHarness();
+  const { sandbox, state } = harness;
+  sandbox.appendCount = 1500;
+  vm.runInContext('for (let index = 0; index < appendCount; index++) pushHistory()', sandbox);
+  assert.equal(state.history.length, 1501);
+  assert.equal(state.historyIndex, 1500);
+  vm.runInContext('undo()', sandbox);
+  assert.equal(state.historyIndex, 1499);
+  vm.runInContext('redo()', sandbox);
+  assert.equal(state.historyIndex, 1500);
+});
+
+test('history pixel payloads spill to OPFS and load lazily for undo and redo', async () => {
+  const harness = makeHistoryHarness();
+  const { sandbox, state, canvas } = harness;
+  const files = new Map();
+  const directory = {
+    async getFileHandle(name, options = {}) {
+      if (!files.has(name) && options.create) files.set(name, new Uint8Array(0));
+      if (!files.has(name)) throw Object.assign(new Error('Missing file'), { name: 'NotFoundError' });
+      return {
+        async createWritable() {
+          const chunks = [];
+          return {
+            async write(value) {
+              chunks.push(new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice());
+            },
+            async close() {
+              const size = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+              const merged = new Uint8Array(size);
+              let offset = 0;
+              for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+              files.set(name, merged);
+            },
+            async abort() {},
+          };
+        },
+        async getFile() {
+          const bytes = files.get(name);
+          return {
+            size: bytes.byteLength,
+            slice(start, end) {
+              const part = bytes.slice(start, end);
+              return { async arrayBuffer() { return part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength); } };
+            },
+          };
+        },
+      };
+    },
+    async removeEntry(name) { files.delete(name); },
+  };
+  sandbox.navigator = {
+    storage: {
+      getDirectory: async () => directory,
+      estimate: async () => ({ usage: 0, quota: 1024 * 1024 * 32 }),
+    },
+  };
+  for (let index = 1; index <= 8; index++) mutatePixel(harness, 0, 0, [index * 10, 0, 0, 255]);
+
+  const before = vm.runInContext('getHistoryMemoryStats()', sandbox);
+  assert.equal(before.steps, 9);
+  assert.ok(before.residentPayloads > 0);
+  assert.ok(before.residentPixelBytes > 0);
+
+  const spill = await vm.runInContext('spillHistoryTilePayloads(true)', sandbox);
+  const afterSpill = vm.runInContext('getHistoryMemoryStats()', sandbox);
+  assert.ok(spill.spilledPayloads > 0);
+  assert.equal(afterSpill.residentPixelBytes, 0);
+  assert.ok(afterSpill.spilledPixelBytes > 0);
+  assert.ok(afterSpill.spillFiles > 0);
+  assert.equal(getPixel(canvas, 0, 0)[0], 80);
+
+  const undoResult = vm.runInContext('undo()', sandbox);
+  assert.equal(typeof undoResult?.then, 'function');
+  await undoResult;
+  assert.equal(state.historyIndex, 7);
+  assert.equal(getPixel(canvas, 0, 0)[0], 70);
+  assert.equal(sandbox.historyRestorePending, false);
+
+  const redoResult = vm.runInContext('redo()', sandbox);
+  if (redoResult?.then) await redoResult;
+  assert.equal(state.historyIndex, 8);
+  assert.equal(getPixel(canvas, 0, 0)[0], 80);
+  assert.equal(state.history.length, 9);
+});
+
+test('history remains complete in memory when OPFS is unavailable', async () => {
+  const harness = makeHistoryHarness();
+  const { sandbox, state, canvas } = harness;
+  for (let index = 1; index <= 4; index++) mutatePixel(harness, 0, 0, [index * 20, 0, 0, 255]);
+  const before = vm.runInContext('getHistoryMemoryStats()', sandbox);
+  const result = await vm.runInContext('spillHistoryTilePayloads(true)', sandbox);
+  const after = vm.runInContext('getHistoryMemoryStats()', sandbox);
+  assert.equal(result.spilledPayloads, 0);
+  assert.equal(after.steps, 5);
+  assert.equal(after.residentPixelBytes, before.residentPixelBytes);
+  assert.equal(after.spilledPayloads, 0);
+  vm.runInContext('undo()', sandbox);
+  assert.equal(state.historyIndex, 3);
+  assert.equal(getPixel(canvas, 0, 0)[0], 60);
 });

@@ -371,6 +371,10 @@
         {
           "file": "tests/integration/browser/document-storage.cases.js",
           "name": "history range helpers validate tile keys, wide indexes, generations and empty-tile cache entries"
+        },
+        {
+          "file": "tests/integration/browser/document-storage.cases.js",
+          "name": "history tile snapshots spill to OPFS and restore lazily without trimming undo steps"
         }
       ]
     },
@@ -751,7 +755,7 @@
       "scenarios": [
         {
           "file": "tests/integration/browser/project-io.cases.js",
-          "name": "project import rejects oversized dimensions and layer counts before replacing the current document"
+          "name": "project import rejects numerically unsafe dimensions and accepts more than 512 layers"
         },
         {
           "file": "tests/integration/browser/project-io.cases.js",

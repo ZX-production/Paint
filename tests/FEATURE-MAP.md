@@ -124,6 +124,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/editing-tools.cases.js` — mouse side buttons trigger undo and redo without starting drawing or browser navigation
 - `tests/integration/browser/project-io.cases.js` — history snapshots share base-color maps and invalidate them when a surface base color changes
 - `tests/integration/browser/document-storage.cases.js` — history range helpers validate tile keys, wide indexes, generations and empty-tile cache entries
+- `tests/integration/browser/document-storage.cases.js` — history tile snapshots spill to OPFS and restore lazily without trimming undo steps
 
 ## Текстовый инструмент
 
@@ -257,7 +258,7 @@ Flood fill, выбор связных областей, отмена длите�
 **Integration:** `tests/integration/browser.test.js`, `tests/integration/opfs-exclusive.test.js`
 
 **Проверяемые браузерные сценарии:**
-- `tests/integration/browser/project-io.cases.js` — project import rejects oversized dimensions and layer counts before replacing the current document
+- `tests/integration/browser/project-io.cases.js` — project import rejects numerically unsafe dimensions and accepts more than 512 layers
 - `tests/integration/browser/project-io.cases.js` — native project save and reopen preserve dimensions, layers, settings and actual pixels
 - `tests/integration/browser/project-io.cases.js` — project export locks new edits until completion and releases the lock after errors
 - `tests/integration/browser/project-io.cases.js` — legacy SFP1 and SFP2 projects are imported into sparse layer surfaces

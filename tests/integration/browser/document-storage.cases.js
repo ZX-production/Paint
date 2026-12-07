@@ -4,6 +4,61 @@ const assert = require('node:assert/strict');
 
 module.exports = [
   {
+    freshPage: true,
+    name: 'history tile snapshots spill to OPFS and restore lazily without trimming undo steps',
+    coverageExclude: 'OPFS backing-file creation, stream writes and lazy asynchronous reads are covered by targeted unit tests; native storage internals do not produce representative V8 statement coverage.',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        if (!navigator.storage?.getDirectory) return { supported: false };
+        initCanvas(256, 256, '00000000');
+        const layer = activeLayer();
+        const context = layer.canvas.getContext('2d');
+        for (let index = 1; index <= 8; index++) {
+          withDocumentMutation([{ layer, rect: { x: 0, y: 0, w: 1, h: 1 } }], () => {
+            markLayerDirty(layer, { x: 0, y: 0, w: 1, h: 1 });
+            context.fillStyle = 'rgb(' + (index * 10) + ', 0, 0)';
+            context.fillRect(0, 0, 1, 1);
+            pushHistory();
+          });
+        }
+        const before = getHistoryMemoryStats();
+        const spill = await spillHistoryTilePayloads(true);
+        const afterSpill = getHistoryMemoryStats();
+        const undoResult = undo();
+        const undoWasAsync = !!undoResult && typeof undoResult.then === 'function';
+        if (undoWasAsync) await undoResult;
+        const undoPixel = Array.from(context.getImageData(0, 0, 1, 1).data);
+        const redoResult = redo();
+        if (redoResult && typeof redoResult.then === 'function') await redoResult;
+        const redoPixel = Array.from(context.getImageData(0, 0, 1, 1).data);
+        return {
+          supported: true,
+          beforeSteps: before.steps,
+          spilled: spill.spilledPayloads,
+          residentBefore: before.residentPixelBytes,
+          residentAfterSpill: afterSpill.residentPixelBytes,
+          storedAfterSpill: afterSpill.spilledPayloads,
+          undoWasAsync,
+          undoPixel,
+          redoPixel,
+          finalSteps: state.history.length,
+          finalIndex: state.historyIndex,
+        };
+      })()`);
+      assert.equal(result.supported, true);
+      assert.equal(result.beforeSteps, 9);
+      assert.ok(result.residentBefore > 0);
+      assert.ok(result.spilled > 0);
+      assert.equal(result.residentAfterSpill, 0);
+      assert.ok(result.storedAfterSpill > 0);
+      assert.equal(result.undoWasAsync, true);
+      assert.deepEqual(result.undoPixel, [70, 0, 0, 255]);
+      assert.deepEqual(result.redoPixel, [80, 0, 0, 255]);
+      assert.equal(result.finalSteps, 9);
+      assert.equal(result.finalIndex, 8);
+    },
+  },
+  {
     name: 'memory pressure releases transient preview and text measurement canvases',
     run: async browser => {
       const result = await browser.evaluate(`(() => {
@@ -792,7 +847,7 @@ module.exports = [
     },
   },
   {
-    name: 'history recipient cache retains large sparse working sets and releases removed tile keys',
+    name: 'history recipient cache stays bounded and recomputes evicted sparse tile keys',
     run: async browser => {
       const result = await browser.evaluate(`(() => {
         initCanvas(300 * 256, 256, '00000000');
@@ -803,13 +858,16 @@ module.exports = [
         }
         const cache = historyTileRecipientCache.get(canvas);
         const retained = cache.size;
+        const keyWasEvicted = !cache.has('0:0');
         canvas.getTile(0, 0, true);
         canvas.removeTile(0, 0);
-        return { retained, removedKeyReleased: !cache.has('0:0'), highestKeyRetained: cache.has('299:0') };
+        const recomputedRecipients = getHistoryTileRecipients(canvas, '0:0', canvas.width, canvas.height)?.entries.length || 0;
+        return { retained, keyWasEvicted, highestKeyRetained: cache.has('299:0'), recomputedRecipients };
       })()`);
-      assert.equal(result.retained, 300);
-      assert.equal(result.removedKeyReleased, true);
+      assert.equal(result.retained, 256);
+      assert.equal(result.keyWasEvicted, true);
       assert.equal(result.highestKeyRetained, true);
+      assert.equal(result.recomputedRecipients, 1);
     },
   },
   {

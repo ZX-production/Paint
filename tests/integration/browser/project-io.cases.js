@@ -79,7 +79,7 @@ function makeBmpFixture({ bitsPerPixel, compression = 0, dibSize = 40 }) {
 module.exports = [
   {
     freshPage: true,
-    name: 'project import rejects oversized dimensions and layer counts before replacing the current document',
+    name: 'project import rejects numerically unsafe dimensions and accepts more than 512 layers',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(7, 5, '345678FF');
@@ -96,27 +96,26 @@ module.exports = [
           format: 'SingleFilePaint', version: 5, width: 1, height: 1, activeLayerIndex: 0, tileSize: LAYER_TILE_SIZE,
           layers: [{ name: 'Layer', visible: true, baseColor: null, tiles: [] }],
         };
-        const cases = [
-          { name: 'dimension', metadata: { ...base, width: DocumentResourceLimits.maxDocumentDimension + 1 } },
-          { name: 'layers', metadata: { ...base, layers: Array.from({ length: DocumentResourceLimits.maxDocumentLayers + 1 }, (_, index) => ({
-            name: 'Layer ' + (index + 1), visible: true, baseColor: null, tiles: [],
-          })) } },
-        ];
-        const results = [];
-        for (const item of cases) {
-          let error = null;
-          try { await openProjectFile(buildFile(item.metadata)); } catch (caught) { error = caught; }
-          results.push({ name: item.name, rejected: error?.code === 'RESOURCE_LIMIT_EXCEEDED', message: error?.message || '',
-            unchanged: state.layers === originalLayers && state.layers[0].canvas === originalCanvas && state.canvasW === 7 && state.canvasH === 5 });
-        }
-        return results;
+        let dimensionError = null;
+        try { await openProjectFile(buildFile({ ...base, width: Number.MAX_SAFE_INTEGER + 1 })); }
+        catch (error) { dimensionError = error; }
+        const dimensionRejected = !!dimensionError && state.layers === originalLayers &&
+          state.layers[0].canvas === originalCanvas && state.canvasW === 7 && state.canvasH === 5;
+        const manyLayers = Array.from({ length: 513 }, (_, index) => ({
+          name: 'Layer ' + (index + 1), visible: true, baseColor: null, tiles: [],
+        }));
+        await openProjectFile(buildFile({ ...base, layers: manyLayers }));
+        return {
+          dimensionRejected,
+          dimensionMessage: dimensionError?.message || '',
+          importedLayerCount: state.layers.length,
+          importedDimensions: [state.canvasW, state.canvasH],
+        };
       })()`);
-      assert.equal(result.length, 2);
-      for (const item of result) {
-        assert.equal(item.rejected, true);
-        assert.equal(item.unchanged, true);
-        assert.match(item.message, /не больше|больше|лимит|предел/i);
-      }
+      assert.equal(result.dimensionRejected, true);
+      assert.match(result.dimensionMessage, /некоррект|цел|безопас|числ|размер/i);
+      assert.equal(result.importedLayerCount, 513);
+      assert.deepEqual(result.importedDimensions, [1, 1]);
     },
   },
 

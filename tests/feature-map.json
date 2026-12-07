@@ -676,6 +676,10 @@
         {
           "file": "tests/integration/browser/sparse-rendering.cases.js",
           "name": "composite viewport build abandons and releases in-progress tiles when transient caches are cleared during allocation or drawing"
+        },
+        {
+          "file": "tests/integration/browser/sparse-rendering.cases.js",
+          "name": "partial composite redraws evict least-recently-used offscreen tiles within a bounded cache"
         }
       ]
     },

@@ -1119,6 +1119,60 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
+    name: 'partial composite redraws evict least-recently-used offscreen tiles within a bounded cache',
+    run: async browser => {
+      const result = await browser.evaluate(`() => {
+        const tileCount = 261;
+        const width = tileCount * COMPOSITE_VIEW_TILE_SIZE;
+        initCanvas(width, COMPOSITE_VIEW_TILE_SIZE, '204060FF');
+        invalidateCompositeCache();
+        const buildTile = tx => buildCompositeViewTiles(
+          0, 0, 1, width, COMPOSITE_VIEW_TILE_SIZE, 0, 0,
+          { x: tx * COMPOSITE_VIEW_TILE_SIZE, y: 0, w: COMPOSITE_VIEW_TILE_SIZE, h: COMPOSITE_VIEW_TILE_SIZE },
+          true,
+        );
+        for (let tx = 0; tx < 260; tx++) buildTile(tx);
+
+        const initial = getCompositeViewCacheStats();
+        const firstLod = [...compositeViewTiles.keys()][0].split(':')[0];
+        const cacheKey = tx => firstLod + ':' + tx + ':0';
+        buildTile(4);
+        buildTile(260);
+        const afterEviction = getCompositeViewCacheStats();
+        const refreshedTileKept = compositeViewTiles.has(cacheKey(4));
+        const leastRecentTileEvicted = !compositeViewTiles.has(cacheKey(5));
+
+        buildTile(5);
+        const afterReload = getCompositeViewCacheStats();
+        const reloadedTileKept = compositeViewTiles.has(cacheKey(5));
+        const nextLeastRecentTileEvicted = !compositeViewTiles.has(cacheKey(6));
+        const restoredPixel = [...compositeViewTiles.get(cacheKey(5)).getContext('2d').getImageData(0, 0, 1, 1).data];
+        return {
+          initial,
+          afterEviction,
+          afterReload,
+          refreshedTileKept,
+          leastRecentTileEvicted,
+          reloadedTileKept,
+          nextLeastRecentTileEvicted,
+          restoredPixel,
+        };
+      })()`);
+      assert.equal(result.initial.tileCount, 256);
+      assert.equal(result.initial.bytes, result.initial.maxBytes);
+      assert.equal(result.afterEviction.tileCount, 256);
+      assert.ok(result.afterEviction.bytes <= result.afterEviction.maxBytes);
+      assert.equal(result.refreshedTileKept, true);
+      assert.equal(result.leastRecentTileEvicted, true);
+      assert.equal(result.afterReload.tileCount, 256);
+      assert.ok(result.afterReload.bytes <= result.afterReload.maxBytes);
+      assert.equal(result.reloadedTileKept, true);
+      assert.equal(result.nextLeastRecentTileEvicted, true);
+      assert.deepEqual(result.restoredPixel, [32, 64, 96, 255]);
+    },
+  },
+  {
     name: 'extreme zoom-out reads only bounded source scanlines from raster tiles',
     run: async browser => {
       const result = await browser.evaluate(`(() => {

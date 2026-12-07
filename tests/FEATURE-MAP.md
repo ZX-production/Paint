@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 202. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 23.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 204. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 23.
 
 ## Рисование кистью и обработка штрихов
 
@@ -223,6 +223,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/sparse-rendering.cases.js` — offscreen base invalidations skip viewport redraw but flush stale composite tiles before later panning
 - `tests/integration/browser/sparse-rendering.cases.js` — marching ants backing dimensions are derived from integer physical bounds at fractional DPR
 - `tests/integration/browser/sparse-rendering.cases.js` — composite viewport build abandons and releases in-progress tiles when transient caches are cleared during allocation or drawing
+- `tests/integration/browser/sparse-rendering.cases.js` — partial composite redraws evict least-recently-used offscreen tiles within a bounded cache
 
 ## Разрежённое хранение и большие документы
 

@@ -106,3 +106,6 @@ GitHub Actions dependencies are pinned to full commit SHAs. Dependabot checks fo
 ## Resource limits
 
 Import and project-file safeguards are documented in [RESOURCE-LIMITS.md](RESOURCE-LIMITS.md). Project and raster file byte sizes have no fixed application ceiling because project metadata and output are streamed and image files are passed to the decoder as Blob URLs. Decoded pixels and project tile records use adaptive device-memory budgets; document dimensions are still validated as positive safe integers and raster side length retains a browser-safety ceiling. Undo/Redo retains every step and spills shared pixel payloads to OPFS when available without dropping actions. Unit and Chromium integration tests cover large documents, adaptive import budgets, unlimited history and the OPFS spill/restore path.
+
+
+The viewport composite cache is covered by a browser regression scenario that scrolls through more than 256 full-resolution composite tiles, checks the 64 MiB LRU budget and verifies that the recently revisited tile survives eviction. Visible tiles are pinned while a frame is being composed; offscreen cache entries are released first.

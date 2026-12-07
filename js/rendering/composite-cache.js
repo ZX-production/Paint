@@ -1,7 +1,10 @@
 'use strict';
 
 const COMPOSITE_VIEW_TILE_SIZE = 256;
+const COMPOSITE_VIEW_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const COMPOSITE_VIEW_CACHE_MAX_TILES = 1024;
 const compositeViewTiles = new Map();
+let compositeViewCacheBytes = 0;
 let compositeViewSignature = null;
 let compositeVisibleLayers = null;
 let compositeVisibleSource = null;
@@ -14,13 +17,60 @@ function releaseCompositeViewCanvas(canvas) {
   canvas.height = 1;
 }
 
+function compositeViewCanvasBytes(canvas) {
+  const width = Number.isSafeInteger(canvas?.width) && canvas.width > 0 ? canvas.width : 0;
+  const height = Number.isSafeInteger(canvas?.height) && canvas.height > 0 ? canvas.height : 0;
+  return width * height * 4;
+}
+
+function removeCompositeViewTile(key, expectedCanvas = null) {
+  const canvas = compositeViewTiles.get(key);
+  if (!canvas || (expectedCanvas && canvas !== expectedCanvas)) return false;
+  compositeViewTiles.delete(key);
+  compositeViewCacheBytes = Math.max(0, compositeViewCacheBytes - compositeViewCanvasBytes(canvas));
+  releaseCompositeViewCanvas(canvas);
+  return true;
+}
+
+function touchCompositeViewTile(key, canvas) {
+  if (compositeViewTiles.get(key) !== canvas) return;
+  // Map insertion order is the LRU order: moving a hit to the end makes the
+  // oldest offscreen tile the first safe candidate for eviction.
+  compositeViewTiles.delete(key);
+  compositeViewTiles.set(key, canvas);
+}
+
+function evictCompositeViewTiles(protectedKeys = new Set()) {
+  while (compositeViewCacheBytes > COMPOSITE_VIEW_CACHE_MAX_BYTES ||
+         compositeViewTiles.size > COMPOSITE_VIEW_CACHE_MAX_TILES) {
+    let candidate = null;
+    for (const key of compositeViewTiles.keys()) {
+      if (!protectedKeys.has(key)) {
+        candidate = key;
+        break;
+      }
+    }
+    // The active viewport is pinned for the current render. A very large
+    // viewport may temporarily exceed the soft budget until the next pan.
+    if (candidate === null) break;
+    removeCompositeViewTile(candidate);
+  }
+}
+
+function getCompositeViewCacheStats() {
+  return Object.freeze({
+    tileCount: compositeViewTiles.size,
+    bytes: compositeViewCacheBytes,
+    maxBytes: COMPOSITE_VIEW_CACHE_MAX_BYTES,
+    maxTiles: COMPOSITE_VIEW_CACHE_MAX_TILES,
+  });
+}
+
 function clearCompositeViewTiles(predicate = null) {
   let cleared = false;
   for (const [key, canvas] of compositeViewTiles) {
     if (predicate && !predicate(key, canvas)) continue;
-    releaseCompositeViewCanvas(canvas);
-    compositeViewTiles.delete(key);
-    cleared = true;
+    if (removeCompositeViewTile(key, canvas)) cleared = true;
   }
   if (cleared) compositeCacheGeneration++;
 }
@@ -127,6 +177,7 @@ function buildCompositeViewTiles(sx, sy, sc, docW, docH, offsetX, offsetY, clip,
       const key = `${lod}:${tx}:${ty}`;
       visibleKeys.add(key);
       let canvas = compositeViewTiles.get(key);
+      if (canvas) touchCompositeViewTile(key, canvas);
       const tileLeft = tx * tileSpan;
       const tileTop = ty * tileSpan;
       const tileWidth = Math.min(tileSpan, docW - tileLeft);
@@ -159,6 +210,7 @@ function buildCompositeViewTiles(sx, sy, sc, docW, docH, offsetX, offsetY, clip,
           }
         }
         compositeViewTiles.set(key, canvas);
+        compositeViewCacheBytes += compositeViewCanvasBytes(canvas);
         pendingCanvas = null;
       }
       if (compositeCacheGeneration !== buildGeneration) return null;
@@ -177,6 +229,7 @@ function buildCompositeViewTiles(sx, sy, sc, docW, docH, offsetX, offsetY, clip,
   }
   if (compositeCacheGeneration !== buildGeneration) return null;
   if (!preserveCachedTiles) clearCompositeViewTiles(key => !visibleKeys.has(key));
+  evictCompositeViewTiles(visibleKeys);
   compositeViewSignature = signature;
   compositeVisibleSource = state.layers;
   compositeVisibleLayers = visibleLayers;

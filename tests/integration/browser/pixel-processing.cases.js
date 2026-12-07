@@ -2759,7 +2759,7 @@ module.exports = [
     freshPage: true,
     name: 'PixelCore mask primitives preserve dense packed and sparse storage boundaries',
     run: async browser => {
-      const result = await browser.evaluate(`() => {
+      const result = await browser.evaluate(`(() => {
         const dense = PixelCore.createPackedMask(10, 3);
         PixelCore.maskSetRange(dense, -2.8, 10.9);
         PixelCore.maskSetSpan(dense, 1, 2.2, 6.1);
@@ -2874,7 +2874,7 @@ module.exports = [
           invalidDimensions,
           missingMaskData,
         };
-      }`);
+      })()`);
       assert.deepEqual(result.denseReads, [
         true, true, true, true, false, false, false, false, false,
         true, true, true, true, false, true, false, false, false,

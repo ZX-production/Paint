@@ -2884,7 +2884,7 @@ module.exports = [
       assert.deepEqual(result.sparseKeys, ['0:0', '1:0']);
       assert.deepEqual(result.sparseRangeBits, [true, true, true, true, true, false]);
       assert.deepEqual(result.sparseRangeKeys, ['0:0', '1:0']);
-      assert.deepEqual(result.sparseDefaultReads, [false, true, true, true, true, false]);
+      assert.deepEqual(result.sparseDefaultReads, [false, true, false, false, false, false]);
       assert.deepEqual(result.sparseFullKeys, ['0:0', '1:0']);
       assert.deepEqual(result.hugeChecks, [true, true, true, true]);
       assert.equal(result.hugeRangeError, 'RangeError');

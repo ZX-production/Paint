@@ -736,6 +736,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'save picker security failures explain browser access restrictions for both formats',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -2209,6 +2210,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'both save actions require File System Access API and never use an alternate save path',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -2340,6 +2342,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'PNG save requested during a pending pixel operation waits and then writes the selected file',
     run: async browser => {
       await browser.evaluate(`(() => {
@@ -2420,6 +2423,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'streaming PNG and SFP6 saves write sequentially, round-trip and detect file corruption',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -2723,6 +2727,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'native save rejects a selected filename with the wrong extension before opening a file stream',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -2759,6 +2764,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'native save accepts uppercase matching file extensions for both formats',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -2803,6 +2809,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'exclusive native writers report a clear conflict when another File System Access API writer holds the selected file',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -2842,6 +2849,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'PNG preparation and PAINT serializer validation finish before an exclusive file stream is opened',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -2950,6 +2958,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'PNG file stream is aborted when layer collection fails before encoder creation',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -3243,6 +3252,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'PNG save exposes row progress and finalization through the save dialog',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -3638,6 +3648,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'PNG save can be cancelled while a file write is pending and releases compressor and save state',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
@@ -3710,6 +3721,7 @@ module.exports = [
     },
   },
   {
+    freshPage: true,
     name: 'PNG encoder failures are reported as image-encoding errors rather than file-system errors',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {

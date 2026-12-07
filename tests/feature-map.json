@@ -318,6 +318,10 @@
         {
           "file": "tests/integration/browser/pixel-processing.cases.js",
           "name": "PixelCore dense, Canvas and sparse floods preserve exact clip, seed and application semantics"
+        },
+        {
+          "file": "tests/integration/browser/pixel-processing.cases.js",
+          "name": "selection and wand helpers preserve dense, packed and sparse tile edge semantics"
         }
       ]
     },

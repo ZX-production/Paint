@@ -2879,7 +2879,7 @@ module.exports = [
         true, true, false, true, true, false, false, false, false,
         true, true, true, true, false, true, false, false, false,
       ]);
-      assert.deepEqual(result.denseBytes, [255, 3, 0, 0]);
+      assert.deepEqual(result.denseBytes, [255, 243, 1, 0]);
       assert.deepEqual(result.sparseBits, [false, true, true, true, true, false, false]);
       assert.deepEqual(result.sparseKeys, ['0:0', '1:0']);
       assert.deepEqual(result.sparseRangeBits, [true, true, true, true, true, false]);

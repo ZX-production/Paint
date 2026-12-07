@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 200. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 23.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 201. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 23.
 
 ## Рисование кистью и обработка штрихов
 
@@ -287,6 +287,7 @@ Flood fill, выбор связных областей, отмена длите�
 **Integration:** `tests/integration/browser.test.js`, `tests/integration/canvas-compat.test.js`
 
 **Проверяемые браузерные сценарии:**
+- `tests/integration/browser/project-io.cases.js` — raster image headers expose bounded dimensions for BMP GIF JPEG WebP and SVG before decode
 - `tests/integration/browser/project-io.cases.js` — oversized PNG dimensions are rejected before creating an object URL or decoding an image
 - `tests/integration/browser/project-io.cases.js` — raster image import populates sparse tiles incrementally and omits transparent tiles
 - `tests/integration/browser/sparse-rendering.cases.js` — PNG export uses native CompressionStream and preserves exact pixels

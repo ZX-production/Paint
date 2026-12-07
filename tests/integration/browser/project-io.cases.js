@@ -4854,4 +4854,101 @@ module.exports = [
       assert.equal(result.errors.length, 1); assert.match(result.errors[0], /лимит импорта/i);
     },
   },
+  {
+    freshPage: true,
+    name: 'raster image headers expose bounded dimensions for BMP GIF JPEG WebP and SVG before decode',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const make = (name, type, bytes) => new File([bytes], name, { type });
+        const sig = bytes => Uint8Array.from(bytes.slice(0, 4));
+        const parse = (file, signature) => readRasterImageDimensions(file, signature);
+        const fixtures = {};
+
+        const bmp = new Uint8Array(26);
+        bmp[0] = 0x42; bmp[1] = 0x4d;
+        new DataView(bmp.buffer).setInt32(18, 20, true);
+        new DataView(bmp.buffer).setInt32(22, -10, true);
+        fixtures.bmp = await parse(make('bounded.bmp', 'image/bmp', bmp), sig(bmp));
+
+        const gif = new Uint8Array(10);
+        gif.set(new TextEncoder().encode('GIF89a'));
+        new DataView(gif.buffer).setUint16(6, 11, true);
+        new DataView(gif.buffer).setUint16(8, 13, true);
+        fixtures.gif = await parse(make('bounded.gif', 'image/gif', gif), sig(gif));
+
+        const makeWebp = chunk => {
+          const bytes = new Uint8Array(30);
+          bytes.set(new TextEncoder().encode('RIFF'), 0);
+          bytes.set(new TextEncoder().encode('WEBP'), 8);
+          bytes.set(new TextEncoder().encode(chunk), 12);
+          return bytes;
+        };
+        const vp8x = makeWebp('VP8X');
+        vp8x[24] = 122; vp8x[27] = 44;
+        fixtures.webpVp8x = await parse(make('vp8x.webp', 'image/webp', vp8x), sig(vp8x));
+
+        const vp8l = makeWebp('VP8L');
+        vp8l[20] = 0x2f;
+        new DataView(vp8l.buffer).setUint32(21, (14 << 14) | 19, true);
+        fixtures.webpVp8l = await parse(make('vp8l.webp', 'image/webp', vp8l), sig(vp8l));
+
+        const vp8 = makeWebp('VP8 ');
+        vp8.set([0x9d, 0x01, 0x2a], 23);
+        new DataView(vp8.buffer).setUint16(26, 21, true);
+        new DataView(vp8.buffer).setUint16(28, 16, true);
+        fixtures.webpVp8 = await parse(make('vp8.webp', 'image/webp', vp8), sig(vp8));
+
+        const jpeg = Uint8Array.from([
+          0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x01, 0x02,
+          0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x02, 0x00, 0x03, 0x03, 0x01, 0x11, 0x00,
+        ]);
+        fixtures.jpeg = await parse(make('bounded.jpg', 'image/jpeg', jpeg), sig(jpeg));
+
+        const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="123px" height="45px"></svg>');
+        fixtures.svgDimensions = await parse(make('bounded.svg', 'image/svg+xml', svg), sig(svg));
+        const viewBoxSvg = new TextEncoder().encode('<svg viewBox="0 0 321 123"></svg>');
+        fixtures.svgViewBox = await parse(make('viewbox.svg', 'image/svg+xml', viewBoxSvg), sig(viewBoxSvg));
+        const defaultSvg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+        fixtures.svgDefault = await parse(make('default.svg', 'image/svg+xml', defaultSvg), sig(defaultSvg));
+
+        const malformedPng = new Uint8Array(24);
+        malformedPng.set([137, 80, 78, 71, 13, 10, 26, 10]);
+        new DataView(malformedPng.buffer).setUint32(8, 12, false);
+        malformedPng.set([73, 72, 68, 82], 12);
+        let malformedPngRejected = false;
+        try { await parse(make('bad.png', 'image/png', malformedPng), sig(malformedPng)); }
+        catch (error) { malformedPngRejected = /PNG/.test(error.message); }
+
+        const jpegWithoutFrame = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
+        let jpegWithoutFrameRejected = false;
+        try { await parse(make('no-frame.jpg', 'image/jpeg', jpegWithoutFrame), sig(jpegWithoutFrame)); }
+        catch (error) { jpegWithoutFrameRejected = /JPEG/.test(error.message); }
+
+        const unknown = await parse(make('unknown.bin', 'application/octet-stream', new Uint8Array([1, 2, 3, 4])), new Uint8Array([1, 2, 3, 4]));
+        const aborted = new AbortController();
+        const reason = new DOMException('probe aborted', 'AbortError');
+        aborted.abort(reason);
+        let abortPropagated = false;
+        try { await readRasterImageDimensions(make('aborted.png', 'image/png', malformedPng), sig(malformedPng), aborted.signal); }
+        catch (error) { abortPropagated = error === reason; }
+        return { fixtures, malformedPngRejected, jpegWithoutFrameRejected, unknown, abortPropagated };
+      })()`);
+
+      assert.deepEqual(result.fixtures, {
+        bmp: { width: 20, height: 10 },
+        gif: { width: 11, height: 13 },
+        webpVp8x: { width: 123, height: 45 },
+        webpVp8l: { width: 20, height: 15 },
+        webpVp8: { width: 21, height: 16 },
+        jpeg: { width: 3, height: 2 },
+        svgDimensions: { width: 123, height: 45 },
+        svgViewBox: { width: 321, height: 123 },
+        svgDefault: { width: 300, height: 150 },
+      });
+      assert.equal(result.malformedPngRejected, true);
+      assert.equal(result.jpegWithoutFrameRejected, true);
+      assert.equal(result.unknown, null);
+      assert.equal(result.abortPropagated, true);
+    },
+  },
 ];

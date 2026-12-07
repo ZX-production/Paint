@@ -849,6 +849,10 @@
       "scenarios": [
         {
           "file": "tests/integration/browser/project-io.cases.js",
+          "name": "raster image headers expose bounded dimensions for BMP GIF JPEG WebP and SVG before decode"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
           "name": "oversized PNG dimensions are rejected before creating an object URL or decoding an image"
         },
         {

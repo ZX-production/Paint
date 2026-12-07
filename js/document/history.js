@@ -1295,7 +1295,8 @@ async function spillHistoryTilePayloads(force = false) {
 }
 
 function scheduleHistorySpill() {
-  if (historySpillScheduled || historySpillInFlight || historyResidentPixelBytes <= historyMemoryBudgetBytes() ||
+  const memoryStats = getHistoryMemoryStats();
+  if (historySpillScheduled || historySpillInFlight || memoryStats.residentPixelBytes <= historyMemoryBudgetBytes() ||
       historyStorageUnavailable || Date.now() < historyStorageRetryAfter) return;
   historySpillScheduled = true;
   const run = () => {

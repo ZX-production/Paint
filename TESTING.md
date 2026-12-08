@@ -3,10 +3,16 @@
 ## Requirements
 
 - Node.js **22 or newer** (CI checks Node 22, 24 and 26).
-- Chromium or Google Chrome on `PATH`, or an explicit executable path in `CHROMIUM_BIN` / `CHROME_BIN`.
+- Chromium or Google Chrome on `PATH`, or an explicit executable path in `CHROMIUM_BIN` / `CHROME_BIN`, for the current browser test harness.
 - No `npm install` is required: the test harness and its parser are bundled in the repository.
 
-On Windows, set `CHROMIUM_BIN` to the full path of `chrome.exe` when Chrome is not discoverable on `PATH`. The browser harness launches headless Chromium through the Chrome DevTools Protocol.
+On Windows, set `CHROMIUM_BIN` to the full path of `chrome.exe` when Chrome is not discoverable on `PATH`. The existing browser harness launches headless Chromium through the Chrome DevTools Protocol.
+
+## Supported browser target
+
+The product target is the latest generally available stable desktop release of Blink (Chrome/Chromium), Gecko (Firefox), and WebKit (Safari). The dated version snapshot and desktop keyboard/mouse-only interaction contract are documented in [BROWSER-SUPPORT.md](BROWSER-SUPPORT.md).
+
+**Important status distinction:** the target is broader than the current test implementation. The existing browser integration and V8 coverage harnesses are Chromium-specific; Firefox and Safari/WebKit are not yet part of CI. Do not interpret a successful current test run as cross-engine certification.
 
 ## Run the full suite
 
@@ -98,7 +104,7 @@ The check verifies that all browser case modules are imported and represented in
 
 ## CI details
 
-The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 22, 24 and 26. The full browser suite runs on Linux / Node 26, with an additional real-file-protocol Chromium smoke test on Windows / Node 26. The download fallback is exercised in Chromium with `showSaveFilePicker()` disabled; Firefox and WebKit are not yet part of the CI browser matrix. Coverage uses Linux / Node 26 and the current stable Chrome for Testing; installed Chromium versions are printed in the job logs. Push-triggered CI is limited to `main`; pull requests targeting `main` run their own checks without an additional feature-branch push run. Each CI attempt gets a unique recorded shuffle seed so scheduled runs explore different orders while remaining reproducible.
+The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 22, 24 and 26. The full browser suite runs on Linux / Node 26, with an additional real-file-protocol Chromium smoke test on Windows / Node 26. The download fallback is exercised in Chromium with `showSaveFilePicker()` disabled. Firefox/Gecko and Safari/WebKit are not yet part of the CI browser matrix; adding them is follow-up work required by the support target in BROWSER-SUPPORT.md. Coverage uses Linux / Node 26 and the current stable Chrome for Testing; installed Chromium versions are printed in the job logs. Push-triggered CI is limited to `main`; pull requests targeting `main` run their own checks without an additional feature-branch push run. Each CI attempt gets a unique recorded shuffle seed so scheduled runs explore different orders while remaining reproducible.
 
 GitHub Actions dependencies are pinned to full commit SHAs. Dependabot checks for action updates weekly; review its update pull requests rather than following moving tags.
 

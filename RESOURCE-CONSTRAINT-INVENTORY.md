@@ -2,11 +2,19 @@
 
 **Repository:** ZX-production/Paint  
 **Branch:** main  
-**Audited revision:** b3cdf6cb5d97a637d64d54610450ec5f3b28b5be  
+**Audited application revision:** 58e59178b680abee9af077c2bf29e9708137d2b4  
 **Audit date:** 2026-12-08  
 **Scope:** application JavaScript, HTML controls, document model, layer and history storage, raster import, project I/O, rendering caches, and automated tests.
 
-This inventory records the phase-1 audit and the phase-2 through phase-4 implementations. The machine-readable policy is in tests/resource-constraint-policy.json, enforced by tests/unit/resource-constraint-audit.test.js.
+This inventory describes the application code at the audited revision above. The desktop browser and input contract is defined in BROWSER-SUPPORT.md. The machine-readable resource policy is in tests/resource-constraint-policy.json and is enforced by tests/unit/resource-constraint-audit.test.js. The revision is the code baseline immediately before this documentation-only update.
+
+## Supported product baseline
+
+The product target is a desktop application operated by one person with a conventional physical keyboard and mouse. The browser compatibility target is the latest generally available stable release of each of the three engine families: Blink (Chrome/Chromium), Gecko (Firefox), and WebKit (Safari). The dated version snapshot, release-channel policy, input-device scope, and explicit non-goals are maintained in BROWSER-SUPPORT.md.
+
+This is a forward-looking support contract, not a statement that all three engines are already covered by CI. At this audit baseline, browser automation and V8 coverage are Chromium-specific; Firefox/Gecko and Safari/WebKit still require cross-engine validation.
+
+The supported input contract is keyboard and mouse. Pointer Events are retained as the standard event path for mouse interaction; they are not, by themselves, a requirement to support touchscreens, pens, or styluses. Device-specific touch, pen/stylus pressure or tilt, gamepad, motion, and voice input are outside the product scope. Preserve keyboard operation, ordinary mouse buttons and wheel behavior, focus handling, semantic controls, and accessible names/status information; these are part of the desktop interaction contract.
 
 ## Policy
 
@@ -18,9 +26,11 @@ Device-memory estimates are not proof that an operation is impossible. They may 
 
 ## Executive summary
 
-The core document model is sparse and tile-based. The current source does not show fixed upper bounds for logical canvas dimensions, zoom, brush size, outline thickness, font size, layer count, or history-step count. The layer list uses virtual scrolling, and a regression test retains more than 1,000 history actions.
+The core document model is sparse and tile-based. The current source does not show fixed upper bounds for logical canvas dimensions, zoom, brush size, outline thickness, font size, layer count, or history-step count. The layer list uses virtual scrolling, and regression coverage retains more than 1,000 history actions.
 
-Phase 2 removed the application-level raster side/pixel budget, the adaptive project tile/pixel budget, and the palette multiplier ceiling. Phase 3 removed fixed JPEG/SVG prefix ceilings and the remaining font/outline implementation bounds. Phase 4 adds a Blob-download fallback for browsers without File System Access API while preserving direct streaming writes when the native picker exists.
+The resource-limit work already implemented in phases 2–4 removed application-level raster and project import budgets, the palette multiplier ceiling, fixed JPEG/SVG prefix ceilings, the arbitrary font-family length check, and the 32-bit selection-outline index ceiling. The current save path streams directly to the native picker when available and uses a Blob-download fallback when it is not.
+
+The current checked-in statement-coverage baseline is 18,314 of 21,162 statements (86.5%) across 29 application modules, collected with Chromium/V8. CI currently checks syntax, static analysis, feature maps, unit/integration behavior, and Chromium browser scenarios. This baseline does not yet demonstrate equivalent behavior in Gecko or WebKit.
 
 ## A. User-visible limits or input boundaries
 
@@ -90,17 +100,19 @@ These limits apply to temporary or reconstructible data. Their fallback behavior
 
 The full CI workflow runs syntax/static checks, unit tests, Canvas/file-protocol/OPFS integration tests, Chromium scenarios, Windows file-protocol smoke tests, and statement-coverage checks.
 
-## E. Known issues to carry into later phases
+## E. Known issues and follow-up work
 
-1. **Done (phase 2):** removed application-side raster side/pixel rejection budgets. Positive safe-integer validation, incremental tile import, cooperative yielding, cancellation, and graceful allocation-error handling remain.
-2. **Done (phase 2):** removed adaptive project tile-record and aggregate decoded-pixel budgets. Incremental metadata parsing, tile validation, checksums, cancellation, cleanup, and atomic commit remain.
-3. **Done (phase 2):** removed the palette multiplier ceiling; large ranges use exact shade arithmetic and virtualized/recentered horizontal rendering.
-4. **Next:** replace fixed JPEG/SVG prefix probing with streaming/incremental parsing.
-5. **Review:** decide whether the 256-character font-family identifier validation is necessary and document its rationale.
-6. **Review:** assess the Uint32Array selection-outline edge-index ceiling and the 64-bit project-format length boundary.
-7. **Done (phase 3):** verify quota-limited OPFS spill remains an in-memory fallback and never trims Undo/Redo. The existing storage-status path and exclusive-session safeguards remain.
-8. **Done (phase 4):** both PNG and `.paint` saves fall back to a Blob-backed `<a download>` when `showSaveFilePicker()` is absent. Native File System Access API saves remain streamed directly to the chosen file. The fallback keeps chunks separate until Blob construction, releases buffered parts on abort/error, and starts the browser download only after successful finalization; it introduces no application-side file-size ceiling, but actual Blob allocation remains a browser/platform resource boundary.
+1. **Cross-engine validation remains outstanding.** The current browser harness is built around Chromium and the Chrome DevTools Protocol. Add equivalent desktop smoke/regression coverage for current stable Firefox (Gecko) and Safari (WebKit) in a later implementation phase. Do not describe the target engines as fully tested until those jobs actually run.
+2. **Desktop-only input simplification remains to be implemented.** The stylesheet still contains touch-oriented declarations and browser-prefixed declarations. Review each occurrence in the dedicated cleanup phase; remove only rules proven unnecessary for the supported mouse-and-keyboard experience and the three current engine families. Keep Pointer Events for mouse input.
+3. **History memory-budget simplification needs measurements.** The history resident-memory budget consults navigator.deviceMemory when that API is available and otherwise uses a fallback. Before replacing this heuristic with a single desktop budget, compare RAM use, OPFS spill frequency, undo latency, and large-document behavior on representative desktop systems.
+4. **Do not weaken the existing document-safety invariants during cleanup.** Preserve atomic project replacement, integrity checks, cancellation, staged cleanup, rollback, full Undo/Redo retention, and graceful handling of real browser allocation failures.
 
-## Phase 1, phase 2, phase 3 and phase 4
+## Completed resource-limit work
 
-Phase 1 recorded the original constraints and established the executable audit policy. Phase 2 removed application-side raster/project import budgets and the palette multiplier ceiling. Phase 3 replaced bounded JPEG/SVG prefix probes with incremental parsing, removed the arbitrary font-family length check, widened selection-outline link indices, and expanded tests for real format/storage boundaries. Phase 4 added a Blob-backed download fallback for PNG and `.paint` output when the native save picker is unavailable, including abort cleanup and browser-download regression coverage. The native picker path remains the preferred streaming path; the fallback buffers Blob parts until finalization and is subject to real browser allocation limits. The unsigned 64-bit `.paint` length field is retained because it is a file-format representation limit, not a product cap. Chromium remains the current CI browser engine; the fallback is tested by disabling the native picker in Chromium before a future cross-engine matrix expansion.
+- **Phase 2:** removed application-level raster side/pixel rejection budgets, adaptive project tile/pixel import budgets, and the palette multiplier ceiling. Positive safe-integer validation, incremental import, cancellation, yielding, and graceful allocation-error handling remain.
+- **Phase 3:** replaced fixed JPEG/SVG prefix probing with incremental parsing; removed the arbitrary font-family length check; changed selection-outline successor indices to exact safe-integer Float64 storage; and added tests for real format/storage boundaries.
+- **Phase 4:** added the Blob-backed download fallback for PNG and .paint output when the native save picker is absent. Native picker saves remain streamed; fallback chunks are released on abort/error, and the browser download begins only after successful finalization.
+
+## Stage 1 documentation baseline
+
+Stage 1 records the desktop-only interaction scope, the three target browser engines, the current stable version snapshot, and the gap between the intended support contract and existing Chromium-only CI. No application behavior or runtime compatibility code is changed by this documentation update.

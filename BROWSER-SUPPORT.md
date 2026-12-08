@@ -1,0 +1,65 @@
+# Desktop browser and input support
+
+**Policy recorded:** 2026-12-08  
+**Product type:** desktop browser application  
+**Input contract:** conventional physical keyboard and mouse
+
+## Supported browser engines
+
+Paint targets the latest generally available stable desktop release of each engine family. The version numbers below are a dated reference snapshot, not permanent version pins or minimum-version guarantees. They must be refreshed when checking or changing the support baseline.
+
+| Engine family | Reference browser | Stable version verified on 2026-12-08 | Official release information |
+|---|---|---|---|
+| Blink | Google Chrome / Chromium desktop | 158.0.8127.107 (Linux) and 158.0.8127.107/.108 (Windows/macOS) | [Chrome Releases — Stable Channel Update for Desktop, 2026-12-01](https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop.html) |
+| Gecko | Mozilla Firefox desktop | 161.0.1 (Release channel, 2026-12-02) | [Firefox 161.0.1 Release Notes](https://www.firefox.com/en-US/firefox/161.0.1/releasenotes/) |
+| WebKit | Apple Safari desktop | 27.2 (released 2026-10-26) | [Safari 27.2 Release Notes](https://developer.apple.com/documentation/safari-release-notes/safari-27_2-release-notes) |
+
+Chrome 159 was reported as an Early Stable rollout to a small percentage of users on 2026-12-02; the generally rolled-out desktop Stable update identified in the Chrome release notes on 2026-12-01 was Chrome 158. Safari 27.3 was Beta at the audit date. Neither an early rollout nor a Beta release is the stable reference for this snapshot.
+
+### Version policy
+
+- Compatibility work and automated validation target the latest generally available stable release, not a permanently pinned historical version.
+- When a new stable release becomes generally available, refresh the test environment and verify the three engine families against that release.
+- Beta, Developer, Nightly, Technology Preview, Extended Stable, and legacy browser channels are not required compatibility targets unless explicitly added by a later product decision.
+- Older browser versions are not part of the support contract. Do not add legacy fallbacks solely for versions older than the current stable target.
+- The snapshot above records what was verified on the policy date; it must not be presented as a guarantee that those exact patch versions remain current.
+
+## Supported operating environment
+
+The supported use case is a desktop/laptop computer running a current desktop build of the selected browser. Chrome/Chromium and Firefox desktop releases are the reference hosts for Blink and Gecko. Safari on macOS is the reference host for WebKit. Mobile browser builds, tablet layouts, and mobile operating systems are outside this product support contract.
+
+The browser engine and its real host environment both matter. A generic WebKit automation build is useful for engine-level checks, but it does not by itself prove that the Safari application on macOS behaves identically. Safari-specific verification must run on a supported macOS host.
+
+## Input devices and interaction
+
+The only required input devices are:
+
+- **Keyboard:** ordinary text entry, navigation between controls, modifier keys, Escape/Enter, and the application's documented keyboard shortcuts.
+- **Mouse:** ordinary pointing, clicking, dragging, the available mouse buttons used by the interface, and the wheel for scrolling/zooming where provided.
+
+The application uses the Pointer Events API as its unified event path for mouse input, including pointer capture and reliable completion/cancellation of drags. This API usage is required for the mouse workflow and must not be removed merely because the product does not target touch or pen input.
+
+The following device-specific input modes are explicitly out of scope:
+
+- touchscreens and finger gestures;
+- pens, styluses, pressure, tilt, twist, and other pen-specific measurements;
+- gamepads, motion controllers, voice input, and other alternative input peripherals.
+
+An unsupported input mode is not a reason to remove normal mouse behavior from the shared event pipeline. Browser-native behavior that happens to exist on a device does not create an application-level support commitment.
+
+## Preservation requirements during simplification
+
+- Keep every essential operation reachable with the mouse and keyboard.
+- Preserve the existing keyboard shortcuts and editable-field behavior.
+- Preserve left/right/middle mouse-button semantics wherever the application currently uses them, plus mouse-wheel behavior.
+- Preserve pointer capture, drag completion outside the canvas, cancellation, and recovery when the initiating mouse button is released.
+- Preserve semantic HTML controls, visible keyboard focus, accessible names, and status announcements. These improve the ordinary desktop experience and must not be removed as supposed support for extra hardware.
+- Do not introduce user-agent sniffing or version-specific branches when standard feature detection and standards-based behavior are sufficient.
+
+## Current implementation and test gap
+
+The current application already processes mouse interaction through Pointer Events and has extensive trusted-mouse regression coverage in Chromium. However, the existing CI browser automation and V8 statement coverage use Chromium/Chrome only. Firefox/Gecko and Safari/WebKit have not yet been established as passing CI targets.
+
+The follow-up browser-compatibility phase must add current stable Gecko and WebKit checks while retaining the existing Chromium-specific tests and tooling. At minimum, the cross-engine suite must exercise initialization, ordinary mouse drawing and dragging, keyboard shortcuts, selection, layer operations, Undo/Redo, file import, PNG export, project save/open, cancellation, and browser-specific storage/download fallbacks.
+
+A successful Chromium-only CI run is evidence for Blink only; it is not evidence that Gecko and WebKit have already passed.

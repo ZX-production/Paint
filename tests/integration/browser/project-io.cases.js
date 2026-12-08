@@ -4867,7 +4867,9 @@ module.exports = [
         const originalCreateObjectURL = URL.createObjectURL;
         const originalDecode = HTMLImageElement.prototype.decode;
         const originalError = showOperationError;
-        let objectUrlCalls = 0, decodeCalls = 0; const errors = [];
+        const originalConsoleError = console.error;
+        let objectUrlCalls = 0, decodeCalls = 0; const errors = [], consoleErrors = [];
+        console.error = (...args) => { consoleErrors.push(args.map(value => String(value)).join(' ')); };
         URL.createObjectURL = (...args) => { objectUrlCalls++; return originalCreateObjectURL(...args); };
         HTMLImageElement.prototype.decode = async function() { decodeCalls++; return originalDecode.call(this); };
         showOperationError = message => errors.push(message);
@@ -4878,12 +4880,13 @@ module.exports = [
             if (performance.now() - started > 5000) throw new Error('Oversized image rejection did not finish.');
             await new Promise(resolve => setTimeout(resolve, 0));
           }
-        } finally { URL.createObjectURL = originalCreateObjectURL; HTMLImageElement.prototype.decode = originalDecode; showOperationError = originalError; }
-        return { objectUrlCalls, decodeCalls, errors, inputFiles: input.files.length, unchanged: state.layers === originalLayers && state.canvasW === 5 && state.canvasH === 4 };
+        } finally { URL.createObjectURL = originalCreateObjectURL; HTMLImageElement.prototype.decode = originalDecode; showOperationError = originalError; console.error = originalConsoleError; }
+        return { objectUrlCalls, decodeCalls, errors, consoleErrors, inputFiles: input.files.length, unchanged: state.layers === originalLayers && state.canvasW === 5 && state.canvasH === 4 };
       })()`);
       assert.equal(result.objectUrlCalls, 0); assert.equal(result.decodeCalls, 0);
       assert.equal(result.inputFiles, 0); assert.equal(result.unchanged, true);
       assert.equal(result.errors.length, 1); assert.match(result.errors[0], /Предыдущий документ не изменён/);
+      assert.equal(result.consoleErrors.length, 1); assert.match(result.consoleErrors[0], /Размеры изображения/);
     },
   },
   {

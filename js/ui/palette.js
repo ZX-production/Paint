@@ -177,7 +177,6 @@ function renderPaletteViewport() {
     right._paletteRovingFocus = { rowIndex: 0, colorIndex: 0 };
   }
   right._paletteRovingFocus.colorIndex = clamp(right._paletteRovingFocus.colorIndex, 0, maxIndex);
-  if (right._paletteRovingFocus.colorIndex < origin) right._paletteOriginIndex = origin = right._paletteRovingFocus.colorIndex;
   const viewportWidth = right.clientWidth || Number.parseFloat(right.style.width) || innerWidth;
   const windowCells = Math.max(1, Math.floor(PALETTE_SCROLL_WINDOW_PX / cell));
   const physicalCells = Math.max(1, Math.min(windowCells, maxIndex - origin + 1));

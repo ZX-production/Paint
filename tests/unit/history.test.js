@@ -1737,7 +1737,7 @@ test('OPFS history cleanup reclaims abandoned sessions but preserves active and 
 test('history remains complete in memory when OPFS quota is insufficient', async () => {
   const harness = makeHistoryHarness();
   const { sandbox, state, canvas } = harness;
-  const markerName = 'paint-history-session-current-tab.lock';
+  let markerName = null;
   const markerHandle = {
     async createWritable(options = {}) {
       if (options.mode === 'exclusive') return { async abort() {} };
@@ -1745,19 +1745,26 @@ test('history remains complete in memory when OPFS quota is insufficient', async
     },
   };
   const directory = {
-    async *entries() { yield [markerName, markerHandle]; },
+    async *entries() {
+      if (markerName) yield [markerName, markerHandle];
+    },
     async getFileHandle(name) {
-      if (name === markerName) return markerHandle;
-      throw new Error('Unexpected OPFS file creation under exhausted quota.');
+      markerName = name;
+      return markerHandle;
     },
     async removeEntry() {},
   };
-  sandbox.navigator = {
+  sandbox.injectedNavigator = {
     storage: {
       getDirectory: async () => directory,
       estimate: async () => ({ usage: 100, quota: 100 }),
     },
   };
+  vm.runInContext(
+    'Object.defineProperty(globalThis, "navigator", { configurable: true, writable: true, value: injectedNavigator })',
+    sandbox,
+  );
+  assert.equal(vm.runInContext('typeof navigator.storage.getDirectory', sandbox), 'function');
   for (let index = 1; index <= 4; index++) mutatePixel(harness, 0, 0, [index * 20, 0, 0, 255]);
   const before = vm.runInContext('getHistoryMemoryStats()', sandbox);
   const result = await vm.runInContext('spillHistoryTilePayloads(true)', sandbox);

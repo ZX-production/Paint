@@ -7,6 +7,8 @@ const limits = require('../../js/document/resource-limits.js');
 test('document dimensions remain unlimited apart from positive safe-integer validation', () => {
   assert.equal(limits.assertDocumentDimensions(1_000_001, 1_000_003), true);
   assert.equal(limits.assertDocumentDimensions(2_000_000, 1), true);
+  assert.equal(limits.assertDocumentDimensions(32_769, 32_769), true);
+  assert.equal(limits.assertDocumentDimensions(Number.MAX_SAFE_INTEGER, 1), true);
   assert.throws(() => limits.assertDocumentDimensions(0, 1), RangeError);
   assert.throws(() => limits.assertDocumentDimensions(1, 1.5), RangeError);
   assert.throws(() => limits.assertDocumentDimensions(Number.MAX_SAFE_INTEGER + 1, 1), RangeError);
@@ -71,7 +73,7 @@ test('project serializer accepts large logical canvases and more than 512 layers
   largeCanvas.height = 1_000_003;
   assert.doesNotThrow(() => ProjectSerializer.prepareProject(largeCanvas));
   const manyLayers = makeProject();
-  manyLayers.layers = Array.from({ length: 513 }, (_, index) => ({
+  manyLayers.layers = Array.from({ length: 2049 }, (_, index) => ({
     name: 'Layer ' + (index + 1), visible: true, baseColor: null, tiles: [],
   }));
   assert.doesNotThrow(() => ProjectSerializer.prepareProject(manyLayers));

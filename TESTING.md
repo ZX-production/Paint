@@ -75,7 +75,7 @@ npm run test:browser
 - `test-results/coverage/coverage-summary.md`
 - `test-results/coverage/coverage-summary.json`
 
-The summary measures executable JavaScript **statement coverage**, not branch coverage. Two large flood-fill stress scenarios are deliberately excluded from profiling because precise coverage adds disproportionate runtime overhead; they still run in the ordinary browser suite.
+The summary measures executable JavaScript **statement coverage**, not branch coverage. Two large flood-fill stress scenarios and the picker-backed project save/reopen scenario are excluded only from V8 Precise Coverage because instrumentation adds disproportionate runtime overhead to those long-running operations; all three still run in the ordinary full browser suite.
 
 Coverage is run for pull requests and by the scheduled/manual GitHub Actions job. It uses six browser shards plus Canvas and `file://` coverage captures. Each coverage child process has a 12-minute watchdog; the CI job limit is 120 minutes.
 

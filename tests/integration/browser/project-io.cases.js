@@ -741,6 +741,7 @@ module.exports = [
   },
   {
     name: 'project toolbar save opens the picker without committing an active layer rename',
+    coverageExclude: 'The picker-backed project save and reopen flow is fully exercised in the regular Chromium suite; V8 Precise Coverage instrumentation can stall this end-to-end file stream beyond the suite timing window.',
     run: async browser => {
       await browser.evaluate(`(async () => {
         initCanvas(18, 12, '00000000');

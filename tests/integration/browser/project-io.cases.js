@@ -4938,6 +4938,14 @@ module.exports = [
           0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x02, 0x00, 0x03, 0x03, 0x01, 0x11, 0x00,
         ]);
         fixtures.jpeg = await parse(make('bounded.jpg', 'image/jpeg', jpeg), sig(jpeg));
+        const jpegWithFillAndStandalone = Uint8Array.from([
+          0xff, 0xd8, 0xff, 0xff, 0xd8, 0xff, 0x01, 0xff, 0xd0,
+          0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x06, 0x00, 0x09, 0x03, 0x01, 0x11, 0x00,
+        ]);
+        fixtures.jpegWithFillAndStandalone = await parse(
+          make('fill-and-standalone.jpg', 'image/jpeg', jpegWithFillAndStandalone),
+          sig(jpegWithFillAndStandalone),
+        );
 
         const appSegmentHeader = Uint8Array.from([0xff, 0xe1, 0xff, 0xff]);
         const appSegmentPayload = new Uint8Array(65533);
@@ -4992,6 +5000,37 @@ module.exports = [
         const prefixedSvg = new TextEncoder().encode('<svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="91px" height="37px"></svg:svg>');
         fixtures.svgPrefixedRoot = await parse(make('prefixed.svg', 'image/svg+xml', prefixedSvg), sig(prefixedSvg));
 
+        const xmlDeclaration = '<?xml version="1.0"?>';
+        const declarationBoundaryPadding = ' '.repeat(
+          (65535 - (xmlDeclaration.length % 65536) + 65536) % 65536,
+        );
+        const doctype = '<!DOCTYPE svg [<!ENTITY fake "' + 'd'.repeat(70000) + '>inside">]>';
+        const cdata = '<![CDATA[<svg width="1" height="1"></svg>]]>';
+        const genericTag = '<not-svg data="' + 'p'.repeat(70000) + '> still quoted"></not-svg>';
+        const invalidTagName = '<1broken>';
+        const beforeAlignedRoot = xmlDeclaration + declarationBoundaryPadding +
+          doctype + cdata + genericTag + invalidTagName;
+        const rootBoundaryPadding = ' '.repeat(
+          (65536 - ((beforeAlignedRoot.length + 4) % 65536)) % 65536,
+        );
+        const advancedSvg = new File([
+          beforeAlignedRoot,
+          rootBoundaryPadding,
+          '<svg width="44px" height="29px"></svg>',
+        ], 'declaration-cdata-tags.svg', { type: 'image/svg+xml' });
+        fixtures.svgAfterDeclarationsAndTags = await parse(
+          advancedSvg,
+          new Uint8Array([0x3c, 0x3f, 0x78, 0x6d]),
+        );
+
+        let svgWithoutRootRejected = false;
+        try {
+          const noRoot = new TextEncoder().encode('<html><body></body></html>');
+          await parse(make('no-root.svg', 'image/svg+xml', noRoot), sig(noRoot));
+        } catch (error) {
+          svgWithoutRootRejected = /SVG/.test(error.message);
+        }
+
         const malformedPng = new Uint8Array(24);
         malformedPng.set([137, 80, 78, 71, 13, 10, 26, 10]);
         new DataView(malformedPng.buffer).setUint32(8, 12, false);
@@ -5005,6 +5044,24 @@ module.exports = [
         try { await parse(make('no-frame.jpg', 'image/jpeg', jpegWithoutFrame), sig(jpegWithoutFrame)); }
         catch (error) { jpegWithoutFrameRejected = /JPEG/.test(error.message); }
 
+        const malformedJpegs = [
+          make('no-markers.jpg', 'image/jpeg', Uint8Array.from([0xff, 0xd8, ...new Uint8Array(70000).fill(0x20)])),
+          make('short-marker.jpg', 'image/jpeg', Uint8Array.from([0xff, 0xd8, 0xff, 0xff])),
+          make('short-length.jpg', 'image/jpeg', Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x01])),
+          make('overrun-segment.jpg', 'image/jpeg', Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff])),
+          make('short-sof.jpg', 'image/jpeg', Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x06, 0x08, 0x00, 0x01])),
+          make('stuffed-marker.jpg', 'image/jpeg', Uint8Array.from([0xff, 0xd8, 0xff, 0x00])),
+          make('truncated.jpg', 'image/jpeg', Uint8Array.from([0xff, 0xd8, 0xff])),
+        ];
+        let malformedJpegsRejected = 0;
+        for (const badJpeg of malformedJpegs) {
+          try {
+            await parse(badJpeg, new Uint8Array([0xff, 0xd8, 0xff, 0xe0]));
+          } catch (error) {
+            if (/JPEG/.test(error.message)) malformedJpegsRejected++;
+          }
+        }
+
         const unknown = await parse(make('unknown.bin', 'application/octet-stream', new Uint8Array([1, 2, 3, 4])), new Uint8Array([1, 2, 3, 4]));
         const aborted = new AbortController();
         const reason = new DOMException('probe aborted', 'AbortError');
@@ -5012,7 +5069,11 @@ module.exports = [
         let abortPropagated = false;
         try { await readRasterImageDimensions(make('aborted.png', 'image/png', malformedPng), sig(malformedPng), aborted.signal); }
         catch (error) { abortPropagated = error === reason; }
-        return { fixtures, longJpegSize, malformedPngRejected, jpegWithoutFrameRejected, unknown, abortPropagated, jpegAbortPropagated, probeReadCount };
+        return {
+          fixtures, longJpegSize, malformedPngRejected, jpegWithoutFrameRejected,
+          malformedJpegsRejected, malformedJpegsExpected: malformedJpegs.length,
+          svgWithoutRootRejected, unknown, abortPropagated, jpegAbortPropagated, probeReadCount,
+        };
       })()`);
 
       assert.ok(result.longJpegSize > 4 * 1024 * 1024);
@@ -5023,15 +5084,19 @@ module.exports = [
         webpVp8l: { width: 20, height: 15 },
         webpVp8: { width: 21, height: 16 },
         jpeg: { width: 3, height: 2 },
+        jpegWithFillAndStandalone: { width: 9, height: 6 },
         jpegAfterLongMetadata: { width: 9, height: 6 },
         svgDimensions: { width: 123, height: 45 },
         svgViewBox: { width: 321, height: 123 },
         svgDefault: { width: 300, height: 150 },
         svgAfterLongPrefix: { width: 777, height: 333 },
         svgPrefixedRoot: { width: 91, height: 37 },
+        svgAfterDeclarationsAndTags: { width: 44, height: 29 },
       });
       assert.equal(result.malformedPngRejected, true);
       assert.equal(result.jpegWithoutFrameRejected, true);
+      assert.equal(result.malformedJpegsRejected, result.malformedJpegsExpected);
+      assert.equal(result.svgWithoutRootRejected, true);
       assert.equal(result.unknown, null);
       assert.equal(result.abortPropagated, true);
       assert.equal(result.jpegAbortPropagated, true);

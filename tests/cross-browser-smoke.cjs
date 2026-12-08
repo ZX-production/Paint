@@ -129,8 +129,11 @@ function builder(){
   }
   return b;
 }
+async function evaluatePage(expression){
+  return driver.executeScript('return window.eval(arguments[0]);',expression);
+}
 async function waitFor(expression,message,timeout=20000){
-  await driver.wait(async()=>{try{return Boolean(await driver.executeScript('return ('+expression+');'));}catch{return false;}},timeout,message);
+  await driver.wait(async()=>{try{return Boolean(await evaluatePage(expression));}catch{return false;}},timeout,message);
 }
 async function resetApp(){
   await driver.get(appUrl);
@@ -214,7 +217,7 @@ async function openLayers(){
   await waitFor("document.getElementById('layersPanel').classList.contains('open')",'Layer panel must open');
 }
 async function initialization(){
-  const r=await driver.executeScript("return ({title:document.title,protocol:location.protocol,host:location.host,width:state.canvasW,height:state.canvasH,layers:state.layers.length,scripts:Array.from(document.scripts).filter(s=>s.src).length,loadedScripts:performance.getEntriesByType('resource').filter(e=>e.initiatorType==='script').length,remote:performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/^https?:/i.test(u)&&new URL(u).host!==location.host)});");
+  const r=await evaluatePage("({title:document.title,protocol:location.protocol,host:location.host,width:state.canvasW,height:state.canvasH,layers:state.layers.length,scripts:Array.from(document.scripts).filter(s=>s.src).length,loadedScripts:performance.getEntriesByType('resource').filter(e=>e.initiatorType==='script').length,remote:performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/^https?:/i.test(u)&&new URL(u).host!==location.host)})");
   assert.equal(r.title,'Paint');assert.equal(r.protocol,'http:');assert.ok(r.host.startsWith('127.0.0.1:'),'The application must use the isolated loopback test server.');assert.ok(r.width>0&&r.height>0);
   assert.equal(r.layers,1);assert.ok(r.scripts>=20);assert.ok(r.loadedScripts>=20,'All application scripts must load from the loopback HTTP origin.');assert.deepEqual(r.remote,[],'No remote runtime assets may be required.');
 }
@@ -222,13 +225,13 @@ async function mouseKeyboard(){
   await driver.findElement(By.css('[data-tool="stylus"]')).click();await waitFor("state.tool==='stylus'",'Brush tool activation');
   const canvas=await driver.findElement(By.id('view'));
   await driver.executeScript("window.__paintPointers=[];for(const t of ['pointerdown','pointermove','pointerup'])document.addEventListener(t,e=>{if(e.pointerType==='mouse')window.__paintPointers.push({type:t,trusted:e.isTrusted,buttons:e.buttons});});");
-  const before=await driver.executeScript('return state.historyIndex;');
+  const before=await evaluatePage('state.historyIndex');
   await driver.actions().move({origin:canvas,x:-18,y:-12}).press().pause(40).move({origin:canvas,x:20,y:14,duration:220}).release().perform();
   await waitFor('state.historyIndex>'+before,'Mouse stroke must create history');
   const events=await driver.executeScript('return window.__paintPointers;');
   assert.ok(events.some(e=>e.type==='pointerdown'&&e.trusted));assert.ok(events.some(e=>e.type==='pointermove'&&e.trusted&&(e.buttons&1)));
   assert.ok(events.some(e=>e.type==='pointerup'&&e.trusted));
-  const drawn=await driver.executeScript('return state.historyIndex;');await driver.executeScript('viewCanvas.focus();');
+  const drawn=await evaluatePage('state.historyIndex');await evaluatePage('viewCanvas.focus()');
   await driver.actions().keyDown(modifier).sendKeys('z').keyUp(modifier).perform();
   await waitFor('state.historyIndex==='+ (drawn-1),'Keyboard Undo');
   await driver.actions().keyDown(modifier).keyDown(Key.SHIFT).sendKeys('z').keyUp(Key.SHIFT).keyUp(modifier).perform();
@@ -239,8 +242,8 @@ async function selectionLayers(){
   const canvas=await driver.findElement(By.id('view'));
   await driver.actions().move({origin:canvas,x:-52,y:-36}).press().pause(40).move({origin:canvas,x:52,y:36,duration:220}).release().perform();
   await waitFor('Boolean(state.selection&&state.selection.w>0&&state.selection.h>0)','Mouse selection drag');
-  assert.equal(await driver.executeScript('return state.selection.type;'),'rect');
-  await driver.executeScript('viewCanvas.focus();');await driver.actions().keyDown(modifier).sendKeys('a').keyUp(modifier).perform();
+  assert.equal(await evaluatePage('state.selection.type'),'rect');
+  await evaluatePage('viewCanvas.focus()');await driver.actions().keyDown(modifier).sendKeys('a').keyUp(modifier).perform();
   await waitFor('state.selection&&state.selection.type==="rect"&&state.selection.x===0&&state.selection.y===0&&state.selection.w===state.canvasW&&state.selection.h===state.canvasH','Keyboard Select All');
   await openLayers();await driver.findElement(By.css('#layersPanel [data-lp="add"]')).click();
   await waitFor('state.layers.length===2','Add layer');await driver.findElement(By.css('#layersPanel [data-lp="remove"]')).click();
@@ -250,7 +253,7 @@ async function imagePng(){
   const data=await driver.executeScript("const c=document.createElement('canvas');c.width=8;c.height=6;const x=c.getContext('2d');x.fillStyle='#dc2244';x.fillRect(0,0,8,6);return c.toDataURL('image/png');");
   const file=path.join(tempDir,'browser-import.png');fs.writeFileSync(file,Buffer.from(data.split(',')[1],'base64'));await upload(file);
   await waitFor('state.canvasW===8&&state.canvasH===6&&!document.getElementById("documentLoadOverlay").classList.contains("open")','PNG file import',30000);
-  assert.deepEqual(await driver.executeScript('return Array.from(activeLayer().canvas.getContext("2d").getImageData(2,2,1,1).data);'),[220,34,68,255]);
+  assert.deepEqual(await evaluatePage('Array.from(activeLayer().canvas.getContext("2d").getImageData(2,2,1,1).data)'),[220,34,68,255]);
   const png=await save('[data-act="save"]','canvas.png','image/png');
   assert.equal(png.type,'image/png');assert.ok(png.size>40);assert.deepEqual(png.signature,[137,80,78,71,13,10,26,10]);
 }
@@ -273,11 +276,11 @@ async function cancelAndStorage(){
   await driver.executeScript(String.raw`const old=Object.getOwnPropertyDescriptor(window,'showSaveFilePicker');
     Object.defineProperty(window,'showSaveFilePicker',{configurable:true,enumerable:true,writable:true,value:async()=>{throw new DOMException('User cancelled.','AbortError');}});
     window.__paintRestoreCancel=()=>{if(old)Object.defineProperty(window,'showSaveFilePicker',old);else delete window.showSaveFilePicker;delete window.__paintRestoreCancel;};`);
-  const history=await driver.executeScript('return state.historyIndex;');await driver.findElement(By.css('[data-act="save"]')).click();
+  const history=await evaluatePage('state.historyIndex');await driver.findElement(By.css('[data-act="save"]')).click();
   await waitFor('!savingProject','Cancel save picker must release lock');await driver.executeScript('window.__paintRestoreCancel?.();');
-  assert.equal(await driver.executeScript('return state.historyIndex;'),history);
+  assert.equal(await evaluatePage('state.historyIndex'),history);
   const storage=await driver.executeAsyncScript(String.raw`const done=arguments[0];
-    getHistoryStorageDirectory().then(d=>done({directory:!!d,status:historyStorageStatus,api:typeof navigator.storage?.getDirectory==='function',
+    window.eval('getHistoryStorageDirectory()').then(d=>done({directory:!!d,status:window.eval('historyStorageStatus'),api:typeof navigator.storage?.getDirectory==='function',
       entries:!!d&&typeof d.entries==='function'})).catch(e=>done({error:String(e&&e.stack||e)}));`);
   assert.equal(storage.error,undefined);assert.ok(['available','cleanup-pending','memory-only','unavailable'].includes(storage.status));
   if(!storage.api){assert.equal(storage.status,'memory-only');assert.equal(storage.directory,false);}

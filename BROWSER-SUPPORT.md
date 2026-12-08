@@ -11,7 +11,7 @@ Paint targets the latest generally available stable desktop release of each engi
 | Engine family | Reference browser | Stable version verified on 2026-12-08 | Official release information |
 |---|---|---|---|
 | Blink | Google Chrome / Chromium desktop | 158.0.8127.107 (Linux) and 158.0.8127.107/.108 (Windows/macOS) | [Chrome Releases — Stable Channel Update for Desktop, 2026-12-01](https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop.html) |
-| Gecko | Mozilla Firefox desktop | 161.0.1 (Release channel, 2026-12-02) | [Firefox 161.0.1 Release Notes](https://www.firefox.com/en-US/firefox/161.0.1/releasenotes/) |
+| Gecko | Mozilla Firefox desktop | 162.0 (Release channel, 2026-12-08) | [Firefox 161.0.1 Release Notes](https://www.firefox.com/en-US/firefox/162.0/releasenotes/) |
 | WebKit | Apple Safari desktop | 27.2 (released 2026-10-26) | [Safari 27.2 Release Notes](https://developer.apple.com/documentation/safari-release-notes/safari-27_2-release-notes) |
 
 Chrome 159 was reported as an Early Stable rollout to a small percentage of users on 2026-12-02; the generally rolled-out desktop Stable update identified in the Chrome release notes on 2026-12-01 was Chrome 158. Safari 27.3 was Beta at the audit date. Neither an early rollout nor a Beta release is the stable reference for this snapshot.
@@ -62,7 +62,7 @@ The shared desktop smoke suite is implemented in `tests/cross-browser-smoke.cjs`
 
 - current Chrome Stable on Linux for Blink;
 - current Firefox Release on Linux for Gecko;
-- the actual Safari installed on a macOS runner for WebKit, using Apple's native `safaridriver`.
+- the actual Safari 27.2 installed on the macOS 15 Intel runner for WebKit, using Apple's native `safaridriver`.
 
 The same six scenarios run in each browser: local application initialization, trusted mouse drawing and pointer drags, keyboard Undo/Redo and Select All, selection, layer Add/Remove, PNG file import/export, project save/open, cancellation of the native save picker, detection of OPFS versus the safe in-memory history fallback, and the Blob-download fallback when File System Access saving is unavailable.
 

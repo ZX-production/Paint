@@ -39,7 +39,7 @@ async function waitFor(expression,message,timeout=20000){
 }
 async function resetApp(){
   await driver.get(appUrl);
-  await waitFor("document.readyState==="complete"&&typeof state==="object"&&state.layers.length===1&&viewCanvas.width>0",
+  await waitFor('document.readyState === "complete" && typeof state === "object" && state.layers.length === 1 && viewCanvas.width > 0',
     'Paint must initialize a single-layer document from file://');
   await driver.executeScript("window.__paintErrors=[];addEventListener('error',e=>window.__paintErrors.push(e.message||e.type));");
 }

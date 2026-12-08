@@ -262,7 +262,17 @@ async function projectAndFallback(){
   const project=await save('[data-act="saveProject"]','canvas.paint','application/x-single-file-paint');assert.ok(project.size>40);
   const file=path.join(tempDir,'round-trip.paint');fs.writeFileSync(file,Buffer.from(project.base64,'base64'));
   await driver.findElement(By.css('#layersPanel [data-lp="remove"]')).click();await waitFor('state.layers.length===1','Change layer stack before reopen');
-  await upload(file);await waitFor('state.canvasW===8&&state.canvasH===6&&state.layers.length===2&&!document.getElementById("documentLoadOverlay").classList.contains("open")','Project save/open round trip',30000);
+  await upload(file);
+  try{
+    await waitFor('state.canvasW===8&&state.canvasH===6&&state.layers.length===2&&!document.getElementById("documentLoadOverlay").classList.contains("open")','Project save/open round trip',30000);
+  }catch(error){
+    let projectState={};
+    try{
+      projectState=await evaluatePage('({canvasW:state.canvasW,canvasH:state.canvasH,layers:state.layers.map(layer=>({name:layer.name,width:layer.canvas&&layer.canvas.width,height:layer.canvas&&layer.canvas.height,visible:layer.visible})),historyIndex:state.historyIndex,documentLoadOverlayOpen:document.getElementById("documentLoadOverlay").classList.contains("open"),documentLoadOverlayText:document.getElementById("documentLoadOverlay").innerText,documentLoadProgress:document.getElementById("documentLoadProgress")&&document.getElementById("documentLoadProgress").value,fileInput:document.getElementById("fileOpen").value,bodyText:document.body.innerText.slice(-500),errors:window.__paintErrors||[]})');
+    }catch(captureError){projectState={captureError:String(captureError)};}
+    error.message+='\\nProject round-trip state: '+JSON.stringify(projectState);
+    throw error;
+  }
   await driver.executeScript(String.raw`const old=Object.getOwnPropertyDescriptor(window,'showSaveFilePicker'),click=HTMLAnchorElement.prototype.click;
     window.__paintDownload=null;Object.defineProperty(window,'showSaveFilePicker',{configurable:true,enumerable:true,writable:true,value:undefined});
     HTMLAnchorElement.prototype.click=function(){window.__paintDownload={name:this.download,url:this.href};};

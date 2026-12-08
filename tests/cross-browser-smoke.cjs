@@ -180,8 +180,31 @@ async function run(name,fn){
 }
 async function upload(file){
   await driver.executeScript("document.getElementById('fileOpen').style.display='block';");
-  try{await driver.findElement(By.id('fileOpen')).sendKeys(file);}
-  finally{await driver.executeScript("document.getElementById('fileOpen').style.display='none';");}
+  try{
+    if(process.env.PAINT_CROSS_BROWSER==='safari'){
+      // Safari's native WebDriver file-input sendKeys path can leave the
+      // selected file without firing the input change handler. Keep the
+      // real application file input and exercise its FileList/change path.
+      const bytes=fs.readFileSync(file).toString('base64');
+      const name=path.basename(file);
+      const type=name.toLowerCase().endsWith('.paint')?'application/x-single-file-paint':'image/png';
+      const result=await driver.executeAsyncScript(String.raw`const done=arguments[0],base64=arguments[1],name=arguments[2],type=arguments[3];
+        try{
+          const binary=atob(base64),data=new Uint8Array(binary.length);
+          for(let index=0;index<binary.length;index++)data[index]=binary.charCodeAt(index);
+          const selected=new File([data],name,{type,lastModified:Date.now()});
+          const transfer=new DataTransfer();transfer.items.add(selected);
+          const input=document.getElementById('fileOpen');
+          input.files=transfer.files;
+          input.dispatchEvent(new Event('change',{bubbles:true}));
+          done({ok:true,count:input.files.length});
+        }catch(error){done({ok:false,error:String(error&&error.stack||error)});}`,bytes,name,type);
+      assert.equal(result.ok,true,result.error||'Safari could not assign the test file to the native input.');
+      assert.equal(result.count,1,'Safari file input must expose the selected fixture.');
+    }else{
+      await driver.findElement(By.id('fileOpen')).sendKeys(file);
+    }
+  }finally{await driver.executeScript("document.getElementById('fileOpen').style.display='none';");}
 }
 async function picker(fileName,mime){
   await driver.executeScript(String.raw`const name=arguments[0],type=arguments[1];

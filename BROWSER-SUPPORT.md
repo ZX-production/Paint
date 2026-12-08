@@ -62,11 +62,11 @@ The shared desktop smoke suite is implemented in `tests/cross-browser-smoke.cjs`
 
 - current Chrome Stable on Linux for Blink;
 - current Firefox Release on Linux for Gecko;
-- the actual Safari 27.2 installed on GitHub's x64 `macos-15-intel` runner for WebKit, using Apple's native `safaridriver`.
+- the actual Safari 27.2 installed on GitHub's Apple Silicon `macos-15` runner for WebKit, using Apple's native `safaridriver`.
 
 The same six scenarios run in each browser: local application initialization, trusted mouse drawing and pointer drags, keyboard Undo/Redo and Select All, selection, layer Add/Remove, PNG file import/export, project save/open, cancellation of the native save picker, detection of OPFS versus the safe in-memory history fallback, and the Blob-download fallback when File System Access saving is unavailable.
 
-The suite serves the static application from a temporary loopback HTTP origin (127.0.0.1), so all three engines execute the same scripts under a secure local origin without relying on browser-specific `file://` script policies. It still uses real WebDriver input actions; it does not dispatch synthetic pointer or keyboard events to stand in for user input. PNG and project files are imported using the native file input, and local file fixtures are generated in a temporary directory and removed at process exit.
+The suite serves the static application from a temporary loopback HTTP origin (127.0.0.1), so all three engines execute the same scripts under a secure local origin without relying on browser-specific `file://` script policies. It still uses real WebDriver input actions; it does not dispatch synthetic pointer or keyboard events to stand in for user input. PNG and project files are imported through the native file input. Chrome and Firefox use WebDriver file selection; Safari assigns a real `File` to the same input via `DataTransfer` and dispatches its `change` event because native WebDriver file selection does not reliably trigger that handler there. Local fixtures are generated in a temporary directory and removed at process exit.
 
 The existing Chromium CDP suite, Windows and Chromium `file://` tests, and V8 statement coverage remain in place. They continue to provide Chromium-specific coverage (including trusted low-level mouse events and detailed pixel/compositing regressions) that is not duplicated in the shared suite. A passing cross-browser job certifies the current browser versions actually printed in its log; it does not permanently pin the support policy to a single version number.
 

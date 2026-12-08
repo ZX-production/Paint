@@ -44,7 +44,7 @@ npm install
 PAINT_CROSS_BROWSER=chrome npm run test:cross-browser
 ```
 
-Set `PAINT_CROSS_BROWSER` to `chrome`, `firefox`, or `safari`. Safari tests must run on macOS with native Safari WebDriver enabled. The suite automatically starts a temporary loopback HTTP server and runs the same six desktop scenarios in each browser using real WebDriver mouse and keyboard actions, native file selection, PNG/project round trips, cancellation, OPFS/memory history selection, and the Blob-download fallback. The dedicated Chromium `file://` smoke remains separate.
+Set `PAINT_CROSS_BROWSER` to `chrome`, `firefox`, or `safari`. Safari tests must run on macOS with native Safari WebDriver enabled. The suite automatically starts a temporary loopback HTTP server and runs the same six desktop scenarios in each browser using real WebDriver mouse and keyboard actions, PNG/project round trips, cancellation, OPFS/memory history selection, and the Blob-download fallback. Chrome and Firefox upload through WebDriver file selection; Safari assigns a real `File` to the same native input with `DataTransfer` and dispatches its `change` event because Safari's native WebDriver file-selection path is unreliable. The dedicated Chromium `file://` smoke remains separate.
 
 ## Browser test controls
 

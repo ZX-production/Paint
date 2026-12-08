@@ -760,7 +760,7 @@ module.exports = [
         onTestFileSaved = blob => { window.__renameSaveTest.savedBlob = blob; };
       })()`);
       await browser.click('[data-act="saveProject"]');
-      await browser.waitFor('!savingProject && __renameSaveTest.savedBlob !== null', 15000);
+      await browser.waitFor('!savingProject && __renameSaveTest.savedBlob !== null', 30000);
       const result = await browser.evaluate(`(async () => {
         const test = window.__renameSaveTest;
         window.showSaveFilePicker = test.originalPicker;

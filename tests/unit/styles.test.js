@@ -53,17 +53,23 @@ test('desktop-only interaction does not declare touch gestures or mobile-only in
   assert.equal(html.includes('inputmode='), false);
 });
 
-test('target browser releases use standard CSS declarations instead of legacy WebKit fallbacks', () => {
+test('target browsers hide number steppers without restoring unrelated legacy WebKit fallbacks', () => {
+  const spinnerRule = css.match(/input\\[type=number\\]::-webkit-inner-spin-button,\\s*input\\[type=number\\]::-webkit-outer-spin-button\\{([^}]*)\\}/);
+  assert.ok(spinnerRule, 'Blink/WebKit number steppers must have an explicit hiding rule.');
+  assert.match(spinnerRule[1], /-webkit-appearance:none/);
+  assert.match(spinnerRule[1], /margin:0/);
+
+  const cssWithoutSpinnerRule = css.replace(spinnerRule[0], '');
   for (const property of [
     '-webkit-appearance:',
     '-webkit-user-select:',
     '-webkit-user-drag:',
     '-webkit-backdrop-filter:',
   ]) {
-    assert.equal(css.includes(property), false, `Unexpected legacy declaration: ${property}`);
+    assert.equal(cssWithoutSpinnerRule.includes(property), false, `Unexpected legacy declaration outside number steppers: ${property}`);
   }
-  assert.equal(css.includes('::-webkit-outer-spin-button'), false);
-  assert.equal(css.includes('::-webkit-inner-spin-button'), false);
+  assert.equal(css.includes('::-webkit-outer-spin-button'), true);
+  assert.equal(css.includes('::-webkit-inner-spin-button'), true);
   assert.equal(css.includes('input[type=number]{appearance:textfield}'), true);
 });
 

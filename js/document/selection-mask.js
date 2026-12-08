@@ -202,8 +202,15 @@ function maskSetSpan(mask, y, left, right, selected = true) {
   return maskStorageSetSpan(mask, y, left, right, selected, false, true);
 }
 
-function maskStorageSetRange(mask, start, end, selected = true, packedViews = false, clearBounds = true, missingDataMessage = 'Отсутствует буфер маски выделения.') {
-  if (!mask) throw new Error('Отсутствует буфер маски выделения.');
+function maskStorageSetRange(mask, start, end, selected = true, packedViews = false, clearBounds = true, missingDataMessage = 'Отсутствует буфер маски выделения.', allowNullNoop = false) {
+  if (!mask) {
+    if (allowNullNoop) {
+      start = Math.max(0, Math.floor(start));
+      end = Math.max(start, Math.floor(end));
+      if (start >= end) return;
+    }
+    throw new Error(missingDataMessage);
+  }
   start = Math.max(0, Math.floor(start));
   end = Math.max(start, Math.floor(end));
   if (start >= end) return;

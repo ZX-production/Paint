@@ -327,7 +327,7 @@ function createDownloadSaveSink(filename, mimeType) {
       })();
       return closePromise;
     },
-    abort(reason) {
+    abort() {
       if (state === 'closed' || state === 'closing') {
         return closePromise ? closePromise.then(() => undefined, () => undefined) : Promise.resolve();
       }

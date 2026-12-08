@@ -56,13 +56,19 @@ An unsupported input mode is not a reason to remove normal mouse behavior from t
 - Preserve semantic HTML controls, visible keyboard focus, accessible names, and status announcements. These improve the ordinary desktop experience and must not be removed as supposed support for extra hardware.
 - Do not introduce user-agent sniffing or version-specific branches when standard feature detection and standards-based behavior are sufficient.
 
-## Current implementation and test gap
+## Cross-engine CI validation
 
-The current application already processes mouse interaction through Pointer Events and has extensive trusted-mouse regression coverage in Chromium. However, the existing CI browser automation and V8 statement coverage use Chromium/Chrome only. Firefox/Gecko and Safari/WebKit have not yet been established as passing CI targets.
+The shared desktop smoke suite is implemented in `tests/cross-browser-smoke.cjs` and runs through the standards-based Selenium WebDriver protocol. CI exercises:
 
-The follow-up browser-compatibility phase must add current stable Gecko and WebKit checks while retaining the existing Chromium-specific tests and tooling. At minimum, the cross-engine suite must exercise initialization, ordinary mouse drawing and dragging, keyboard shortcuts, selection, layer operations, Undo/Redo, file import, PNG export, project save/open, cancellation, and browser-specific storage/download fallbacks.
+- current Chrome Stable on Linux for Blink;
+- current Firefox Release on Linux for Gecko;
+- the actual Safari installed on a macOS runner for WebKit, using Apple's native `safaridriver`.
 
-A successful Chromium-only CI run is evidence for Blink only; it is not evidence that Gecko and WebKit have already passed.
+The same six scenarios run in each browser: local application initialization, trusted mouse drawing and pointer drags, keyboard Undo/Redo and Select All, selection, layer Add/Remove, PNG file import/export, project save/open, cancellation of the native save picker, detection of OPFS versus the safe in-memory history fallback, and the Blob-download fallback when File System Access saving is unavailable.
+
+The suite uses real WebDriver input actions; it does not dispatch synthetic pointer or keyboard events to stand in for user input. Local file fixtures are generated in a temporary directory and removed at process exit.
+
+The existing Chromium CDP suite, Windows `file://` test, and V8 statement coverage remain in place. They continue to provide Chromium-specific coverage (including trusted low-level mouse events and detailed pixel/compositing regressions) that is not duplicated in the shared suite. A passing cross-browser job certifies the current browser versions actually printed in its log; it does not permanently pin the support policy to a single version number.
 
 ## Phase 2: desktop-only style cleanup
 

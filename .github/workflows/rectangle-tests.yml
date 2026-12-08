@@ -110,6 +110,88 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  cross-browser:
+    name: Cross-browser interaction smoke (${{ matrix.browser }})
+    needs: checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chrome
+            os: ubuntu-latest
+          - browser: firefox
+            os: ubuntu-latest
+          - browser: safari
+            os: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+          package-manager-cache: false
+
+      - name: Install pinned WebDriver dependency
+        run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+
+      - name: Install current Chrome Stable
+        if: matrix.browser == 'chrome'
+        id: chrome
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+        with:
+          chrome-version: stable
+          install-dependencies: true
+
+      - name: Configure Chrome binary
+        if: matrix.browser == 'chrome'
+        run: echo "CHROME_BIN=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+
+      - name: Install current Firefox Release
+        if: matrix.browser == 'firefox'
+        id: firefox
+        uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        with:
+          firefox-version: latest
+
+      - name: Configure Firefox binary
+        if: matrix.browser == 'firefox'
+        run: echo "FIREFOX_BIN=${{ steps.firefox.outputs.firefox-path }}" >> "$GITHUB_ENV"
+
+      - name: Enable native Safari WebDriver
+        if: matrix.browser == 'safari'
+        run: sudo /usr/bin/safaridriver --enable
+
+      - name: Record browser version
+        shell: bash
+        run: |
+          case "${{ matrix.browser }}" in
+            chrome) "$CHROME_BIN" --version ;;
+            firefox) "$FIREFOX_BIN" --version ;;
+            safari)
+              /usr/bin/safaridriver --version
+              defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+              ;;
+          esac
+
+      - name: Run shared desktop scenarios
+        run: npm run test:cross-browser
+        env:
+          PAINT_CROSS_BROWSER: ${{ matrix.browser }}
+
+      - name: Upload cross-browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paint-cross-browser-${{ matrix.browser }}
+          path: test-results/cross-browser/
+          if-no-files-found: ignore
+          retention-days: 14
+
+
   browser-windows:
     name: Chromium file protocol smoke (Windows / Node 26)
     needs: checks
@@ -218,6 +300,7 @@ jobs:
     needs:
       - checks
       - browser
+      - cross-browser
       - browser-windows
       - coverage
     runs-on: ubuntu-latest
@@ -227,16 +310,19 @@ jobs:
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
+          CROSS_BROWSER_RESULT: ${{ needs.cross-browser.result }}
           WINDOWS_BROWSER_RESULT: ${{ needs.browser-windows.result }}
           COVERAGE_RESULT: ${{ needs.coverage.result }}
         shell: bash
         run: |
           printf 'Static and unit tests: %s\n' "$CHECKS_RESULT"
           printf 'Chromium integration and browser scenarios: %s\n' "$BROWSER_RESULT"
+          printf 'Cross-browser Chrome/Firefox/Safari smoke: %s\n' "$CROSS_BROWSER_RESULT"
           printf 'Windows file protocol smoke: %s\n' "$WINDOWS_BROWSER_RESULT"
           printf 'Chromium statement coverage: %s\n' "$COVERAGE_RESULT"
           if [[ "$CHECKS_RESULT" != "success" ||
                 "$BROWSER_RESULT" != "success" ||
+                "$CROSS_BROWSER_RESULT" != "success" ||
                 "$WINDOWS_BROWSER_RESULT" != "success" ||
                 "$COVERAGE_RESULT" != "success" ]]; then
             echo "::error::One or more required Paint CI jobs did not succeed."

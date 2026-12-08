@@ -1347,6 +1347,10 @@ module.exports = [
         right.scrollLeft = 900000;
         right.dispatchEvent(new Event('scroll'));
         const viewportLogicalAfterScroll = right._paletteOriginIndex + right.scrollLeft / cell;
+        const firstVisible = row.querySelector('.pBlock');
+        const positionDrift = firstVisible
+          ? Math.abs(Number.parseFloat(firstVisible.style.left) - (Number(firstVisible.dataset.colorIndex) - right._paletteOriginIndex) * cell)
+          : Infinity;
         return {
           multiplier,
           maxIndex,
@@ -1363,6 +1367,7 @@ module.exports = [
           rebasedOrigin: right._paletteOriginIndex,
           rebasedScrollLeft: right.scrollLeft,
           logicalDrift: Math.abs(viewportLogicalAfterScroll - viewportLogicalBeforeScroll - 900000 / cell),
+          positionDrift,
         };
       })()`);
       assert.equal(result.multiplier, 100000000);
@@ -1379,6 +1384,7 @@ module.exports = [
       assert.ok(result.rebasedOrigin > 0);
       assert.ok(result.rebasedScrollLeft < 600000);
       assert.ok(result.logicalDrift < 1);
+      assert.ok(result.positionDrift < 1);
     },
   },
   {

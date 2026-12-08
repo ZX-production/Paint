@@ -221,6 +221,7 @@ function renderPaletteViewport() {
         const next = [...row.children].find(child => Number(child.dataset.colorIndex) > idx);
         row.insertBefore(block, next || null);
       }
+      block.style.left = `${(idx - origin) * cell}px`;
       block.tabIndex = rowIndex === roving.rowIndex && idx === roving.colorIndex ? 0 : -1;
     }
   });

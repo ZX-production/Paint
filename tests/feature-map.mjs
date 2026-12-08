@@ -214,7 +214,9 @@ try {
         'tests/FEATURE-MAP.md is out of date. Run: node tests/feature-map.mjs --write. ' +
         `Current: ${current.length} characters, expected: ${markdown.length}; ` +
         `first difference at current line ${currentLine}, expected line ${expectedLine}.\\n` +
-        `Current: ${lineText(current, currentLine)}\\nExpected: ${lineText(markdown, expectedLine)}`,
+        `Current: ${lineText(current, currentLine)}\\nExpected: ${lineText(markdown, expectedLine)}\\n` +
+        `First code units: current U+${(current.charCodeAt(difference) ?? 0).toString(16).padStart(4, '0')}, ` +
+        `expected U+${(markdown.charCodeAt(difference) ?? 0).toString(16).padStart(4, '0')}`,
       );
     }
     process.stdout.write(`Feature map validated: ${stats.featureCount} areas, ${stats.mappedScenarioCount} scenarios across ${stats.browserCaseFileCount} browser modules and ${stats.testFileCount} test files.\n`);

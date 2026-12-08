@@ -56,6 +56,9 @@ test('system font faces become a sorted unique family list', () => {
 test('font family names are retained and safely encoded for CSS', () => {
   const { catalog } = createCatalog();
   assert.equal(catalog.resolveFontFamily('Example Local Font'), 'Example Local Font');
+  const longFamily = 'F'.repeat(4096);
+  assert.equal(catalog.resolveFontFamily(longFamily), longFamily);
+  assert.equal(catalog.fontFamilyCss(longFamily), `"${longFamily}"`);
   assert.equal(catalog.resolveFontFamily(''), 'system-ui');
   assert.equal(catalog.fontFamilyCss('system-ui'), 'system-ui');
   assert.equal(catalog.fontFamilyCss('Example "Display"'), '"Example \\"Display\\""');

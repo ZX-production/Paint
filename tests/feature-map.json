@@ -865,7 +865,7 @@
       "scenarios": [
         {
           "file": "tests/integration/browser/project-io.cases.js",
-          "name": "raster image headers expose bounded dimensions for BMP GIF JPEG WebP and SVG before decode"
+          "name": "raster image headers scan incrementally for JPEG and SVG metadata before decode"
         },
         {
           "file": "tests/integration/browser/project-io.cases.js",

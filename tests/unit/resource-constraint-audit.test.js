@@ -216,6 +216,23 @@ test('raster and project imports and palette multipliers have no artificial uppe
   assert.doesNotMatch(accessibility, /1–32/);
 });
 
+test('JPEG and SVG header probes are incremental and font families are not length-capped', () => {
+  const image = readRepositoryFile('js/io/image.js');
+  const fonts = readRepositoryFile('js/tools/font-catalog.js');
+  const selection = readRepositoryFile('js/rendering/selection-renderer.js');
+  const writer = readRepositoryFile('js/io/project-writer.js');
+  assert.match(image, /IMAGE_HEADER_SCAN_BUFFER_BYTES/);
+  assert.match(image, /readSvgRootStartTag/);
+  assert.doesNotMatch(image, /4 \* 1024 \* 1024/);
+  assert.doesNotMatch(image, /65536/);
+  assert.doesNotMatch(fonts, /family\.length\s*>\s*256/);
+  assert.match(selection, /let next = new Float64Array\(capacity\)/);
+  assert.doesNotMatch(selection, /nextCapacity = Math\.min\(0xffffffff/);
+  assert.match(selection, /queue: new Float64Array\(0\)/);
+  assert.doesNotMatch(selection, /size > 0xffffffff/);
+  assert.match(writer, /const MAX_UINT64 = 0xFFFFFFFFFFFFFFFFn/);
+});
+
 test('state assignments using clamp/min/max stay explicitly reviewed', async () => {
   const findings = [];
   for (const filename of collectJavaScriptFiles(path.join(ROOT, 'js'))) {
@@ -265,20 +282,14 @@ test('canvas creation, zoom, font size, and layer count have no fixed numeric up
     'Generated brush, outline, and font-size controls must not assign upper bounds.');
 });
 
-test('known validation and parser look-ahead bounds remain individually documented', () => {
-  const checks = [
-    { path: 'js/tools/font-catalog.js', marker: 'family.length > 256' },
-    { path: 'js/io/image.js', marker: '4 * 1024 * 1024' },
-    { path: 'js/io/image.js', marker: '65536' },
-    { path: 'js/rendering/selection-renderer.js', marker: '0xffffffff' },
-  ];
-  const registered = new Set(POLICY.specialSourceBounds.map(item => item.path + ':' + item.marker));
-  for (const item of checks) {
-    assert.ok(registered.has(item.path + ':' + item.marker),
-      item.path + ':' + item.marker + ' needs a documented reason.');
-    assert.ok(readRepositoryFile(item.path).includes(item.marker),
-      item.path + ' changed: review and update the special-bound inventory.');
-  }
+test('the project unsigned 64-bit file-length boundary is documented and enforced', () => {
+  const writer = readRepositoryFile('js/io/project-writer.js');
+  assert.match(writer, /const MAX_UINT64 = 0xFFFFFFFFFFFFFFFFn/);
+  assert.match(writer, /metadataByteLength > MAX_UINT64/);
+  assert.ok(POLICY.resourceConstants.some(item =>
+    item.path === 'js/io/project-writer.js' &&
+    item.name === 'MAX_UINT64' &&
+    item.classification === 'file-format-representation'));
 });
 
 test('the inventory and baseline document are linked from the test guide', () => {

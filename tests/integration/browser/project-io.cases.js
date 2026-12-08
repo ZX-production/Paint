@@ -4891,7 +4891,7 @@ module.exports = [
   },
   {
     freshPage: true,
-    name: 'raster image headers expose bounded dimensions for BMP GIF JPEG WebP and SVG before decode',
+    name: 'raster image headers scan incrementally for JPEG and SVG metadata before decode',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         const make = (name, type, bytes) => new File([bytes], name, { type });
@@ -4939,12 +4939,58 @@ module.exports = [
         ]);
         fixtures.jpeg = await parse(make('bounded.jpg', 'image/jpeg', jpeg), sig(jpeg));
 
+        const appSegmentHeader = Uint8Array.from([0xff, 0xe1, 0xff, 0xff]);
+        const appSegmentPayload = new Uint8Array(65533);
+        appSegmentPayload.fill(0x5a);
+        const appSegments = [];
+        for (let index = 0; index < 65; index++) appSegments.push(appSegmentHeader, appSegmentPayload);
+        const frame = Uint8Array.from([0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x06, 0x00, 0x09, 0x03, 0x01, 0x11, 0x00]);
+        const longJpeg = new File([Uint8Array.from([0xff, 0xd8]), ...appSegments, frame], 'long-metadata.jpg', { type: 'image/jpeg' });
+        fixtures.jpegAfterLongMetadata = await parse(longJpeg, new Uint8Array([0xff, 0xd8, 0xff, 0xe1]));
+
+        const abortController = new AbortController();
+        const abortReason = new DOMException('JPEG header probe aborted between chunks', 'AbortError');
+        let probeReadCount = 0;
+        const abortableJpeg = {
+          name: 'abortable.jpg',
+          type: 'image/jpeg',
+          size: longJpeg.size,
+          slice: (...args) => {
+            const blob = longJpeg.slice(...args);
+            return {
+              async arrayBuffer() {
+                const buffer = await blob.arrayBuffer();
+                if (++probeReadCount === 1) abortController.abort(abortReason);
+                return buffer;
+              },
+            };
+          },
+        };
+        let jpegAbortPropagated = false;
+        try {
+          await readRasterImageDimensions(abortableJpeg, new Uint8Array([0xff, 0xd8, 0xff, 0xe1]), abortController.signal);
+        } catch (error) {
+          jpegAbortPropagated = error === abortReason;
+        }
+
+        assert.ok(longJpeg.size > 4 * 1024 * 1024);
+
         const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="123px" height="45px"></svg>');
         fixtures.svgDimensions = await parse(make('bounded.svg', 'image/svg+xml', svg), sig(svg));
         const viewBoxSvg = new TextEncoder().encode('<svg viewBox="0 0 321 123"></svg>');
         fixtures.svgViewBox = await parse(make('viewbox.svg', 'image/svg+xml', viewBoxSvg), sig(viewBoxSvg));
         const defaultSvg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
         fixtures.svgDefault = await parse(make('default.svg', 'image/svg+xml', defaultSvg), sig(defaultSvg));
+
+        const longComment = '<!-- <svg width="1" height="1"> is not the document root ' + 'x'.repeat(70000) + ' -->';
+        const longAttribute = 'y'.repeat(70000);
+        const longSvg = new File([
+          '<?xml version="1.0"?>' + longComment +
+          '<svg data-probe="' + longAttribute + '" width="777px" height="333px"></svg>',
+        ], 'late-root.svg', { type: 'image/svg+xml' });
+        fixtures.svgAfterLongPrefix = await parse(longSvg, new Uint8Array([0x3c, 0x3f, 0x78, 0x6d]));
+        const prefixedSvg = new TextEncoder().encode('<svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="91px" height="37px"></svg:svg>');
+        fixtures.svgPrefixedRoot = await parse(make('prefixed.svg', 'image/svg+xml', prefixedSvg), sig(prefixedSvg));
 
         const malformedPng = new Uint8Array(24);
         malformedPng.set([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -4966,7 +5012,7 @@ module.exports = [
         let abortPropagated = false;
         try { await readRasterImageDimensions(make('aborted.png', 'image/png', malformedPng), sig(malformedPng), aborted.signal); }
         catch (error) { abortPropagated = error === reason; }
-        return { fixtures, malformedPngRejected, jpegWithoutFrameRejected, unknown, abortPropagated };
+        return { fixtures, malformedPngRejected, jpegWithoutFrameRejected, unknown, abortPropagated, jpegAbortPropagated, probeReadCount };
       })()`);
 
       assert.deepEqual(result.fixtures, {
@@ -4976,14 +5022,19 @@ module.exports = [
         webpVp8l: { width: 20, height: 15 },
         webpVp8: { width: 21, height: 16 },
         jpeg: { width: 3, height: 2 },
+        jpegAfterLongMetadata: { width: 9, height: 6 },
         svgDimensions: { width: 123, height: 45 },
         svgViewBox: { width: 321, height: 123 },
         svgDefault: { width: 300, height: 150 },
+        svgAfterLongPrefix: { width: 777, height: 333 },
+        svgPrefixedRoot: { width: 91, height: 37 },
       });
       assert.equal(result.malformedPngRejected, true);
       assert.equal(result.jpegWithoutFrameRejected, true);
       assert.equal(result.unknown, null);
       assert.equal(result.abortPropagated, true);
+      assert.equal(result.jpegAbortPropagated, true);
+      assert.equal(result.probeReadCount, 1);
     },
   },
 ];

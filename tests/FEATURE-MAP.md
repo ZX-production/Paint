@@ -291,7 +291,7 @@ Flood fill, выбор связных областей, отмена длите�
 **Integration:** `tests/integration/browser.test.js`, `tests/integration/canvas-compat.test.js`
 
 **Проверяемые браузерные сценарии:**
-- `tests/integration/browser/project-io.cases.js` — raster image headers expose bounded dimensions for BMP GIF JPEG WebP and SVG before decode
+- `tests/integration/browser/project-io.cases.js` — raster image headers scan incrementally for JPEG and SVG metadata before decode
 - `tests/integration/browser/project-io.cases.js` — zero-width PNG headers are rejected before creating an object URL or decoding an image
 - `tests/integration/browser/project-io.cases.js` — raster image import populates sparse tiles incrementally and omits transparent tiles
 - `tests/integration/browser/sparse-rendering.cases.js` — PNG export uses native CompressionStream and preserves exact pixels
@@ -373,7 +373,7 @@ Flood fill, выбор связных областей, отмена длите�
 
 Команда `npm run test:coverage` запускает воспроизводимые браузерные шарды и Canvas-проверки с V8 Precise Coverage в актуальном Chromium. Отчёт по исполняемым операторам для каждого JS-модуля создаётся в `test-results/coverage/coverage-summary.md` и `coverage-summary.json`. Это statement coverage, а не branch coverage.
 
-Два особо тяжёлых flood-fill stress-сценария исключены только из профилирования, поскольку точный V8-счётчик непропорционально замедляет обработку миллионов пикселей. Оба сценария продолжают выполняться в обычном `npm test`.
+Два особо тяжёлых flood-fill stress-сценария и сценарий сохранения проекта через файловый picker исключены только из профилирования, поскольку точный V8-счётчик непропорционально замедляет эти операции. Все три продолжают выполняться в обычном `npm test`.
 
 ## Как поддерживать карту
 

@@ -382,7 +382,7 @@ function createMaskOutlineEdgeStore(width, height) {
   let y2 = packedKeys ? null : new Float64Array(capacity);
   let direction = new Uint8Array(capacity);
   let visited = new Uint8Array(capacity);
-  let next = new Uint32Array(capacity);
+  let next = new Float64Array(capacity);
   const outgoing = new Map();
   const vertexKey = (x, y) => packedKeys ? y * stride + x : `${x}:${y}`;
   const keyX = key => packedKeys ? key % stride : NaN;
@@ -390,9 +390,13 @@ function createMaskOutlineEdgeStore(width, height) {
 
   const ensureCapacity = required => {
     if (required <= capacity) return;
+    if (!Number.isSafeInteger(required)) throw new RangeError('Число рёбер контура выделения превышает безопасную точность JavaScript.');
     let nextCapacity = capacity;
-    while (nextCapacity < required) nextCapacity = Math.min(0xffffffff, nextCapacity * 2);
-    if (nextCapacity < required) throw new RangeError('Слишком много рёбер контура выделения.');
+    while (nextCapacity < required) {
+      const doubled = nextCapacity * 2;
+      nextCapacity = Number.isSafeInteger(doubled) ? doubled : Number.MAX_SAFE_INTEGER;
+    }
+    if (nextCapacity < required) throw new RangeError('Число рёбер контура выделения превышает безопасную точность JavaScript.');
     const grow = (source, Type) => {
       const target = new Type(nextCapacity);
       target.set(source);
@@ -409,7 +413,7 @@ function createMaskOutlineEdgeStore(width, height) {
     }
     direction = grow(direction, Uint8Array);
     visited = grow(visited, Uint8Array);
-    next = grow(next, Uint32Array);
+    next = grow(next, Float64Array);
     capacity = nextCapacity;
   };
 
@@ -1074,11 +1078,11 @@ function strokeMaskOutlinePath(ctx, cache, sx, sy, sc, floating = null) {
   return true;
 }
 
-let floatingMaskEdgeScratch = { states: new Uint8Array(0), queue: new Uint32Array(0) };
+let floatingMaskEdgeScratch = { states: new Uint8Array(0), queue: new Float64Array(0) };
 
 function releaseFloatingMaskEdgeScratch() {
   floatingMaskEdgeScratch.states = new Uint8Array(0);
-  floatingMaskEdgeScratch.queue = new Uint32Array(0);
+  floatingMaskEdgeScratch.queue = new Float64Array(0);
 }
 
 function ensureFloatingMaskEdgeScratch(size) {
@@ -1090,10 +1094,13 @@ function ensureFloatingMaskEdgeScratch(size) {
 function visitExteriorMaskEdges(width, height, originX, originY, isSelected, toScreen, emit) {
   if (width <= 0 || height <= 0) return;
   const size = width * height;
-  if (!Number.isSafeInteger(size) || size > 0xffffffff) return;
-  const scratch = ensureFloatingMaskEdgeScratch(size);
+  if (!Number.isSafeInteger(size)) return;
+  let scratch;
+  try { scratch = ensureFloatingMaskEdgeScratch(size); }
+  catch (_) { releaseFloatingMaskEdgeScratch(); return; }
   const states = scratch.states;
   let queue = scratch.queue;
+  let scratchFailed = false;
   let selectedCount = 0;
   for (let y = 0; y < height; y++) {
     const row = y * width;
@@ -1109,13 +1116,18 @@ function visitExteriorMaskEdges(width, height, originX, originY, isSelected, toS
   let head = 0;
   let tail = 0;
   const addExterior = index => {
-    if (states[index] !== 0) return;
+    if (scratchFailed || states[index] !== 0) return;
     states[index] = 2;
     if (tail === queue.length) {
       const capacity = Math.min(size, Math.max(256, queue.length * 2));
-      const expanded = new Uint32Array(capacity);
-      expanded.set(queue.subarray(0, tail));
-      floatingMaskEdgeScratch.queue = expanded;
+      try {
+        const expanded = new Float64Array(capacity);
+        expanded.set(queue.subarray(0, tail));
+        floatingMaskEdgeScratch.queue = expanded;
+      } catch (_) {
+        scratchFailed = true;
+        return;
+      }
     }
     queue = floatingMaskEdgeScratch.queue;
     queue[tail++] = index;
@@ -1128,6 +1140,7 @@ function visitExteriorMaskEdges(width, height, originX, originY, isSelected, toS
     addExterior(y * width);
     if (width > 1) addExterior(y * width + width - 1);
   }
+  if (scratchFailed) { releaseFloatingMaskEdgeScratch(); return; }
   while (head < tail) {
     const index = queue[head++];
     const x = index % width;
@@ -1135,6 +1148,7 @@ function visitExteriorMaskEdges(width, height, originX, originY, isSelected, toS
     if (x + 1 < width) addExterior(index + 1);
     if (index >= width) addExterior(index - width);
     if (index + width < size) addExterior(index + width);
+    if (scratchFailed) { releaseFloatingMaskEdgeScratch(); return; }
   }
 
   for (let y = 0; y < height; y++) {

@@ -1227,25 +1227,253 @@ function imageProbeUint24LE(bytes, offset) {
   return bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
 }
 
-function jpegImageDimensions(bytes) {
-  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+const IMAGE_HEADER_SCAN_BUFFER_BYTES = 64 * 1024;
+
+async function readImageFileProbeRange(file, offset, length, signal = null) {
+  assertImageSourceProbeActive(signal);
+  const bytes = new Uint8Array(await file.slice(offset, Math.min(file.size, offset + length)).arrayBuffer());
+  assertImageSourceProbeActive(signal);
+  return bytes;
+}
+
+async function jpegImageDimensions(file, signal = null) {
+  if (file.size < 4) return null;
   const startOfFrameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
   let offset = 2;
-  while (offset + 4 <= bytes.length) {
-    if (bytes[offset] !== 0xff) { offset++; continue; }
-    while (bytes[offset] === 0xff) offset++;
-    if (offset >= bytes.length) return null;
-    const marker = bytes[offset++];
-    if (marker === 0xd9 || marker === 0xda) return null;
+
+  while (offset + 2 <= file.size) {
+    assertImageSourceProbeActive(signal);
+    const scan = await readImageFileProbeRange(
+      file,
+      offset,
+      IMAGE_HEADER_SCAN_BUFFER_BYTES,
+      signal,
+    );
+    if (!scan.length) return null;
+    const markerOffset = scan.indexOf(0xff);
+    if (markerOffset < 0) {
+      offset += scan.length;
+      continue;
+    }
+
+    offset += markerOffset + 1;
+    let markerBytes = await readImageFileProbeRange(file, offset, 1, signal);
+    if (markerBytes.length !== 1) return null;
+    while (markerBytes[0] === 0xff) {
+      offset++;
+      markerBytes = await readImageFileProbeRange(file, offset, 1, signal);
+      if (markerBytes.length !== 1) return null;
+    }
+    const marker = markerBytes[0];
+    offset++;
+
+    if (marker === 0xd9 || marker === 0xda || marker === 0x00) return null;
     if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
-    if (offset + 2 > bytes.length) return null;
-    const segmentLength = (bytes[offset] << 8) | bytes[offset + 1];
-    if (segmentLength < 2 || offset + segmentLength > bytes.length) return null;
+
+    const lengthBytes = await readImageFileProbeRange(file, offset, 2, signal);
+    if (lengthBytes.length !== 2) return null;
+    const segmentLength = (lengthBytes[0] << 8) | lengthBytes[1];
+    if (segmentLength < 2 || offset + segmentLength > file.size) return null;
+
     if (startOfFrameMarkers.has(marker)) {
       if (segmentLength < 7) return null;
-      return { width: (bytes[offset + 5] << 8) | bytes[offset + 6], height: (bytes[offset + 3] << 8) | bytes[offset + 4] };
+      const frame = await readImageFileProbeRange(file, offset, 7, signal);
+      if (frame.length !== 7) return null;
+      return {
+        width: (frame[5] << 8) | frame[6],
+        height: (frame[3] << 8) | frame[4],
+      };
     }
+
     offset += segmentLength;
+  }
+  return null;
+}
+
+function findXmlTagEnd(value, start) {
+  let quote = '';
+  for (let index = start; index < value.length; index++) {
+    const character = value[index];
+    if (quote) {
+      if (character === quote) quote = '';
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === '>') {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function findXmlDeclarationEnd(value, start) {
+  let quote = '';
+  let subsetDepth = 0;
+  for (let index = start; index < value.length; index++) {
+    const character = value[index];
+    if (quote) {
+      if (character === quote) quote = '';
+      continue;
+    }
+    if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === '[') {
+      subsetDepth++;
+    } else if (character === ']' && subsetDepth > 0) {
+      subsetDepth--;
+    } else if (character === '>' && subsetDepth === 0) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+async function readSvgRootStartTag(file, signal = null) {
+  let fileOffset = 0;
+  let pending = '';
+  let skipMode = null;
+  let skipQuote = '';
+  let skipSubsetDepth = 0;
+
+  while (fileOffset < file.size) {
+    assertImageSourceProbeActive(signal);
+    const end = Math.min(file.size, fileOffset + IMAGE_HEADER_SCAN_BUFFER_BYTES);
+    const chunk = await file.slice(fileOffset, end).text();
+    fileOffset = end;
+    assertImageSourceProbeActive(signal);
+    pending += chunk;
+
+    let cursor = 0;
+    let preserveAt = -1;
+    while (cursor < pending.length || skipMode === 'declaration' || skipMode === 'tag') {
+      if (skipMode === 'comment' || skipMode === 'cdata' || skipMode === 'processing-instruction') {
+        const terminator = skipMode === 'comment' ? '-->' : skipMode === 'cdata' ? ']]>' : '?>';
+        const close = pending.indexOf(terminator, cursor);
+        if (close < 0) {
+          const overlap = terminator.length - 1;
+          preserveAt = Math.max(cursor, pending.length - overlap);
+          break;
+        }
+        cursor = close + terminator.length;
+        skipMode = null;
+        continue;
+      }
+
+      if (skipMode === 'declaration') {
+        let closed = false;
+        while (cursor < pending.length) {
+          const character = pending[cursor++];
+          if (skipQuote) {
+            if (character === skipQuote) skipQuote = '';
+          } else if (character === '"' || character === "'") {
+            skipQuote = character;
+          } else if (character === '[') {
+            skipSubsetDepth++;
+          } else if (character === ']' && skipSubsetDepth > 0) {
+            skipSubsetDepth--;
+          } else if (character === '>' && skipSubsetDepth === 0) {
+            skipMode = null;
+            closed = true;
+            break;
+          }
+        }
+        if (!closed) {
+          pending = '';
+          cursor = 0;
+          break;
+        }
+        continue;
+      }
+
+      if (skipMode === 'tag') {
+        let closed = false;
+        while (cursor < pending.length) {
+          const character = pending[cursor++];
+          if (skipQuote) {
+            if (character === skipQuote) skipQuote = '';
+          } else if (character === '"' || character === "'") {
+            skipQuote = character;
+          } else if (character === '>') {
+            skipMode = null;
+            closed = true;
+            break;
+          }
+        }
+        if (!closed) {
+          pending = '';
+          cursor = 0;
+          break;
+        }
+        continue;
+      }
+
+      const tagStart = pending.indexOf('<', cursor);
+      if (tagStart < 0) {
+        cursor = pending.length;
+        break;
+      }
+
+      const tail = pending.slice(tagStart);
+      const partialPrefixes = ['<!--', '<![CDATA[', '<?', '</', '<!'];
+      if (fileOffset < file.size && partialPrefixes.some(prefix => prefix.startsWith(tail))) {
+        preserveAt = tagStart;
+        break;
+      }
+
+      if (tail.startsWith('<!--')) {
+        skipMode = 'comment';
+        cursor = tagStart + 4;
+        continue;
+      }
+      if (tail.startsWith('<![CDATA[')) {
+        skipMode = 'cdata';
+        cursor = tagStart + 9;
+        continue;
+      }
+      if (tail.startsWith('<?')) {
+        skipMode = 'processing-instruction';
+        cursor = tagStart + 2;
+        continue;
+      }
+      if (tail.startsWith('<!')) {
+        skipMode = 'declaration';
+        skipQuote = '';
+        skipSubsetDepth = 0;
+        cursor = tagStart + 2;
+        continue;
+      }
+      if (tail.startsWith('</')) {
+        skipMode = 'tag';
+        skipQuote = '';
+        cursor = tagStart + 2;
+        continue;
+      }
+
+      const nameMatch = /^<([a-z][a-z0-9:_.-]*)\b/i.exec(tail);
+      if (!nameMatch) {
+        cursor = tagStart + 1;
+        continue;
+      }
+      const name = nameMatch[1].toLowerCase();
+      const nameEnd = tagStart + nameMatch[0].length;
+      if (nameEnd === pending.length && fileOffset < file.size) {
+        preserveAt = tagStart;
+        break;
+      }
+      if (name !== 'svg' && !name.endsWith(':svg')) {
+        skipMode = 'tag';
+        skipQuote = '';
+        cursor = nameEnd;
+        continue;
+      }
+      const close = findXmlTagEnd(pending, nameEnd);
+      if (close < 0) {
+        preserveAt = tagStart;
+        break;
+      }
+      return pending.slice(tagStart, close + 1);
+    }
+
+    pending = preserveAt >= 0 ? pending.slice(preserveAt) : '';
   }
   return null;
 }
@@ -1294,16 +1522,12 @@ async function readRasterImageDimensions(file, signature, signal = null) {
     return null;
   }
   if (startsWith([0xff, 0xd8])) {
-    const header = new Uint8Array(await file.slice(0, Math.min(file.size, 4 * 1024 * 1024)).arrayBuffer());
-    assertImageSourceProbeActive(signal);
-    const dimensions = jpegImageDimensions(header);
+    const dimensions = await jpegImageDimensions(file, signal);
     if (!dimensions) throw new Error('Не удалось безопасно определить размеры JPEG до декодирования.');
     return dimensions;
   }
   if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) {
-    const prefix = await file.slice(0, Math.min(file.size, 65536)).text();
-    assertImageSourceProbeActive(signal);
-    const svgTag = prefix.match(/<svg\b[^>]*>/i)?.[0];
+    const svgTag = await readSvgRootStartTag(file, signal);
     if (!svgTag) throw new Error('Не удалось безопасно определить размеры SVG до декодирования.');
     const widthMatch = svgTag.match(/\bwidth\s*=\s*['"]\s*([\d.]+)\s*(?:px)?\s*['"]/i);
     const heightMatch = svgTag.match(/\bheight\s*=\s*['"]\s*([\d.]+)\s*(?:px)?\s*['"]/i);

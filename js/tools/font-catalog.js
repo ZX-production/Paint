@@ -82,7 +82,7 @@ function makeFontAccessError(name, message) {
 function resolveFontFamily(fontFamily) {
   if (typeof fontFamily !== 'string') return DEFAULT_FONT_FAMILY;
   const family = fontFamily.trim();
-  if (!family || family.length > 256 || /[\u0000-\u001f\u007f]/.test(family)) return DEFAULT_FONT_FAMILY;
+  if (!family || /[\u0000-\u001f\u007f]/.test(family)) return DEFAULT_FONT_FAMILY;
   return family;
 }
 

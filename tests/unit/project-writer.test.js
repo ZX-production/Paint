@@ -24,6 +24,7 @@ test('SFP6 header and footer include metadata length, CRC32 and the new footer s
   const header = ProjectOutputWriter.createHeader();
   const checksum = 0xA1B2C3D4;
   const footer = ProjectOutputWriter.createFooter(0x0102030405060708n, checksum);
+  const maximumLengthFooter = ProjectOutputWriter.createFooter(0xFFFFFFFFFFFFFFFFn, 0);
 
   assert.equal(ProjectOutputWriter.FORMAT_VERSION, 6);
   assert.equal(ProjectOutputWriter.TILE_SIZE, 256);
@@ -37,6 +38,7 @@ test('SFP6 header and footer include metadata length, CRC32 and the new footer s
   assert.deepEqual([...ProjectOutputWriter.createHeader()], [0x53, 0x46, 0x50, 0x36]);
   assert.equal(new DataView(footer.buffer).getBigUint64(0, true), 0x0102030405060708n);
   assert.equal(new DataView(footer.buffer).getUint32(8, true), checksum);
+  assert.equal(new DataView(maximumLengthFooter.buffer).getBigUint64(0, true), 0xFFFFFFFFFFFFFFFFn);
   await assert.rejects(Promise.resolve().then(() => ProjectOutputWriter.createFooter(-1n)), RangeError);
   await assert.rejects(Promise.resolve().then(() => ProjectOutputWriter.createFooter(0x10000000000000000n)), RangeError);
   await assert.rejects(Promise.resolve().then(() => ProjectOutputWriter.createFooter(1)), TypeError);

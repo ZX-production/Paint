@@ -152,6 +152,12 @@
       "name": "LAYER_LIST_RECENTER_MARGIN",
       "classification": "virtual-scroll-window",
       "reason": "Re-centers the physical scroll window without imposing a logical layer-count cap."
+    },
+    {
+      "path": "js/io/image.js",
+      "name": "IMAGE_HEADER_SCAN_BUFFER_BYTES",
+      "classification": "io-batch",
+      "reason": "Bounds the temporary read chunk for incremental JPEG marker and SVG markup scanning; total look-ahead follows valid file structure and has no fixed prefix ceiling."
     }
   ],
   "htmlInputBounds": [
@@ -263,30 +269,5 @@
       "reason": "Corner rounding is an angle in the 0–360 degree range."
     }
   ],
-  "specialSourceBounds": [
-    {
-      "path": "js/tools/font-catalog.js",
-      "marker": "family.length > 256",
-      "classification": "input-validation",
-      "reason": "Caps the font-family identifier string, not the selected font size."
-    },
-    {
-      "path": "js/io/image.js",
-      "marker": "4 * 1024 * 1024",
-      "classification": "bounded-parser-lookahead",
-      "reason": "JPEG marker scan currently stops after the first 4 MiB and may reject unusual files."
-    },
-    {
-      "path": "js/io/image.js",
-      "marker": "65536",
-      "classification": "bounded-parser-lookahead",
-      "reason": "SVG root-tag probe currently reads at most 65,536 bytes."
-    },
-    {
-      "path": "js/rendering/selection-renderer.js",
-      "marker": "0xffffffff",
-      "classification": "typed-array-representation",
-      "reason": "The selection-outline linked-list uses 32-bit indices; theoretical edge-count ceiling."
-    }
-  ]
+  "specialSourceBounds": []
 }

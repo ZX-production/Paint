@@ -1734,6 +1734,44 @@ test('OPFS history cleanup reclaims abandoned sessions but preserves active and 
   assert.equal(files.has('paint-history-data-active-tab-001.bin'), false);
   assert.equal(files.has('paint-history-data-current-tab-001.bin'), true);
 });
+test('history remains complete in memory when OPFS quota is insufficient', async () => {
+  const harness = makeHistoryHarness();
+  const { sandbox, state, canvas } = harness;
+  const markerName = 'paint-history-session-current-tab.lock';
+  const markerHandle = {
+    async createWritable(options = {}) {
+      if (options.mode === 'exclusive') return { async abort() {} };
+      throw new Error('A history payload write should not start when quota is exhausted.');
+    },
+  };
+  const directory = {
+    async *entries() { yield [markerName, markerHandle]; },
+    async getFileHandle(name) {
+      if (name === markerName) return markerHandle;
+      throw new Error('Unexpected OPFS file creation under exhausted quota.');
+    },
+    async removeEntry() {},
+  };
+  sandbox.navigator = {
+    storage: {
+      getDirectory: async () => directory,
+      estimate: async () => ({ usage: 100, quota: 100 }),
+    },
+  };
+  for (let index = 1; index <= 4; index++) mutatePixel(harness, 0, 0, [index * 20, 0, 0, 255]);
+  const before = vm.runInContext('getHistoryMemoryStats()', sandbox);
+  const result = await vm.runInContext('spillHistoryTilePayloads(true)', sandbox);
+  const after = vm.runInContext('getHistoryMemoryStats()', sandbox);
+  assert.equal(result.spilledPayloads, 0);
+  assert.equal(after.steps, 5);
+  assert.equal(after.residentPixelBytes, before.residentPixelBytes);
+  assert.equal(after.spilledPayloads, 0);
+  assert.equal(after.storageStatus, 'quota-limited');
+  vm.runInContext('undo()', sandbox);
+  assert.equal(state.historyIndex, 3);
+  assert.equal(getPixel(canvas, 0, 0)[0], 60);
+});
+
 test('history remains complete in memory when OPFS is unavailable', async () => {
   const harness = makeHistoryHarness();
   const { sandbox, state, canvas } = harness;

@@ -206,10 +206,10 @@ try {
       let difference = 0;
       while (difference < current.length && difference < markdown.length &&
           current[difference] === markdown[difference]) difference++;
-      const lineAt = (value, offset) => value.slice(0, offset).split('\\n').length;
+      const lineAt = (value, offset) => value.slice(0, offset).split('\n').length;
       const currentLine = lineAt(current, difference);
       const expectedLine = lineAt(markdown, difference);
-      const lineText = (value, line) => value.split('\\n')[line - 1] || '(end of file)';
+      const lineText = (value, line) => value.split('\n')[line - 1] || '(end of file)';
       throw new Error(
         'tests/FEATURE-MAP.md is out of date. Run: node tests/feature-map.mjs --write. ' +
         `Current: ${current.length} characters, expected: ${markdown.length}; ` +

@@ -1,6 +1,6 @@
 # Desktop browser and input support
 
-**Policy recorded:** 2026-12-08  
+**Policy recorded:** 2026-12-09  
 **Product type:** desktop browser application  
 **Input contract:** conventional physical keyboard and mouse
 
@@ -8,13 +8,13 @@
 
 Paint targets the latest generally available stable desktop release of each engine family. The version numbers below are a dated reference snapshot, not permanent version pins or minimum-version guarantees. They must be refreshed when checking or changing the support baseline.
 
-| Engine family | Reference browser | Stable version verified on 2026-12-08 | Official release information |
+| Engine family | Reference browser | Stable version verified on 2026-12-09 | Official release information |
 |---|---|---|---|
-| Blink | Google Chrome / Chromium desktop | 158.0.8127.107 (Linux) and 158.0.8127.107/.108 (Windows/macOS) | [Chrome Releases — Stable Channel Update for Desktop, 2026-12-01](https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop.html) |
+| Blink | Google Chrome / Chromium desktop | 159.0.8154.58 (Linux) and 159.0.8154.58/.59 (Windows/macOS) | [Chrome Releases — Stable Channel Update for Desktop, 2026-12-08](https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01009249016.html) |
 | Gecko | Mozilla Firefox desktop | 162.0 (Release channel, 2026-12-08) | [Firefox 162.0 Release Notes](https://www.firefox.com/en-US/firefox/162.0/releasenotes/) |
 | WebKit | Apple Safari desktop | 27.2 (released 2026-10-26) | [Safari 27.2 Release Notes](https://developer.apple.com/documentation/safari-release-notes/safari-27_2-release-notes) |
 
-Chrome 159 was reported as an Early Stable rollout to a small percentage of users on 2026-12-02; the generally rolled-out desktop Stable update identified in the Chrome release notes on 2026-12-01 was Chrome 158. Safari 27.3 was Beta at the audit date. Neither an early rollout nor a Beta release is the stable reference for this snapshot.
+Chrome 159 was promoted from Early Stable to the desktop Stable channel on 2026-12-08; the rollout is staged over the coming days/weeks. Firefox 162.0 entered the Release channel on 2026-12-08. Safari 27.3 remains Beta, so Safari 27.2 is still the current stable WebKit reference.
 
 ### Version policy
 
@@ -62,7 +62,7 @@ The shared desktop smoke suite is implemented in `tests/cross-browser-smoke.cjs`
 
 - current Chrome Stable on Linux for Blink;
 - current Firefox Release on Linux for Gecko;
-- the actual Safari 27.2 installed on GitHub's explicit Intel `macos-15-intel` runner for WebKit, using Apple's native `safaridriver`; CI rejects any other Safari version before running the smoke scenarios ([runner-image comparison](https://github.com/actions/runner-images/issues/15262)).
+- the actual Safari 27.2 preinstalled on GitHub's standard Apple Silicon `macos-26` runner for WebKit, using Apple's native `safaridriver`; CI rejects any other Safari version before running the smoke scenarios ([current runner image software list](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)).
 
 The same six scenarios run in each browser: local application initialization, trusted mouse drawing and pointer drags, keyboard Undo/Redo and Select All, selection, layer Add/Remove, PNG file import/export, project save/open, cancellation of the native save picker, detection of OPFS versus the safe in-memory history fallback, and the Blob-download fallback when File System Access saving is unavailable.
 

@@ -47,16 +47,24 @@ test('document-load cancel hover preserves readable contrast for its white label
 });
 
 test('desktop-only interaction does not declare touch gestures or mobile-only input hints', () => {
-  assert.doesNotMatch(css, /touch-action\\s*:/i);
-  assert.doesNotMatch(css, /-webkit-tap-highlight-color\\s*:/i);
-  assert.doesNotMatch(html, /<meta\\s+name=["']viewport["']/i);
-  assert.doesNotMatch(html, /\\binputmode\\s*=/i);
+  assert.equal(css.includes('touch-action:'), false);
+  assert.equal(css.includes('-webkit-tap-highlight-color:'), false);
+  assert.equal(html.includes('name="viewport"'), false);
+  assert.equal(html.includes('inputmode='), false);
 });
 
 test('target browser releases use standard CSS declarations instead of legacy WebKit fallbacks', () => {
-  assert.doesNotMatch(css, /-webkit-(?:appearance|user-select|user-drag|backdrop-filter)\\s*:/i);
-  assert.doesNotMatch(css, /input\\[type=number\\]::-webkit-(?:outer|inner)-spin-button/i);
-  assert.match(css, /input\\[type=number\\]\\s*\\{\\s*appearance:\\s*textfield\\s*\\}/i);
+  for (const property of [
+    '-webkit-appearance:',
+    '-webkit-user-select:',
+    '-webkit-user-drag:',
+    '-webkit-backdrop-filter:',
+  ]) {
+    assert.equal(css.includes(property), false, `Unexpected legacy declaration: ${property}`);
+  }
+  assert.equal(css.includes('::-webkit-outer-spin-button'), false);
+  assert.equal(css.includes('::-webkit-inner-spin-button'), false);
+  assert.equal(css.includes('input[type=number]{appearance:textfield}'), true);
 });
 
 test('custom progress indicators retain explicit Blink/WebKit and Gecko styling', () => {
@@ -65,8 +73,10 @@ test('custom progress indicators retain explicit Blink/WebKit and Gecko styling'
     const geckoStart = css.indexOf(`#${id}::-moz-progress-bar{`);
     assert.notEqual(webkitStart, -1, `Missing Blink/WebKit fill for ${id}.`);
     assert.notEqual(geckoStart, -1, `Missing Gecko fill for ${id}.`);
-    assert.match(css.slice(webkitStart, css.indexOf('}', webkitStart)), /background:var\\(--hov\\)/);
-    assert.match(css.slice(geckoStart, css.indexOf('}', geckoStart)), /background:var\\(--hov\\)/);
+    const webkitRule = css.slice(webkitStart, css.indexOf('}', webkitStart));
+    const geckoRule = css.slice(geckoStart, css.indexOf('}', geckoStart));
+    assert.equal(webkitRule.includes('background:var(--hov)'), true);
+    assert.equal(geckoRule.includes('background:var(--hov)'), true);
   }
 });
 
@@ -75,7 +85,7 @@ test('custom scrollbars keep standard color and thickness declarations for Gecko
     const start = css.indexOf(`${selector}{`);
     assert.notEqual(start, -1, `Missing scrollbar container rule for ${selector}.`);
     const rule = css.slice(start, css.indexOf('}', start));
-    assert.match(rule, /scrollbar-width:\\s*thin/);
-    assert.match(rule, /scrollbar-color:\\s*var\\(--active\\)\\s+var\\(--panel\\)/);
+    assert.equal(rule.includes('scrollbar-width:thin'), true);
+    assert.equal(rule.includes('scrollbar-color:var(--active) var(--panel)'), true);
   }
 });

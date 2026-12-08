@@ -202,7 +202,21 @@ try {
     process.stdout.write(`Feature map generated: ${path.relative(root, markdownPath)} (${stats.featureCount} areas, ${stats.mappedScenarioCount} scenarios, ${stats.testFileCount} test files).\n`);
   } else if (mode === '--check') {
     const current = (fs.existsSync(markdownPath) ? fs.readFileSync(markdownPath, 'utf8') : '').replace(/\r\n/g, '\n');
-    if (current !== markdown) throw new Error('tests/FEATURE-MAP.md is out of date. Run: node tests/feature-map.mjs --write');
+    if (current !== markdown) {
+      let difference = 0;
+      while (difference < current.length && difference < markdown.length &&
+          current[difference] === markdown[difference]) difference++;
+      const lineAt = (value, offset) => value.slice(0, offset).split('\\n').length;
+      const currentLine = lineAt(current, difference);
+      const expectedLine = lineAt(markdown, difference);
+      const lineText = (value, line) => value.split('\\n')[line - 1] || '(end of file)';
+      throw new Error(
+        'tests/FEATURE-MAP.md is out of date. Run: node tests/feature-map.mjs --write. ' +
+        `Current: ${current.length} characters, expected: ${markdown.length}; ` +
+        `first difference at current line ${currentLine}, expected line ${expectedLine}.\\n` +
+        `Current: ${lineText(current, currentLine)}\\nExpected: ${lineText(markdown, expectedLine)}`,
+      );
+    }
     process.stdout.write(`Feature map validated: ${stats.featureCount} areas, ${stats.mappedScenarioCount} scenarios across ${stats.browserCaseFileCount} browser modules and ${stats.testFileCount} test files.\n`);
   } else {
     throw new Error(`Unknown mode ${mode}. Use --check or --write.`);

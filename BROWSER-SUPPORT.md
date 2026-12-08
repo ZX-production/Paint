@@ -70,9 +70,9 @@ The suite serves the static application from a temporary loopback HTTP origin (1
 
 The existing Chromium CDP suite, Windows and Chromium `file://` tests, and V8 statement coverage remain in place. They continue to provide Chromium-specific coverage (including trusted low-level mouse events and detailed pixel/compositing regressions) that is not duplicated in the shared suite. A passing cross-browser job certifies the current browser versions actually printed in its log; it does not permanently pin the support policy to a single version number.
 
-## Phase 2: desktop-only style cleanup
+## Phase 2 (completed): desktop-only style cleanup
 
-The stylesheet and page markup no longer declare touch-action behavior, mobile tap-highlight styling, the mobile viewport meta hint, or virtual-keyboard inputmode hints. Standard `user-select`, `appearance`, and `backdrop-filter` declarations are used for the current Blink, Gecko, and WebKit target releases. Number inputs use the standard `appearance: textfield` rule rather than WebKit-only spinner selectors.
+The stylesheet and page markup no longer declare touch-action behavior, mobile tap-highlight styling, the mobile viewport meta hint, or virtual-keyboard inputmode hints. Standard `user-select`, `appearance`, and `backdrop-filter` declarations are used for the current Blink, Gecko, and WebKit target releases. Number inputs use the standard `appearance: textfield` declaration without WebKit-only spinner overrides; any increment/decrement controls shown by a browser remain native and usable with the mouse and keyboard.
 
 The application keeps Pointer Events as the mouse event pipeline, including capture and drag cancellation. This cleanup does not remove mouse-button or wheel behavior, keyboard shortcuts, keyboard focus, or semantic/accessibility support.
 

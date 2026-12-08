@@ -102,8 +102,8 @@ The full CI workflow runs syntax/static checks, unit tests, Canvas/file-protocol
 
 ## E. Known issues and follow-up work
 
-1. **Cross-engine validation remains outstanding.** The current browser harness is built around Chromium and the Chrome DevTools Protocol. Add equivalent desktop smoke/regression coverage for current stable Firefox (Gecko) and Safari (WebKit) in a later implementation phase. Do not describe the target engines as fully tested until those jobs actually run.
-2. **Desktop-only input simplification remains to be implemented.** The stylesheet still contains touch-oriented declarations and browser-prefixed declarations. Review each occurrence in the dedicated cleanup phase; remove only rules proven unnecessary for the supported mouse-and-keyboard experience and the three current engine families. Keep Pointer Events for mouse input.
+1. **Cross-engine smoke matrix implemented; Safari 27.2 execution is pending hosted-runner allocation.** Chrome Stable and Firefox Release each pass all six shared desktop scenarios. The workflow targets native Safari 27.2/SafariDriver on the standard Apple Silicon `macos-26` runner, but the latest Safari job remained queued without a runner at this audit update. Do not describe WebKit as validated until all six scenarios actually run. The deeper Chromium CDP and V8 coverage remain Chromium-specific.
+2. **Desktop-only input simplification completed on 2026-12-09.** Mobile/touch declarations and mobile-only HTML hints are absent; standard `user-select`, `appearance`, and `backdrop-filter` properties are used. Number inputs retain standard `appearance: textfield` without WebKit-only spinner overrides. The remaining Blink/WebKit scrollbar and progress pseudo-elements are intentional visual styling with Gecko standard counterparts. Keep Pointer Events as the mouse event pipeline.
 3. **History memory-budget simplification needs measurements.** The history resident-memory budget consults navigator.deviceMemory when that API is available and otherwise uses a fallback. Before replacing this heuristic with a single desktop budget, compare RAM use, OPFS spill frequency, undo latency, and large-document behavior on representative desktop systems.
 4. **Do not weaken the existing document-safety invariants during cleanup.** Preserve atomic project replacement, integrity checks, cancellation, staged cleanup, rollback, full Undo/Redo retention, and graceful handling of real browser allocation failures.
 
@@ -115,4 +115,15 @@ The full CI workflow runs syntax/static checks, unit tests, Canvas/file-protocol
 
 ## Stage 1 documentation baseline
 
-Stage 1 records the desktop-only interaction scope, the three target browser engines, the current stable version snapshot, and the gap between the intended support contract and existing Chromium-only CI. No application behavior or runtime compatibility code is changed by this documentation update.
+Stage 1 records the desktop-only interaction scope, the three target browser engines, the current stable version snapshot, and the cross-engine smoke-suite configuration. The target Safari 27.2 job is still subject to the availability of a GitHub-hosted macOS runner; a queued or cancelled job is not counted as a passing Safari result.
+
+## Phase 2 desktop-only style cleanup (2026-12-09)
+
+Completed for the ordinary desktop keyboard-and-mouse product contract:
+
+- Removed the WebKit number-stepper pseudo-element overrides. Numeric inputs now use the standard `appearance: textfield` declaration, leaving any native increment/decrement affordance under browser control.
+- Kept the standard `user-select`, `appearance`, and `backdrop-filter` declarations; mobile viewport and virtual-keyboard hints, `touch-action`, and tap-highlight styling remain absent.
+- Kept Pointer Events for mouse input, including capture and drag cancellation.
+- Kept intentionally customized Blink/WebKit scrollbar and progress pseudo-elements; matching Gecko scrollbar and progress declarations remain in place. These are current-engine presentation rules, not compatibility fallbacks for obsolete browsers.
+
+`tests/unit/styles.test.js` guards the absence of mobile-only hints and number-stepper overrides, and verifies that the intentional progress and Gecko/Blink scrollbar styling remains present.

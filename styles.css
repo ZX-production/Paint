@@ -17,9 +17,6 @@ input,textarea,[contenteditable]{user-select:text;}
 .field.wide{width:var(--dvh-15, 15dvh)}
 .field.right{text-align:right}
 input[type=number]{appearance:textfield}
-/* WebKit exposes number steppers as pseudo-elements; hide them without changing numeric input semantics. */
-input[type=number]::-webkit-inner-spin-button,
-input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .sep{width:1px;height:var(--dvh-2-5, 2.5dvh);background:var(--line);flex-shrink:0}
 #topPanel{position:fixed;top:0;left:0;right:0;height:var(--toolbar-height);min-height:30px;background:var(--panel);display:flex;align-items:center;padding:0 var(--dvh-0-5, 0.5dvh);gap:var(--dvh-0-5, 0.5dvh);z-index:100;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--active) var(--panel)}
 /* Intentional Blink/WebKit scrollbar styling; Gecko uses scrollbar-width/color above. */

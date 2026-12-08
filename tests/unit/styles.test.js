@@ -53,28 +53,23 @@ test('desktop-only interaction does not declare touch gestures or mobile-only in
   assert.equal(html.includes('inputmode='), false);
 });
 
-test('target browsers hide number steppers without restoring unrelated legacy WebKit fallbacks', () => {
-  const spinnerStart = css.indexOf('input[type=number]::-webkit-inner-spin-button,');
-  assert.notEqual(spinnerStart, -1, 'Blink/WebKit number steppers must have an explicit hiding rule.');
-  const spinnerEnd = css.indexOf('}', spinnerStart);
-  assert.notEqual(spinnerEnd, -1, 'The number stepper rule must be complete.');
-  const spinnerRule = css.slice(spinnerStart, spinnerEnd + 1);
-  assert.equal(spinnerRule.includes('input[type=number]::-webkit-outer-spin-button'), true);
-  assert.equal(spinnerRule.includes('-webkit-appearance:none'), true);
-  assert.equal(spinnerRule.includes('margin:0'), true);
-
-  const cssWithoutSpinnerRule = css.replace(spinnerRule, '');
+test('number controls use standard appearance without engine-specific spinner overrides', () => {
+  assert.equal(css.includes('input[type=number]{appearance:textfield}'), true);
+  for (const selector of [
+    '::-webkit-inner-spin-button',
+    '::-webkit-outer-spin-button',
+  ]) {
+    assert.equal(css.includes(selector), false, `Number controls must not carry a WebKit-only spinner override: ${selector}`);
+  }
   for (const property of [
     '-webkit-appearance:',
+    '-moz-appearance:',
     '-webkit-user-select:',
     '-webkit-user-drag:',
     '-webkit-backdrop-filter:',
   ]) {
-    assert.equal(cssWithoutSpinnerRule.includes(property), false, `Unexpected legacy declaration outside number steppers: ${property}`);
+    assert.equal(css.includes(property), false, `Unexpected engine-specific CSS fallback: ${property}`);
   }
-  assert.equal(css.includes('::-webkit-outer-spin-button'), true);
-  assert.equal(css.includes('::-webkit-inner-spin-button'), true);
-  assert.equal(css.includes('input[type=number]{appearance:textfield}'), true);
 });
 
 test('custom progress indicators retain explicit Blink/WebKit and Gecko styling', () => {
@@ -97,6 +92,12 @@ test('custom scrollbars keep standard color and thickness declarations for Gecko
     const rule = css.slice(start, css.indexOf('}', start));
     assert.equal(rule.includes('scrollbar-width:thin'), true);
     assert.equal(rule.includes('scrollbar-color:var(--active) var(--panel)'), true);
+  }
+});
+
+test('targeted Blink/WebKit scrollbar hooks remain for the supported desktop controls', () => {
+  for (const selector of ['#topPanel', '#paletteRight', '#layerList', '#fontsPanel']) {
+    assert.equal(css.includes(`${selector}::-webkit-scrollbar{`), true, `Missing Blink/WebKit scrollbar styling for ${selector}.`);
   }
 });
 

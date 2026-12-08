@@ -908,7 +908,10 @@ class ChromiumSession {
     this.acceptDialogs = true;
     try {
       await this.send('Page.navigate', { url: resetUrl });
-      await this.waitFor(`location.href === ${JSON.stringify(resetUrl)} && document.readyState === "complete"`, 7000);
+      // Precise V8 coverage can leave Chromium's renderer temporarily busy after a
+      // large sparse operation. Keep the reset bounded, but allow that renderer to
+      // finish before declaring the DevTools session unresponsive.
+      await this.waitFor(`location.href === ${JSON.stringify(resetUrl)} && document.readyState === "complete"`, 30000);
     } finally {
       this.acceptDialogs = false;
     }

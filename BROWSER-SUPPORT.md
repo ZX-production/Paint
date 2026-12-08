@@ -62,7 +62,7 @@ The shared desktop smoke suite is implemented in `tests/cross-browser-smoke.cjs`
 
 - current Chrome Stable on Linux for Blink;
 - current Firefox Release on Linux for Gecko;
-- the actual Safari 27.2 installed on GitHub's standard Apple Silicon `macos-26` runner for WebKit, using Apple's native `safaridriver`.
+- the actual Safari 27.2 installed on GitHub's explicit Intel `macos-15-intel` runner for WebKit, using Apple's native `safaridriver`; CI rejects any other Safari version before running the smoke scenarios ([runner-image comparison](https://github.com/actions/runner-images/issues/15262)).
 
 The same six scenarios run in each browser: local application initialization, trusted mouse drawing and pointer drags, keyboard Undo/Redo and Select All, selection, layer Add/Remove, PNG file import/export, project save/open, cancellation of the native save picker, detection of OPFS versus the safe in-memory history fallback, and the Blob-download fallback when File System Access saving is unavailable.
 

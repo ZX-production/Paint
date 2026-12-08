@@ -102,7 +102,7 @@ The full CI workflow runs syntax/static checks, unit tests, Canvas/file-protocol
 
 ## E. Known issues and follow-up work
 
-1. **Cross-engine smoke matrix implemented; Safari 27.2 execution is pending hosted-runner allocation.** Chrome Stable and Firefox Release each pass all six shared desktop scenarios. The workflow targets native Safari 27.2/SafariDriver on the standard Apple Silicon `macos-26` runner, but the latest Safari job remained queued without a runner at this audit update. Do not describe WebKit as validated until all six scenarios actually run. The deeper Chromium CDP and V8 coverage remain Chromium-specific.
+1. **Cross-engine smoke matrix implemented; Safari 27.2 execution is pending hosted-runner allocation.** Chrome Stable and Firefox Release each pass all six shared desktop scenarios. The workflow targets native Safari/SafariDriver on explicit `macos-15-intel`; an exact version gate requires Safari 27.2 before scenarios start. GitHub's runner-image comparison reports a working native WebDriver session on that label ([runner-images issue #15262](https://github.com/actions/runner-images/issues/15262)). Do not describe WebKit as validated until the job is allocated and all six scenarios actually pass. The deeper Chromium CDP and V8 coverage remain Chromium-specific.
 2. **Desktop-only input simplification completed on 2026-12-09.** Mobile/touch declarations and mobile-only HTML hints are absent; standard `user-select`, `appearance`, and `backdrop-filter` properties are used. Number inputs retain standard `appearance: textfield` without WebKit-only spinner overrides. The remaining Blink/WebKit scrollbar and progress pseudo-elements are intentional visual styling with Gecko standard counterparts. Keep Pointer Events as the mouse event pipeline.
 3. **History memory-budget simplification needs measurements.** The history resident-memory budget consults navigator.deviceMemory when that API is available and otherwise uses a fallback. Before replacing this heuristic with a single desktop budget, compare RAM use, OPFS spill frequency, undo latency, and large-document behavior on representative desktop systems.
 4. **Do not weaken the existing document-safety invariants during cleanup.** Preserve atomic project replacement, integrity checks, cancellation, staged cleanup, rollback, full Undo/Redo retention, and graceful handling of real browser allocation failures.
@@ -115,7 +115,7 @@ The full CI workflow runs syntax/static checks, unit tests, Canvas/file-protocol
 
 ## Stage 1 documentation baseline
 
-Stage 1 records the desktop-only interaction scope, the three target browser engines, the current stable version snapshot, and the cross-engine smoke-suite configuration. The target Safari 27.2 job is still subject to the availability of a GitHub-hosted macOS runner; a queued or cancelled job is not counted as a passing Safari result.
+Stage 1 records the desktop-only interaction scope, the three target browser engines, the current stable version snapshot, and the cross-engine smoke-suite configuration. The Safari 27.2 job uses the explicit `macos-15-intel` label and fails closed if the installed Safari version differs; a queued or cancelled job is not counted as a passing Safari result.
 
 ## Phase 2 desktop-only style cleanup (2026-12-09)
 

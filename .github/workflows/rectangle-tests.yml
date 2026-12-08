@@ -124,7 +124,7 @@ jobs:
           - browser: firefox
             os: ubuntu-latest
           - browser: safari
-            os: macos-26
+            os: macos-15-intel
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -173,7 +173,9 @@ jobs:
             firefox) "$FIREFOX_BIN" --version ;;
             safari)
               /usr/bin/safaridriver --version
-              defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+              safari_version=$(defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString)
+              echo "Safari version: $safari_version"
+              test "$safari_version" = "27.2"
               ;;
           esac
 

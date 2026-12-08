@@ -65,7 +65,6 @@
       throw new RangeError('Параметры документа содержат недопустимые значения.');
     }
     DocumentResourceLimits.assertDocumentDimensions(project.width, project.height);
-    const importBudget = DocumentResourceLimits.createProjectImportBudget();
     if (!project.settings || typeof project.settings !== 'object' || Array.isArray(project.settings)) {
       throw new TypeError('Настройки документа должны быть объектом.');
     }
@@ -109,7 +108,6 @@
         if (tile.solidColor !== null && tile.solidColor !== undefined && !isRgbaColor(tile.solidColor)) {
           throw new TypeError('Сплошной цвет тайла должен быть корректным цветом RGBA.');
         }
-        importBudget.addTile(tile.width, tile.height, tile.solidColor === null || tile.solidColor === undefined);
         yield 1;
       }
     }

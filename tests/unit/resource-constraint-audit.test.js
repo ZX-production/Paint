@@ -199,6 +199,7 @@ test('dynamic JavaScript max/maxLength setters and max attributes require explic
 test('raster and project imports and palette multipliers have no artificial upper caps', () => {
   const resourceLimits = readRepositoryFile('js/document/resource-limits.js');
   const project = readRepositoryFile('js/io/project.js');
+  const projectSerializer = readRepositoryFile('js/io/project-serializer.js');
   const image = readRepositoryFile('js/io/image.js');
   const controls = readRepositoryFile('js/ui/controls.js');
   const palette = readRepositoryFile('js/ui/palette.js');
@@ -206,6 +207,7 @@ test('raster and project imports and palette multipliers have no artificial uppe
   const accessibility = readRepositoryFile('js/ui/accessibility.js');
   assert.doesNotMatch(resourceLimits, /MAX_RASTER_DIMENSION|MAX_IMPORT_WORKING_SET_BYTES|MIN_IMPORT_WORKING_SET_BYTES|createProjectImportBudget/);
   assert.doesNotMatch(project, /projectImportBudget|createProjectImportBudget/);
+  assert.doesNotMatch(projectSerializer, /projectImportBudget|createProjectImportBudget/);
   assert.match(image, /DocumentResourceLimits\.assertRasterDimensions/);
   assert.doesNotMatch(controls, /clamp\(Math\.trunc\([^)]*\),\s*1,\s*32\)/);
   assert.doesNotMatch(html.match(/<input\b[^>]*id="multiplierInput"[^>]*>/)?.[0] || '', /\bmax=/i);

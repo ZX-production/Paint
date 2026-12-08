@@ -130,7 +130,7 @@ function builder(){
   return b;
 }
 async function waitFor(expression,message,timeout=20000){
-  await driver.wait(async()=>{try{return Boolean(await driver.executeScript(expression));}catch{return false;}},timeout,message);
+  await driver.wait(async()=>{try{return Boolean(await driver.executeScript('return ('+expression+');'));}catch{return false;}},timeout,message);
 }
 async function resetApp(){
   await driver.get(appUrl);

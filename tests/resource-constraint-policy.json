@@ -70,12 +70,6 @@
       "reason": "Unsigned 64-bit project file-length representation."
     },
     {
-      "path": "js/pixel-core.js",
-      "name": "MASK_DENSE_MAX_BYTES",
-      "classification": "representation-switch",
-      "reason": "Selects dense versus sparse mask storage; it is not a mask-size rejection threshold."
-    },
-    {
       "path": "js/rendering/composite-cache.js",
       "name": "COMPOSITE_VIEW_CACHE_MAX_BYTES",
       "classification": "derived-cache",

@@ -1331,6 +1331,7 @@ test('out-of-range sparse mask coordinates terminate without changing the image'
     const vm = require('node:vm');
     const { performance } = require('node:perf_hooks');
     const context = vm.createContext({ ArrayBuffer, Uint8Array, Uint8ClampedArray, Uint32Array, Number, Math, Map, RangeError, Error, setTimeout, performance });
+    vm.runInContext(fs.readFileSync(${JSON.stringify(path.join(root, 'js/document/selection-mask.js'))}, 'utf8'), context);
     vm.runInContext(fs.readFileSync(${JSON.stringify(path.join(root, 'js/pixel-core.js'))}, 'utf8'), context);
     const PixelCore = context.PixelCore;
     (async () => {

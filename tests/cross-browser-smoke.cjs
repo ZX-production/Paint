@@ -65,7 +65,7 @@ async function upload(file){
   finally{await driver.executeScript("document.getElementById('fileOpen').style.display='none';");}
 }
 async function picker(fileName,mime){
-  await driver.executeScript(function(name,type){
+  await driver.executeScript(String.raw`const name=arguments[0],type=arguments[1];
     const old=Object.getOwnPropertyDescriptor(window,'showSaveFilePicker'),chunks=[];
     window.__paintSavedFile=null;
     window.__paintRestorePicker=()=>{if(old)Object.defineProperty(window,'showSaveFilePicker',old);else delete window.showSaveFilePicker;delete window.__paintRestorePicker;};
@@ -75,18 +75,16 @@ async function picker(fileName,mime){
         close:async()=>{window.__paintSavedFile=new Blob(chunks,{type});},
         abort:async()=>{chunks.length=0;},
       }),
-    })});
-  },fileName,mime);
+    })});` ,fileName,mime);
 }
 async function readSaved(){
-  const result=await driver.executeAsyncScript(function(done){
+  const result=await driver.executeAsyncScript(String.raw`const done=arguments[0];
     (async()=>{
       const blob=window.__paintSavedFile;if(!(blob instanceof Blob))throw new Error('Output was not finalized.');
       const bytes=new Uint8Array(await blob.arrayBuffer());let raw='';
       for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));
       return{type:blob.type,size:blob.size,base64:btoa(raw),signature:Array.from(bytes.subarray(0,8))};
-    })().then(value=>done({ok:true,...value})).catch(error=>done({ok:false,error:String(error&&error.stack||error)}));
-  });
+    })().then(value=>done({ok:true,...value})).catch(error=>done({ok:false,error:String(error&&error.stack||error)}));`);
   assert.equal(result.ok,true,result.error||'Unable to inspect browser-generated output.');
   await driver.executeScript('window.__paintRestorePicker?.();');return result;
 }
@@ -100,9 +98,7 @@ async function openLayers(){
   await waitFor("document.getElementById('layersPanel').classList.contains('open')",'Layer panel must open');
 }
 async function initialization(){
-  const r=await driver.executeScript(()=>({title:document.title,protocol:location.protocol,width:state.canvasW,height:state.canvasH,layers:state.layers.length,
-    scripts:Array.from(document.scripts).filter(s=>s.src).length,
-    remote:performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/^https?:/i.test(u))}));
+  const r=await driver.executeScript("return ({title:document.title,protocol:location.protocol,width:state.canvasW,height:state.canvasH,layers:state.layers.length,scripts:Array.from(document.scripts).filter(s=>s.src).length,remote:performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/^https?:/i.test(u))});");
   assert.equal(r.title,'Paint');assert.equal(r.protocol,'file:');assert.ok(r.width>0&&r.height>0);
   assert.equal(r.layers,1);assert.ok(r.scripts>=20);assert.deepEqual(r.remote,[],'No remote runtime assets may be required.');
 }
@@ -135,7 +131,7 @@ async function selectionLayers(){
   await waitFor('state.layers.length===1','Remove layer');
 }
 async function imagePng(){
-  const data=await driver.executeScript(()=>{const c=document.createElement('canvas');c.width=8;c.height=6;const x=c.getContext('2d');x.fillStyle='#dc2244';x.fillRect(0,0,8,6);return c.toDataURL('image/png');});
+  const data=await driver.executeScript("const c=document.createElement('canvas');c.width=8;c.height=6;const x=c.getContext('2d');x.fillStyle='#dc2244';x.fillRect(0,0,8,6);return c.toDataURL('image/png');");
   const file=path.join(tempDir,'browser-import.png');fs.writeFileSync(file,Buffer.from(data.split(',')[1],'base64'));await upload(file);
   await waitFor('state.canvasW===8&&state.canvasH===6&&!document.getElementById("documentLoadOverlay").classList.contains("open")','PNG file import',30000);
   assert.deepEqual(await driver.executeScript('return Array.from(activeLayer().canvas.getContext("2d").getImageData(2,2,1,1).data);'),[220,34,68,255]);
@@ -148,30 +144,25 @@ async function projectAndFallback(){
   const file=path.join(tempDir,'round-trip.paint');fs.writeFileSync(file,Buffer.from(project.base64,'base64'));
   await driver.findElement(By.css('#layersPanel [data-lp="remove"]')).click();await waitFor('state.layers.length===1','Change layer stack before reopen');
   await upload(file);await waitFor('state.canvasW===8&&state.canvasH===6&&state.layers.length===2&&!document.getElementById("documentLoadOverlay").classList.contains("open")','Project save/open round trip',30000);
-  await driver.executeScript(function(){
-    const old=Object.getOwnPropertyDescriptor(window,'showSaveFilePicker'),click=HTMLAnchorElement.prototype.click;
+  await driver.executeScript(String.raw`const old=Object.getOwnPropertyDescriptor(window,'showSaveFilePicker'),click=HTMLAnchorElement.prototype.click;
     window.__paintDownload=null;Object.defineProperty(window,'showSaveFilePicker',{configurable:true,enumerable:true,writable:true,value:undefined});
     HTMLAnchorElement.prototype.click=function(){window.__paintDownload={name:this.download,url:this.href};};
-    window.__paintRestoreDownload=()=>{HTMLAnchorElement.prototype.click=click;if(old)Object.defineProperty(window,'showSaveFilePicker',old);else delete window.showSaveFilePicker;delete window.__paintRestoreDownload;};
-  });
+    window.__paintRestoreDownload=()=>{HTMLAnchorElement.prototype.click=click;if(old)Object.defineProperty(window,'showSaveFilePicker',old);else delete window.showSaveFilePicker;delete window.__paintRestoreDownload;};`);
   await driver.findElement(By.css('[data-act="save"]')).click();
   await waitFor('window.__paintDownload&&window.__paintDownload.name==="canvas.png"','Blob download fallback',30000);
   const result=await driver.executeScript('return window.__paintDownload;');assert.ok(result.url.startsWith('blob:'));
   await driver.executeScript('window.__paintRestoreDownload?.();');
 }
 async function cancelAndStorage(){
-  await driver.executeScript(function(){
-    const old=Object.getOwnPropertyDescriptor(window,'showSaveFilePicker');
+  await driver.executeScript(String.raw`const old=Object.getOwnPropertyDescriptor(window,'showSaveFilePicker');
     Object.defineProperty(window,'showSaveFilePicker',{configurable:true,enumerable:true,writable:true,value:async()=>{throw new DOMException('User cancelled.','AbortError');}});
-    window.__paintRestoreCancel=()=>{if(old)Object.defineProperty(window,'showSaveFilePicker',old);else delete window.showSaveFilePicker;delete window.__paintRestoreCancel;};
-  });
+    window.__paintRestoreCancel=()=>{if(old)Object.defineProperty(window,'showSaveFilePicker',old);else delete window.showSaveFilePicker;delete window.__paintRestoreCancel;};`);
   const history=await driver.executeScript('return state.historyIndex;');await driver.findElement(By.css('[data-act="save"]')).click();
   await waitFor('!savingProject','Cancel save picker must release lock');await driver.executeScript('window.__paintRestoreCancel?.();');
   assert.equal(await driver.executeScript('return state.historyIndex;'),history);
-  const storage=await driver.executeAsyncScript(function(done){
+  const storage=await driver.executeAsyncScript(String.raw`const done=arguments[0];
     getHistoryStorageDirectory().then(d=>done({directory:!!d,status:historyStorageStatus,api:typeof navigator.storage?.getDirectory==='function',
-      entries:!!d&&typeof d.entries==='function'})).catch(e=>done({error:String(e&&e.stack||e)}));
-  });
+      entries:!!d&&typeof d.entries==='function'})).catch(e=>done({error:String(e&&e.stack||e)}));`);
   assert.equal(storage.error,undefined);assert.ok(['available','cleanup-pending','memory-only','unavailable'].includes(storage.status));
   if(!storage.api){assert.equal(storage.status,'memory-only');assert.equal(storage.directory,false);}
   log('History storage='+storage.status+'; OPFS API='+storage.api+'; directory enumeration='+storage.entries);

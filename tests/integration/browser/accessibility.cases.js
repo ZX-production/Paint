@@ -1339,13 +1339,15 @@ module.exports = [
         const endTarget = setPaletteRovingFocus(0, maxIndex);
         const target = setPaletteRovingFocus(0, multiplier);
         const cell = Math.max(1, dvh(1.5));
-        const viewportLogicalBeforeScroll = right._paletteOriginIndex + right.scrollLeft / cell;
         const swatchCount = row.querySelectorAll('.pBlock').length;
         const physicalWidth = Number.parseFloat(row.style.width);
         const hasMaxAttribute = input.hasAttribute('max');
         const virtualScroll = right._paletteVirtualScroll;
+        right.style.scrollBehavior = 'auto';
         right.scrollLeft = 900000;
-        right.dispatchEvent(new Event('scroll'));
+        const scrollBeforeRebase = right.scrollLeft;
+        const viewportLogicalBeforeScroll = right._paletteOriginIndex + scrollBeforeRebase / cell;
+        handlePaletteScroll();
         const viewportLogicalAfterScroll = right._paletteOriginIndex + right.scrollLeft / cell;
         const firstVisible = row.querySelector('.pBlock');
         const positionDrift = firstVisible
@@ -1365,8 +1367,9 @@ module.exports = [
           hasMaxAttribute,
           virtualScroll,
           rebasedOrigin: right._paletteOriginIndex,
+          scrollBeforeRebase,
           rebasedScrollLeft: right.scrollLeft,
-          logicalDrift: Math.abs(viewportLogicalAfterScroll - viewportLogicalBeforeScroll - 900000 / cell),
+          logicalDrift: Math.abs(viewportLogicalAfterScroll - viewportLogicalBeforeScroll),
           positionDrift,
         };
       })()`);
@@ -1381,6 +1384,7 @@ module.exports = [
       assert.equal(result.virtualScroll, true);
       assert.ok(result.swatchCount < 100);
       assert.ok(result.physicalWidth <= 1000000);
+      assert.ok(result.scrollBeforeRebase > 750000);
       assert.ok(result.rebasedOrigin > 0);
       assert.ok(result.rebasedScrollLeft < 600000);
       assert.ok(result.logicalDrift < 1);

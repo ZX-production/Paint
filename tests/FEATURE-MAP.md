@@ -292,7 +292,7 @@ Flood fill, выбор связных областей, отмена длите�
 
 **Проверяемые браузерные сценарии:**
 - `tests/integration/browser/project-io.cases.js` — raster image headers expose bounded dimensions for BMP GIF JPEG WebP and SVG before decode
-- `tests/integration/browser/project-io.cases.js` — oversized PNG dimensions are rejected before creating an object URL or decoding an image
+- `tests/integration/browser/project-io.cases.js` — zero-width PNG headers are rejected before creating an object URL or decoding an image
 - `tests/integration/browser/project-io.cases.js` — raster image import populates sparse tiles incrementally and omits transparent tiles
 - `tests/integration/browser/sparse-rendering.cases.js` — PNG export uses native CompressionStream and preserves exact pixels
 - `tests/integration/browser/editing-tools.cases.js` — PNG export yields during large layer and tile passes and keeps exact row pixels

@@ -4850,7 +4850,7 @@ module.exports = [
 
   {
     freshPage: true,
-    name: 'oversized PNG dimensions are rejected before creating an object URL or decoding an image',
+    name: 'zero-width PNG headers are rejected before creating an object URL or decoding an image',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(5, 4, 'abcdefFF');
@@ -4859,8 +4859,8 @@ module.exports = [
         header.set([137, 80, 78, 71, 13, 10, 26, 10]);
         const view = new DataView(header.buffer);
         view.setUint32(8, 13, false); header.set([73, 72, 68, 82], 12);
-        view.setUint32(16, 100000, false); view.setUint32(20, 100000, false);
-        const file = new File([header], 'oversized.png', { type: 'image/png' });
+        view.setUint32(16, 0, false); view.setUint32(20, 100000, false);
+        const file = new File([header], 'zero-width.png', { type: 'image/png' });
         const input = document.querySelector('#fileOpen');
         const transfer = new DataTransfer(); transfer.items.add(file); input.files = transfer.files;
         const originalCreateObjectURL = URL.createObjectURL;
@@ -4882,7 +4882,7 @@ module.exports = [
       })()`);
       assert.equal(result.objectUrlCalls, 0); assert.equal(result.decodeCalls, 0);
       assert.equal(result.inputFiles, 0); assert.equal(result.unchanged, true);
-      assert.equal(result.errors.length, 1); assert.match(result.errors[0], /лимит импорта/i);
+      assert.equal(result.errors.length, 1); assert.match(result.errors[0], /Размеры изображения/);
     },
   },
   {

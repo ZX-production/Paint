@@ -869,7 +869,7 @@
         },
         {
           "file": "tests/integration/browser/project-io.cases.js",
-          "name": "oversized PNG dimensions are rejected before creating an object URL or decoding an image"
+          "name": "zero-width PNG headers are rejected before creating an object URL or decoding an image"
         },
         {
           "file": "tests/integration/browser/project-io.cases.js",

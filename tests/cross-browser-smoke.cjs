@@ -39,13 +39,34 @@ async function waitFor(expression,message,timeout=20000){
 }
 async function resetApp(){
   await driver.get(appUrl);
-  await waitFor('document.readyState === "complete" && typeof state === "object" && state.layers.length === 1 && viewCanvas.width > 0',
-    'Paint must initialize a single-layer document from file://');
-  await driver.executeScript("window.__paintErrors=[];addEventListener('error',e=>window.__paintErrors.push(e.message||e.type));");
+  await driver.executeScript("window.__paintErrors=[];addEventListener('error',e=>window.__paintErrors.push({message:e.message||e.type,source:e.filename||'',line:e.lineno||0}));");
+  try{
+    await waitFor('document.readyState === "complete" && typeof state === "object" && state.layers.length === 1 && viewCanvas.width > 0',
+      'Paint must initialize a single-layer document');
+  }catch(error){
+    let diagnostic={};
+    try{
+      diagnostic=await driver.executeScript("return ({href:location.href,readyState:document.readyState,title:document.title,bodyText:(document.body&&document.body.innerText||'').slice(0,1200),stateType:typeof state,windowStateType:typeof window.state,viewType:typeof viewCanvas,scripts:Array.from(document.scripts).map(s=>({src:s.src,ready:s.readyState||'',type:s.type})),resources:performance.getEntriesByType('resource').map(r=>({name:r.name,duration:Math.round(r.duration),size:r.transferSize||0})),errors:window.__paintErrors||[]});");
+    }catch(captureError){diagnostic={captureError:String(captureError)};}
+    let browserLogs=[];
+    try{browserLogs=(await driver.manage().logs().get('browser')).slice(-30).map(entry=>({level:entry.level.name,message:entry.message}));}
+    catch(logError){browserLogs=[{message:'Browser logs unavailable: '+String(logError)}];}
+    fs.mkdirSync(outputDir,{recursive:true});
+    const pathName=path.join(outputDir,browser+'-initialization-diagnostic.json');
+    fs.writeFileSync(pathName,JSON.stringify({diagnostic,browserLogs},null,2));
+    try{
+      fs.writeFileSync(path.join(outputDir,browser+'-initialization.png'),Buffer.from(await driver.takeScreenshot(),'base64'));
+    }catch(screenshotError){error.message+='\\nScreenshot failed: '+String(screenshotError);}
+    error.message+='\\nPage diagnostic: '+JSON.stringify(diagnostic);
+    error.message+='\\nBrowser log: '+JSON.stringify(browserLogs);
+    error.message+='\\nDiagnostic file: '+path.relative(root,pathName);
+    throw error;
+  }
 }
 async function run(name,fn){
-  await resetApp();log('RUN '+name);
   try{
+    await resetApp();
+    log('RUN '+name);
     await fn();
     assert.deepEqual(await driver.executeScript('return window.__paintErrors||[];'),[],'Unexpected uncaught page error.');
     passed++;log('PASS '+name);
@@ -53,9 +74,9 @@ async function run(name,fn){
     fs.mkdirSync(outputDir,{recursive:true});
     const safe=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
     const file=path.join(outputDir,browser+'-'+safe+'.png');
-    try{fs.writeFileSync(file,Buffer.from(await driver.takeScreenshot(),'base64'));error.message+='\nScreenshot: '+path.relative(root,file);}
-    catch(e){error.message+='\nScreenshot failed: '+e.message;}
-    try{error.message+='\nURL: '+await driver.getCurrentUrl();}catch{}
+    try{fs.writeFileSync(file,Buffer.from(await driver.takeScreenshot(),'base64'));error.message+='\\nScreenshot: '+path.relative(root,file);}
+    catch(e){error.message+='\\nScreenshot failed: '+e.message;}
+    try{error.message+='\\nURL: '+await driver.getCurrentUrl();}catch{}
     throw error;
   }
 }

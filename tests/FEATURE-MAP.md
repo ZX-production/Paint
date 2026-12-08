@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 206. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 24.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 207. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 24.
 
 ## Рисование кистью и обработка штрихов
 
@@ -255,7 +255,7 @@ Flood fill, выбор связных областей, отмена длите�
 
 ## Формат проекта, сохранение и открытие
 
-Сериализация проекта SFP6 с CRC32, потоковая запись через File System Access API, потоковый разбор метаданных и обратная совместимость с SFP1–SFP5.
+Сериализация проекта SFP6 с CRC32, потоковая запись через File System Access API, Blob-download fallback для браузеров без системного picker, потоковый разбор метаданных и обратная совместимость с SFP1–SFP5.
 
 **Unit:** `tests/unit/project-serializer.test.js`, `tests/unit/project-writer.test.js`, `tests/unit/resource-limits.test.js`
 **Integration:** `tests/integration/browser.test.js`, `tests/integration/opfs-exclusive.test.js`
@@ -267,13 +267,13 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/project-io.cases.js` — legacy SFP1 and SFP2 projects are imported into sparse layer surfaces
 - `tests/integration/browser/project-io.cases.js` — a malformed project is rejected without replacing the current document
 - `tests/integration/browser/project-io.cases.js` — legacy project sensitivity percentages migrate to integer channel tolerance
-- `tests/integration/browser/project-io.cases.js` — project save fails clearly when File System Access API is unavailable without completing a file write
+- `tests/integration/browser/project-io.cases.js` — project save reports a clear error when neither a native picker nor browser download support is available
 - `tests/integration/browser/project-io.cases.js` — project toolbar save opens the picker without committing an active layer rename
 - `tests/integration/browser/project-io.cases.js` — canceling the project picker leaves an active layer rename uncommitted
 - `tests/integration/browser/project-io.cases.js` — save picker security failures explain browser access restrictions for both formats
 - `tests/integration/browser/project-io.cases.js` — project metadata parses each tile incrementally and applies base color independent of property order
 - `tests/integration/browser/project-io.cases.js` — the toolbar exposes two save actions and streams them through the native file picker
-- `tests/integration/browser/project-io.cases.js` — both save actions require File System Access API and never use an alternate save path
+- `tests/integration/browser/project-io.cases.js` — both save actions fall back to Blob downloads when File System Access API is unavailable
 - `tests/integration/browser/project-io.cases.js` — streaming PNG and SFP6 saves write sequentially, round-trip and detect file corruption
 - `tests/integration/browser/project-io.cases.js` — legacy SFP3 and SFP5 projects remain readable with binary tiles and base colors
 - `tests/integration/browser/project-io.cases.js` — exclusive native writers report a clear conflict when another File System Access API writer holds the selected file
@@ -282,10 +282,11 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/project-io.cases.js` — native save rejects a selected filename with the wrong extension before opening a file stream
 - `tests/integration/browser/project-io.cases.js` — native save accepts uppercase matching file extensions for both formats
 - `tests/integration/browser/project-io.cases.js` — SFP6 serializer validates tile geometry and writes prepared metadata before acquiring output bytes
+- `tests/integration/browser/project-io.cases.js` — aborting a Blob-download sink releases queued chunks without creating a download
 
 ## Импорт изображений и PNG-экспорт
 
-Декодирование изображений, lossless PNG с адаптивным выбором всех пяти фильтров, включая широкие сегментные строки с ограниченным объёмом памяти, пакетная обработка строк и потоковая запись через File System Access API. Проверка консервативного определения прозрачности PNG, WebP и BMP сопоставлением с альфа-каналом декодированных изображений.
+Декодирование изображений, lossless PNG с адаптивным выбором всех пяти фильтров, включая широкие сегментные строки с ограниченным объёмом памяти, пакетная обработка строк, потоковая запись через File System Access API и Blob-download fallback при отсутствии системного picker. Проверка консервативного определения прозрачности PNG, WebP и BMP сопоставлением с альфа-каналом декодированных изображений.
 
 **Unit:** `tests/unit/project-writer.test.js`
 **Integration:** `tests/integration/browser.test.js`, `tests/integration/canvas-compat.test.js`
@@ -308,6 +309,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/project-io.cases.js` — image canvas expansion preserves pixels, view compensation, cursor coordinates and optional history
 - `tests/integration/browser/project-io.cases.js` — PNG preparation composites visible sparse and canvas layers with rotated floating content and disposes writers
 - `tests/integration/browser/project-io.cases.js` — raster tile import accepts a side longer than the former application ceiling
+- `tests/integration/browser/project-io.cases.js` — both save actions fall back to Blob downloads when File System Access API is unavailable
 
 ## Автономный запуск и локальные ресурсы
 

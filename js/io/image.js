@@ -1119,21 +1119,23 @@ async function saveCanvas() {
   let saveCompleted = false;
   let saveUiStarted = false;
   let saveStage = 'picker';
+  const useDownloadFallback = typeof window.showSaveFilePicker !== 'function';
+  let handle = null;
   try {
-    if (typeof window.showSaveFilePicker !== 'function') throw createSaveApiUnavailableError();
-    let handle;
-    try {
-      handle = await window.showSaveFilePicker({
-        suggestedName: 'canvas.png',
-        excludeAcceptAllOption: true,
-        types: [{ description: 'Изображение PNG', accept: { 'image/png': ['.png'] } }],
-      });
-    } catch (pickerError) {
-      if (pickerError?.name === 'AbortError') return;
-      throw pickerError;
+    if (!useDownloadFallback) {
+      try {
+        handle = await window.showSaveFilePicker({
+          suggestedName: 'canvas.png',
+          excludeAcceptAllOption: true,
+          types: [{ description: 'Изображение PNG', accept: { 'image/png': ['.png'] } }],
+        });
+      } catch (pickerError) {
+        if (pickerError?.name === 'AbortError') return;
+        throw pickerError;
+      }
+      saveStage = 'validate-handle';
+      assertNativeSaveFileHandleExtension(handle, 'png');
     }
-    saveStage = 'validate-handle';
-    assertNativeSaveFileHandleExtension(handle, 'png');
 
     saveStage = 'prepare';
     await waitForProjectSaveGestures();
@@ -1142,9 +1144,18 @@ async function saveCanvas() {
       throw createSaveOperationError('DOCUMENT_GESTURE_PREPARATION_FAILED', 'Не удалось безопасно подготовить текущее действие для экспорта изображения.');
     }
 
+    if (useDownloadFallback) {
+      saveStage = 'open-file';
+      fileWritable = createDownloadSaveSink('canvas.png', 'image/png');
+      outputSink = fileWritable;
+    }
     beginDocumentSaveProgressUi(saveController, 'save', reason => outputSink?.abort(reason));
     saveUiStarted = true;
-    updateDocumentSaveProgress('Подготовка изображения PNG…', 0, true);
+    updateDocumentSaveProgress(
+      useDownloadFallback ? 'Подготовка скачивания PNG…' : 'Подготовка изображения PNG…',
+      0,
+      true,
+    );
     throwIfDocumentSaveCancelled(saveSignal);
 
     exportSnapshot = createPngExportSnapshot();
@@ -1156,9 +1167,11 @@ async function saveCanvas() {
 
     throwIfDocumentSaveCancelled(saveSignal);
     saveStage = 'open-file';
-    fileWritable = await handle.createWritable({ mode: 'exclusive' });
-    throwIfDocumentSaveCancelled(saveSignal);
-    outputSink = createClassifiedSaveFileSink(fileWritable);
+    if (!useDownloadFallback) {
+      fileWritable = await handle.createWritable({ mode: 'exclusive' });
+      throwIfDocumentSaveCancelled(saveSignal);
+      outputSink = createClassifiedSaveFileSink(fileWritable);
+    }
 
     saveStage = 'encode';
     await preparedExport.writeTo(outputSink, {
@@ -1166,7 +1179,10 @@ async function saveCanvas() {
       onStage: stage => { saveStage = stage; },
       onFinalizing: () => {
         saveStage = 'finalize';
-        setDocumentSaveCancelable(false, 'Фиксация PNG-файла…');
+        setDocumentSaveCancelable(
+          false,
+          useDownloadFallback ? 'Подготовка скачивания PNG…' : 'Фиксация PNG-файла…',
+        );
       },
       onProgress: progress => updateDocumentSaveProgress(progress.message, progress.value),
     });
@@ -1190,8 +1206,9 @@ async function saveCanvas() {
     preparedExport?.dispose();
     exportSnapshot?.dispose();
     const focusKind = activeSaveKind || 'save';
-    const announcement = saveCompleted ? 'Изображение PNG сохранено.' :
-      saveController.signal.aborted ? 'Сохранение PNG отменено.' : '';
+    const announcement = saveCompleted
+      ? (useDownloadFallback ? 'Скачивание изображения PNG начато.' : 'Изображение PNG сохранено.')
+      : saveController.signal.aborted ? 'Сохранение PNG отменено.' : '';
     setDocumentSaving(false, null, announcement);
     if (saveUiStarted) endDocumentSaveProgressUi(focusKind, returnFocusCandidate);
     else if (returnFocusCandidate?.isConnected && state.textField?.el === returnFocusCandidate) {

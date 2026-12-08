@@ -754,7 +754,7 @@
     {
       "id": "project-save-open",
       "title": "Формат проекта, сохранение и открытие",
-      "purpose": "Сериализация проекта SFP6 с CRC32, потоковая запись через File System Access API, потоковый разбор метаданных и обратная совместимость с SFP1–SFP5.",
+      "purpose": "Сериализация проекта SFP6 с CRC32, потоковая запись через File System Access API, Blob-download fallback для браузеров без системного picker, потоковый разбор метаданных и обратная совместимость с SFP1–SFP5.",
       "unit": [
         "tests/unit/project-serializer.test.js",
         "tests/unit/project-writer.test.js",
@@ -791,7 +791,7 @@
         },
         {
           "file": "tests/integration/browser/project-io.cases.js",
-          "name": "project save fails clearly when File System Access API is unavailable without completing a file write"
+          "name": "project save reports a clear error when neither a native picker nor browser download support is available"
         },
         {
           "file": "tests/integration/browser/project-io.cases.js",
@@ -815,7 +815,7 @@
         },
         {
           "file": "tests/integration/browser/project-io.cases.js",
-          "name": "both save actions require File System Access API and never use an alternate save path"
+          "name": "both save actions fall back to Blob downloads when File System Access API is unavailable"
         },
         {
           "file": "tests/integration/browser/project-io.cases.js",
@@ -848,13 +848,17 @@
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "SFP6 serializer validates tile geometry and writes prepared metadata before acquiring output bytes"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "aborting a Blob-download sink releases queued chunks without creating a download"
         }
       ]
     },
     {
       "id": "image-import-png-export",
       "title": "Импорт изображений и PNG-экспорт",
-      "purpose": "Декодирование изображений, lossless PNG с адаптивным выбором всех пяти фильтров, включая широкие сегментные строки с ограниченным объёмом памяти, пакетная обработка строк и потоковая запись через File System Access API. Проверка консервативного определения прозрачности PNG, WebP и BMP сопоставлением с альфа-каналом декодированных изображений.",
+      "purpose": "Декодирование изображений, lossless PNG с адаптивным выбором всех пяти фильтров, включая широкие сегментные строки с ограниченным объёмом памяти, пакетная обработка строк, потоковая запись через File System Access API и Blob-download fallback при отсутствии системного picker. Проверка консервативного определения прозрачности PNG, WebP и BMP сопоставлением с альфа-каналом декодированных изображений.",
       "unit": [
         "tests/unit/project-writer.test.js"
       ],
@@ -930,6 +934,10 @@
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "raster tile import accepts a side longer than the former application ceiling"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "both save actions fall back to Blob downloads when File System Access API is unavailable"
         }
       ]
     },

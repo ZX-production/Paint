@@ -245,10 +245,103 @@ async function collectProjectTileEntries(surface, signal, onProgress = null) {
   return Object.freeze(source);
 }
 
-function createSaveApiUnavailableError() {
-  const error = new Error('File System Access API недоступен в текущем браузере.');
-  error.name = 'NotSupportedError';
-  return error;
+function createDownloadSaveSink(filename, mimeType) {
+  const probe = document.createElement('a');
+  const supportsDownload = typeof Blob === 'function' &&
+    typeof URL !== 'undefined' &&
+    typeof URL.createObjectURL === 'function' &&
+    typeof URL.revokeObjectURL === 'function' &&
+    'download' in probe &&
+    !!document.body;
+  if (!supportsDownload) {
+    throw createSaveOperationError(
+      'SAVE_DOWNLOAD_UNAVAILABLE',
+      'Браузер не поддерживает резервное скачивание файлов.',
+    );
+  }
+  if (typeof filename !== 'string' || !filename.trim() ||
+      typeof mimeType !== 'string' || !mimeType.trim()) {
+    throw new TypeError('Для скачивания требуется имя файла и MIME-тип.');
+  }
+
+  let state = 'open';
+  let chunks = [];
+  let closePromise = null;
+  let abortPromise = null;
+
+  return Object.freeze({
+    async write(chunk) {
+      if (state !== 'open') {
+        throw new DOMException('Поток скачивания больше не принимает данные.', 'InvalidStateError');
+      }
+      if (chunk instanceof Blob) chunks.push(chunk);
+      else if (chunk instanceof Uint8Array) chunks.push(chunk.slice());
+      else throw new TypeError('Поток скачивания принимает только Blob и Uint8Array.');
+    },
+    close() {
+      if (closePromise) return closePromise;
+      if (state !== 'open') {
+        return Promise.reject(new DOMException('Поток скачивания уже завершён.', 'InvalidStateError'));
+      }
+      state = 'closing';
+      closePromise = (async () => {
+        let objectUrl = null;
+        let anchor = null;
+        try {
+          const blob = new Blob(chunks, { type: mimeType });
+          chunks.length = 0;
+          objectUrl = URL.createObjectURL(blob);
+          anchor = document.createElement('a');
+          anchor.href = objectUrl;
+          anchor.download = filename;
+          anchor.rel = 'noopener';
+          anchor.setAttribute('aria-hidden', 'true');
+          anchor.tabIndex = -1;
+          anchor.style.position = 'fixed';
+          anchor.style.left = '-10000px';
+          anchor.style.width = '1px';
+          anchor.style.height = '1px';
+          anchor.style.opacity = '0';
+          document.body.appendChild(anchor);
+          anchor.click();
+          state = 'closed';
+          try {
+            window.setTimeout(() => {
+              try { URL.revokeObjectURL(objectUrl); } catch (_) {}
+            }, 60000);
+          } catch (_) {}
+        } catch (error) {
+          state = 'failed';
+          if (objectUrl) {
+            try { URL.revokeObjectURL(objectUrl); } catch (_) {}
+          }
+          throw createSaveOperationError(
+            'SAVE_FILE_FINALIZE_FAILED',
+            'Не удалось подготовить скачивание файла.',
+            error,
+          );
+        } finally {
+          anchor?.remove();
+          chunks.length = 0;
+        }
+      })();
+      return closePromise;
+    },
+    abort(reason) {
+      if (state === 'closed' || state === 'closing') {
+        return closePromise ? closePromise.then(() => undefined, () => undefined) : Promise.resolve();
+      }
+      if (state === 'aborted' || state === 'aborting') return abortPromise || Promise.resolve();
+      if (state === 'failed') return Promise.resolve();
+      state = 'aborting';
+      abortPromise = Promise.resolve().then(() => {
+        chunks.length = 0;
+        state = 'aborted';
+      });
+      return abortPromise;
+    },
+    getState() { return state; },
+  });
 }
 
 function assertNativeSaveFileHandleExtension(handle, format) {
@@ -343,6 +436,10 @@ function nativeFileSaveErrorMessage(error, format, stage) {
   if (errorName === 'InvalidFileNameExtensionError') {
     const extension = format === 'project' ? '.paint' : '.png';
     return `Невозможно сохранить ${fileLabel}: имя выбранного файла должно оканчиваться на ${extension}. Сохранение отменено; выберите имя с правильным расширением.`;
+  }
+
+  if (errorCode === 'SAVE_DOWNLOAD_UNAVAILABLE') {
+    return 'Браузер не поддерживает ни системное сохранение файла, ни резервное скачивание по ссылке. Откройте Paint в браузере с поддержкой загрузки файлов.';
   }
 
   if (errorCode === 'SAVE_TILE_ENCODE_FAILED') {
@@ -455,23 +552,25 @@ async function saveProject() {
   let textRender = null;
   const temporaryLayerSnapshots = [];
   let saveSurfaceGuard = null;
+  const useDownloadFallback = typeof window.showSaveFilePicker !== 'function';
+  let handle = null;
 
   try {
-    if (typeof window.showSaveFilePicker !== 'function') throw createSaveApiUnavailableError();
-    let handle;
-    try {
-      handle = await window.showSaveFilePicker({
-        suggestedName: 'canvas.paint',
-        excludeAcceptAllOption: true,
-        types: [{ description: 'Проект Paint', accept: { [ProjectOutputWriter.MIME_TYPE]: ['.paint'] } }],
-      });
-    } catch (pickerError) {
-      if (pickerError?.name === 'AbortError') return;
-      throw pickerError;
-    }
+    if (!useDownloadFallback) {
+      try {
+        handle = await window.showSaveFilePicker({
+          suggestedName: 'canvas.paint',
+          excludeAcceptAllOption: true,
+          types: [{ description: 'Проект Paint', accept: { [ProjectOutputWriter.MIME_TYPE]: ['.paint'] } }],
+        });
+      } catch (pickerError) {
+        if (pickerError?.name === 'AbortError') return;
+        throw pickerError;
+      }
 
-    saveStage = 'validate-handle';
-    assertNativeSaveFileHandleExtension(handle, 'project');
+      saveStage = 'validate-handle';
+      assertNativeSaveFileHandleExtension(handle, 'project');
+    }
 
     beginDocumentSaveProgressUi(saveController, 'saveProject', reason => projectOutput?.abort(reason));
     saveUiStarted = true;
@@ -479,6 +578,10 @@ async function saveProject() {
     updateDocumentSaveProgress('Ожидание завершения текущего действия…', null, true);
     await waitForProjectSaveGestures(saveSignal);
     throwIfDocumentSaveCancelled(saveSignal);
+    if (useDownloadFallback) {
+      saveStage = 'open-file';
+      fileWritable = createDownloadSaveSink('canvas.paint', ProjectOutputWriter.MIME_TYPE);
+    }
 
     updateDocumentSaveProgress('Подготовка снимка документа…', 1, true);
     let preparedProject;
@@ -743,13 +846,19 @@ async function saveProject() {
     assertDocumentStable();
     throwIfDocumentSaveCancelled(saveSignal);
     saveStage = 'open-file';
-    fileWritable = await handle.createWritable({ mode: 'exclusive' });
-    throwIfDocumentSaveCancelled(saveSignal);
-    const fileSink = createClassifiedSaveFileSink(fileWritable);
+    if (!useDownloadFallback) {
+      fileWritable = await handle.createWritable({ mode: 'exclusive' });
+      throwIfDocumentSaveCancelled(saveSignal);
+    }
+    const fileSink = useDownloadFallback ? fileWritable : createClassifiedSaveFileSink(fileWritable);
     projectOutput = ProjectOutputWriter.createFileWriter(fileSink);
 
     saveStage = 'write';
-    updateDocumentSaveProgress('Подготовка потока проекта…', 4, true);
+    updateDocumentSaveProgress(
+      useDownloadFallback ? 'Подготовка скачивания проекта…' : 'Подготовка потока проекта…',
+      4,
+      true,
+    );
     await ProjectSerializer.writeProject(projectOutput, preparedProject, {
       signal: saveSignal,
       assertStable: assertDocumentStable,
@@ -770,9 +879,16 @@ async function saveProject() {
     assertDocumentStable();
     throwIfDocumentSaveCancelled(saveSignal);
     saveStage = 'finalize';
-    setDocumentSaveCancelable(false, 'Фиксация файла проекта…');
+    setDocumentSaveCancelable(
+      false,
+      useDownloadFallback ? 'Подготовка скачивания проекта…' : 'Фиксация файла проекта…',
+    );
     await projectOutput.close();
-    updateDocumentSaveProgress('Проект сохранён.', 100, true);
+    updateDocumentSaveProgress(
+      useDownloadFallback ? 'Скачивание проекта начато.' : 'Проект сохранён.',
+      100,
+      true,
+    );
     saveCompleted = true;
   } catch (err) {
     const cancelled = isDocumentSaveCancelled(err, saveSignal);
@@ -796,8 +912,9 @@ async function saveProject() {
     releaseProjectTextRender(textRender);
     if (projectSaveSurfaceGuard === saveSurfaceGuard) projectSaveSurfaceGuard = null;
     const focusKind = activeSaveKind || 'saveProject';
-    const announcement = saveCompleted ? 'Проект .paint сохранён.' :
-      saveController.signal.aborted ? 'Сохранение проекта отменено.' : '';
+    const announcement = saveCompleted
+      ? (useDownloadFallback ? 'Скачивание проекта .paint начато.' : 'Проект .paint сохранён.')
+      : saveController.signal.aborted ? 'Сохранение проекта отменено.' : '';
     setDocumentSaving(false, null, announcement);
     if (saveUiStarted) endDocumentSaveProgressUi(focusKind, returnFocusCandidate);
     else if (returnFocusCandidate?.isConnected && !returnFocusCandidate.disabled) {

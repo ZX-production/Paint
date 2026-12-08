@@ -575,34 +575,40 @@ module.exports = [
     },
   },
   {
-    name: 'project save fails clearly when File System Access API is unavailable without completing a file write',
+    freshPage: true,
+    name: 'project save reports a clear error when neither a native picker nor browser download support is available',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(1024, 512, '00000000');
         const pickerDescriptor = Object.getOwnPropertyDescriptor(window, 'showSaveFilePicker');
-        const originalOnTestFileSaved = onTestFileSaved;
+        const objectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
         const originalError = showOperationError;
         const originalConsoleError = console.error;
         const errors = [];
-        let savedFiles = 0;
-        onTestFileSaved = () => { savedFiles++; };
+        let downloadClicks = 0;
+        const clickDescriptor = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'click');
         showOperationError = message => errors.push(message);
         console.error = () => {};
         window.showSaveFilePicker = undefined;
+        Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: undefined });
+        HTMLAnchorElement.prototype.click = function() { if (this.download) downloadClicks++; };
         try { await saveProject(); }
         finally {
           showOperationError = originalError;
-          onTestFileSaved = originalOnTestFileSaved;
           console.error = originalConsoleError;
           if (pickerDescriptor) Object.defineProperty(window, 'showSaveFilePicker', pickerDescriptor);
           else delete window.showSaveFilePicker;
+          if (objectUrlDescriptor) Object.defineProperty(URL, 'createObjectURL', objectUrlDescriptor);
+          else delete URL.createObjectURL;
+          if (clickDescriptor) Object.defineProperty(HTMLAnchorElement.prototype, 'click', clickDescriptor);
+          else delete HTMLAnchorElement.prototype.click;
         }
-        return { errors, savedFiles, saving: savingProject };
+        return { errors, downloadClicks, saving: savingProject };
       })()`);
-      assert.equal(result.savedFiles, 0);
+      assert.equal(result.downloadClicks, 0);
       assert.equal(result.saving, false);
       assert.equal(result.errors.length, 1);
-      assert.match(result.errors[0], /сохранить проект/i);
+      assert.match(result.errors[0], /не поддерживает.*скачивание/i);
     },
   },
   {
@@ -2286,36 +2292,113 @@ module.exports = [
   },
   {
     freshPage: true,
-    name: 'both save actions require File System Access API and never use an alternate save path',
+    name: 'both save actions fall back to Blob downloads when File System Access API is unavailable',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
+        initCanvas(12, 10, 'FFFFFFFF');
+        const context = activeLayer().canvas.getContext('2d');
+        context.fillStyle = 'rgb(29, 83, 147)';
+        context.fillRect(2, 2, 1, 1);
         const pickerDescriptor = Object.getOwnPropertyDescriptor(window, 'showSaveFilePicker');
-        const originalOnTestFileSaved = onTestFileSaved;
+        const createDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+        const revokeDescriptor = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+        const clickDescriptor = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'click');
         const originalError = showOperationError;
         const originalConsoleError = console.error;
         const errors = [];
-        let savedFiles = 0;
-        onTestFileSaved = () => { savedFiles++; };
+        const downloads = [];
+        const clicks = [];
+        const nativeCreate = URL.createObjectURL;
+        URL.createObjectURL = blob => {
+          const url = nativeCreate.call(URL, blob);
+          downloads.push({ blob, url });
+          return url;
+        };
+        URL.revokeObjectURL = url => {
+          try { return revokeDescriptor?.value?.call(URL, url); } catch (_) { return undefined; }
+        };
+        HTMLAnchorElement.prototype.click = function() {
+          if (this.download) clicks.push({ filename: this.download, href: this.href, connected: this.isConnected });
+          else if (clickDescriptor?.value) clickDescriptor.value.call(this);
+        };
         showOperationError = message => errors.push(message);
         console.error = () => {};
         window.showSaveFilePicker = undefined;
         try {
           await saveCanvas();
           await saveProject();
+          const pngBlob = downloads[0]?.blob;
+          const projectBlob = downloads[1]?.blob;
+          if (!pngBlob || !projectBlob) throw new Error('Both fallback downloads must produce Blob objects.');
+          const pngSignature = Array.from(new Uint8Array(await pngBlob.slice(0, 8).arrayBuffer()));
+          const pngBitmap = await createImageBitmap(pngBlob);
+          const pngCanvas = document.createElement('canvas');
+          pngCanvas.width = pngBitmap.width;
+          pngCanvas.height = pngBitmap.height;
+          const pngContext = pngCanvas.getContext('2d');
+          pngContext.drawImage(pngBitmap, 0, 0);
+          const pngPixel = Array.from(pngContext.getImageData(2, 2, 1, 1).data);
+          pngBitmap.close();
+          pngCanvas.width = 1;
+          pngCanvas.height = 1;
+          const projectSignature = new TextDecoder().decode(await projectBlob.slice(0, 4).arrayBuffer());
+          await openProjectFile(new File([projectBlob], 'fallback.paint', { type: ProjectOutputWriter.MIME_TYPE }));
+          const projectPixel = Array.from(state.layers[0].canvas.getContext('2d').getImageData(2, 2, 1, 1).data);
+          return {
+            downloads: downloads.map(item => ({ size: item.blob.size, type: item.blob.type })),
+            clicks,
+            pngSignature,
+            pngPixel,
+            projectSignature,
+            projectPixel,
+            errors,
+            saving: savingProject,
+          };
         } finally {
           showOperationError = originalError;
-          onTestFileSaved = originalOnTestFileSaved;
           console.error = originalConsoleError;
           if (pickerDescriptor) Object.defineProperty(window, 'showSaveFilePicker', pickerDescriptor);
           else delete window.showSaveFilePicker;
+          if (createDescriptor) Object.defineProperty(URL, 'createObjectURL', createDescriptor);
+          else delete URL.createObjectURL;
+          if (revokeDescriptor) Object.defineProperty(URL, 'revokeObjectURL', revokeDescriptor);
+          else delete URL.revokeObjectURL;
+          if (clickDescriptor) Object.defineProperty(HTMLAnchorElement.prototype, 'click', clickDescriptor);
+          else delete HTMLAnchorElement.prototype.click;
         }
-        return { errors, savedFiles, saving: savingProject };
       })()`);
-      assert.equal(result.savedFiles, 0);
+      assert.deepEqual(result.downloads.map(item => item.type), ['image/png', 'application/x-single-file-paint']);
+      assert.ok(result.downloads.every(item => item.size > 0));
+      assert.deepEqual(result.clicks.map(item => item.filename), ['canvas.png', 'canvas.paint']);
+      assert.ok(result.clicks.every(item => item.connected), 'Download links must be attached while clicked.');
+      assert.deepEqual(result.pngSignature, [137, 80, 78, 71, 13, 10, 26, 10]);
+      assert.deepEqual(result.pngPixel, [29, 83, 147, 255]);
+      assert.equal(result.projectSignature, 'SFP6');
+      assert.deepEqual(result.projectPixel, [29, 83, 147, 255]);
+      assert.deepEqual(result.errors, []);
       assert.equal(result.saving, false);
-      assert.equal(result.errors.length, 2);
-      assert.match(result.errors[0], /экспортировать PNG/i);
-      assert.match(result.errors[1], /сохранить проект/i);
+    },
+  },
+  {
+    freshPage: true,
+    name: 'aborting a Blob-download sink releases queued chunks without creating a download',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        let objectUrlCalls = 0;
+        const originalCreate = URL.createObjectURL;
+        URL.createObjectURL = (...args) => { objectUrlCalls++; return originalCreate.apply(URL, args); };
+        try {
+          const sink = createDownloadSaveSink('cancelled.paint', ProjectOutputWriter.MIME_TYPE);
+          await sink.write(new Uint8Array([1, 2, 3, 4]));
+          await sink.write(new Blob([new Uint8Array([5, 6, 7])]));
+          await sink.abort(new DOMException('cancelled', 'AbortError'));
+          return { state: sink.getState(), objectUrlCalls };
+        } finally {
+          URL.createObjectURL = originalCreate;
+        }
+      })()`);
+      assert.equal(result.state, 'aborted');
+      assert.equal(result.objectUrlCalls, 0);
     },
   },
   {

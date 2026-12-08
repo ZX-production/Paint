@@ -6,7 +6,7 @@
 **Audit date:** 2026-12-08  
 **Scope:** application JavaScript, HTML controls, document model, layer and history storage, raster import, project I/O, rendering caches, and automated tests.
 
-This inventory records the phase-1 audit and the phase-2 implementation. The machine-readable policy is in tests/resource-constraint-policy.json, enforced by tests/unit/resource-constraint-audit.test.js.
+This inventory records the phase-1 audit and the phase-2 through phase-4 implementations. The machine-readable policy is in tests/resource-constraint-policy.json, enforced by tests/unit/resource-constraint-audit.test.js.
 
 ## Policy
 
@@ -20,7 +20,7 @@ Device-memory estimates are not proof that an operation is impossible. They may 
 
 The core document model is sparse and tile-based. The current source does not show fixed upper bounds for logical canvas dimensions, zoom, brush size, outline thickness, font size, layer count, or history-step count. The layer list uses virtual scrolling, and a regression test retains more than 1,000 history actions.
 
-Phase 2 removed the application-level raster side/pixel budget, the adaptive project tile/pixel budget, and the palette multiplier ceiling. The bounded JPEG/SVG header probes are separate parser look-ahead issues and remain tracked below.
+Phase 2 removed the application-level raster side/pixel budget, the adaptive project tile/pixel budget, and the palette multiplier ceiling. Phase 3 removed fixed JPEG/SVG prefix ceilings and the remaining font/outline implementation bounds. Phase 4 adds a Blob-download fallback for browsers without File System Access API while preserving direct streaming writes when the native picker exists.
 
 ## A. User-visible limits or input boundaries
 
@@ -99,8 +99,8 @@ The full CI workflow runs syntax/static checks, unit tests, Canvas/file-protocol
 5. **Review:** decide whether the 256-character font-family identifier validation is necessary and document its rationale.
 6. **Review:** assess the Uint32Array selection-outline edge-index ceiling and the 64-bit project-format length boundary.
 7. **Done (phase 3):** verify quota-limited OPFS spill remains an in-memory fallback and never trims Undo/Redo. The existing storage-status path and exclusive-session safeguards remain.
-8. **Deferred compatibility decision:** a download-based save fallback is not required by the current CI/browser support matrix (Chromium, including Windows `file://`). Add it before expanding the supported browser matrix to browsers without `showSaveFilePicker()`.
+8. **Done (phase 4):** both PNG and `.paint` saves fall back to a Blob-backed `<a download>` when `showSaveFilePicker()` is absent. Native File System Access API saves remain streamed directly to the chosen file. The fallback keeps chunks separate until Blob construction, releases buffered parts on abort/error, and starts the browser download only after successful finalization; it introduces no application-side file-size ceiling, but actual Blob allocation remains a browser/platform resource boundary.
 
-## Phase 1, phase 2 and phase 3
+## Phase 1, phase 2, phase 3 and phase 4
 
-Phase 1 recorded the original constraints and established the executable audit policy. Phase 2 removed application-side raster/project import budgets and the palette multiplier ceiling. Phase 3 replaced bounded JPEG/SVG prefix probes with incremental parsing, removed the arbitrary font-family length check, widened selection-outline link indices, and expanded tests for real format/storage boundaries. The unsigned 64-bit `.paint` length field is retained because it is a file-format representation limit, not a product cap. The only remaining compatibility action is conditional on expanding the browser support matrix.
+Phase 1 recorded the original constraints and established the executable audit policy. Phase 2 removed application-side raster/project import budgets and the palette multiplier ceiling. Phase 3 replaced bounded JPEG/SVG prefix probes with incremental parsing, removed the arbitrary font-family length check, widened selection-outline link indices, and expanded tests for real format/storage boundaries. Phase 4 added a Blob-backed download fallback for PNG and `.paint` output when the native save picker is unavailable, including abort cleanup and browser-download regression coverage. The native picker path remains the preferred streaming path; the fallback buffers Blob parts until finalization and is subject to real browser allocation limits. The unsigned 64-bit `.paint` length field is retained because it is a file-format representation limit, not a product cap. Chromium remains the current CI browser engine; the fallback is tested by disabling the native picker in Chromium before a future cross-engine matrix expansion.

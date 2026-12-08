@@ -127,3 +127,10 @@ Completed for the ordinary desktop keyboard-and-mouse product contract:
 - Kept intentionally customized Blink/WebKit scrollbar and progress pseudo-elements; matching Gecko scrollbar and progress declarations remain in place. These are current-engine presentation rules, not compatibility fallbacks for obsolete browsers.
 
 `tests/unit/styles.test.js` guards the absence of mobile-only hints and number-stepper overrides, and verifies that the intentional progress and Gecko/Blink scrollbar styling remains present.
+
+
+## Phase 3 (completed): shared selection-mask storage operations
+
+The sparse/dense selection-mask storage primitives now have one implementation in `js/document/selection-mask.js`. `js/pixel-core.js` reuses the same tile-key and tile-dimension helpers, membership checks, packed range writes, and dense/sparse range/span mutators instead of carrying a second copy. PixelCore retains its flood-fill traversal, source-tile cache, and cooperative-yield strategy.
+
+The shared membership and mutation helpers preserve the existing representation distinction: PixelCore treats a raw typed array as packed bits, while the selection-mask API treats a raw typed array as one byte per pixel. Wrapped masks continue to use their explicit `packed` flag. Regression coverage checks both conventions and verifies that PixelCore range/span writes still produce the expected mask.

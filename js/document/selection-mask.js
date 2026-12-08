@@ -53,7 +53,7 @@ function maskCountIsZero(value) {
   return value === 0 || value === 0n;
 }
 
-function maskHasAt(mask, x, y) {
+function maskStorageHasAt(mask, x, y, packedViews = false) {
   if (!mask || !Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0 || x >= mask.w || y >= mask.h) return false;
   if (mask.sparse === true) {
     const tx = Math.floor(x / MASK_STORAGE_TILE_SIZE);
@@ -65,21 +65,32 @@ function maskHasAt(mask, x, y) {
     const localIndex = (y - dimensions.y) * dimensions.width + x - dimensions.x;
     return !!(value[localIndex >>> 3] & (1 << (localIndex & 7)));
   }
-  return maskHas(mask, y * mask.w + x);
+  return maskStorageHas(mask, y * mask.w + x, packedViews);
 }
 
-function maskHas(mask, index) {
-  if (!Number.isSafeInteger(index) || index < 0 || !mask) return false;
+function maskStorageHas(mask, index, packedViews = false) {
+  if (!mask || !Number.isSafeInteger(index) || index < 0) return false;
   if (mask.sparse === true) {
     const area = maskAreaValue(mask.w, mask.h);
     if (typeof area === 'number' ? index >= area : BigInt(index) >= area) return false;
-    return maskHasAt(mask, index % mask.w, Math.floor(index / mask.w));
+    return maskStorageHasAt(mask, index % mask.w, Math.floor(index / mask.w), packedViews);
   }
   const wrapped = !ArrayBuffer.isView(mask);
   const data = wrapped ? mask.data : mask;
   if (!data) return false;
-  if (wrapped && mask.packed === true) return !!(data[Math.floor(index / 8)] & (1 << (index % 8)));
+  if ((wrapped && mask.packed === true) || (!wrapped && packedViews)) {
+    const byteIndex = Math.floor(index / 8);
+    return byteIndex < data.length && !!(data[byteIndex] & (1 << (index % 8)));
+  }
   return index < data.length && data[index] === 1;
+}
+
+function maskHasAt(mask, x, y) {
+  return maskStorageHasAt(mask, x, y);
+}
+
+function maskHas(mask, index) {
+  return maskStorageHas(mask, index);
 }
 
 function setPackedMaskDataRange(data, start, end, selected) {
@@ -156,16 +167,16 @@ function compressSparseMaskTile(mask, tx, ty, data) {
   }
 }
 
-function maskSetSpan(mask, y, left, right, selected = true) {
+function maskStorageSetSpan(mask, y, left, right, selected = true, packedViews = false, clearBounds = true) {
   if (!mask || !Number.isSafeInteger(y) || y < 0 || y >= mask.h) return;
   left = Math.max(0, Math.floor(left));
   right = Math.min(mask.w, Math.ceil(right));
   if (right <= left) return;
   if (mask.sparse !== true) {
-    maskSetRange(mask, y * mask.w + left, y * mask.w + right, selected);
+    maskStorageSetRange(mask, y * mask.w + left, y * mask.w + right, selected, packedViews, clearBounds);
     return;
   }
-  mask.bounds = null;
+  if (clearBounds) mask.bounds = null;
   let x = left;
   while (x < right) {
     const tx = Math.floor(x / MASK_STORAGE_TILE_SIZE);
@@ -183,7 +194,11 @@ function maskSetSpan(mask, y, left, right, selected = true) {
   }
 }
 
-function maskSetRange(mask, start, end, selected = true) {
+function maskSetSpan(mask, y, left, right, selected = true) {
+  return maskStorageSetSpan(mask, y, left, right, selected, false, true);
+}
+
+function maskStorageSetRange(mask, start, end, selected = true, packedViews = false, clearBounds = true) {
   if (!mask) throw new Error('Отсутствует буфер маски выделения.');
   start = Math.max(0, Math.floor(start));
   end = Math.max(start, Math.floor(end));
@@ -193,7 +208,7 @@ function maskSetRange(mask, start, end, selected = true) {
     if (typeof total === 'bigint') throw new RangeError('Use coordinate-based mask spans for this document size.');
     end = Math.min(end, total);
     if (start >= end) return;
-    mask.bounds = null;
+    if (clearBounds) mask.bounds = null;
     while (start < end) {
       const y = Math.floor(start / mask.w);
       const rowEnd = Math.min(end, (y + 1) * mask.w);
@@ -222,12 +237,17 @@ function maskSetRange(mask, start, end, selected = true) {
   const wrapped = !ArrayBuffer.isView(mask);
   const data = wrapped ? mask.data : mask;
   if (!data) throw new Error('Отсутствует буфер маски выделения.');
-  if (wrapped) mask.bounds = null;
-  if (!(wrapped && mask.packed === true)) {
+  if (clearBounds && wrapped) mask.bounds = null;
+  const packed = packedViews || (wrapped && mask.packed === true);
+  if (!packed) {
     data.fill(selected ? 1 : 0, start, end);
     return;
   }
   setPackedMaskDataRange(data, start, end, !!selected);
+}
+
+function maskSetRange(mask, start, end, selected = true) {
+  return maskStorageSetRange(mask, start, end, selected, false, true);
 }
 
 function mutatePackedMaskRange(data, start, end, mode) {

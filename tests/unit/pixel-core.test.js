@@ -9,6 +9,7 @@ const { execFileSync } = require('node:child_process');
 const { performance } = require('node:perf_hooks');
 
 const root = path.resolve(__dirname, '../..');
+const selectionMaskSource = fs.readFileSync(path.join(root, 'js/document/selection-mask.js'), 'utf8');
 const source = fs.readFileSync(path.join(root, 'js/pixel-core.js'), 'utf8');
 const context = vm.createContext({
   ArrayBuffer,
@@ -23,8 +24,35 @@ const context = vm.createContext({
   setTimeout,
   performance,
 });
+vm.runInContext(selectionMaskSource, context, { filename: 'js/document/selection-mask.js' });
 vm.runInContext(source, context, { filename: 'js/pixel-core.js' });
 const PixelCore = context.PixelCore;
+
+test('PixelCore shares mask storage code while preserving typed-array representation contracts', () => {
+  const packedView = new Uint8Array([0b00000101]);
+  assert.equal(PixelCore.maskHas(packedView, 0), true);
+  assert.equal(PixelCore.maskHas(packedView, 1), false);
+  assert.equal(PixelCore.maskHas(packedView, 2), true);
+
+  const perPixelView = new Uint8Array([1, 0, 1]);
+  assert.equal(context.maskHas(perPixelView, 0), true);
+  assert.equal(context.maskHas(perPixelView, 1), false);
+  assert.equal(context.maskHas(perPixelView, 2), true);
+
+  const packedTarget = new Uint8Array([0]);
+  PixelCore.maskSetRange(packedTarget, 3, 6);
+  assert.equal(packedTarget[0], 0b00111000);
+  const perPixelTarget = new Uint8Array([0, 0, 0]);
+  context.maskSetRange(perPixelTarget, 1, 3);
+  assert.deepEqual(Array.from(perPixelTarget), [0, 1, 1]);
+
+  const mask = PixelCore.createPackedMask(13, 1);
+  PixelCore.maskSetRange(mask, 3, 6);
+  PixelCore.maskSetSpan(mask, 0, 8, 11);
+  for (let x = 0; x < 13; x++) {
+    assert.equal(PixelCore.maskHasAt(mask, x, 0), (x >= 3 && x < 6) || (x >= 8 && x < 11), `pixel ${x}`);
+  }
+});
 
 function pixelAt(image, x, y) {
   const offset = (y * image.width + x) * 4;

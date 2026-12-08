@@ -3,7 +3,6 @@
 var PixelCore = (() => {
   const TILE_SIZE = 256;
 
-  const MASK_DENSE_MAX_BYTES = 8 * 1024 * 1024;
   const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 4;
 
   function packedMaskByteIndex(index) {
@@ -11,119 +10,14 @@ var PixelCore = (() => {
     return Math.floor(index / 8);
   }
 
-  function maskTileKey(tx, ty) {
-    return `${tx}:${ty}`;
-  }
-
   function pixelTileKey(tx, ty) {
     return `${tx}:${ty}`;
   }
 
-  function maskTileDimensions(mask, tx, ty) {
-    const x = tx * TILE_SIZE;
-    const y = ty * TILE_SIZE;
-    return { x, y, width: Math.min(TILE_SIZE, mask.w - x), height: Math.min(TILE_SIZE, mask.h - y) };
-  }
-
-  function maskHasAt(mask, x, y) {
-    if (!mask || !Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0 || x >= mask.w || y >= mask.h) return false;
-    if (mask.sparse === true) {
-      const tx = Math.floor(x / TILE_SIZE);
-      const ty = Math.floor(y / TILE_SIZE);
-      const value = mask.tiles.get(maskTileKey(tx, ty));
-      if (value === undefined) return mask.full === true;
-      if (typeof value === 'boolean') return value;
-      const dimensions = maskTileDimensions(mask, tx, ty);
-      const localIndex = (y - dimensions.y) * dimensions.width + x - dimensions.x;
-      return !!(value[localIndex >>> 3] & (1 << (localIndex & 7)));
-    }
-    return maskHas(mask, y * mask.w + x);
-  }
-
-  function maskHas(mask, index) {
-    if (!mask || !Number.isSafeInteger(index) || index < 0) return false;
-    if (mask.sparse === true) {
-      const area = mask.w * mask.h;
-      if (Number.isSafeInteger(area) ? index >= area : BigInt(index) >= BigInt(mask.w) * BigInt(mask.h)) return false;
-      return maskHasAt(mask, index % mask.w, Math.floor(index / mask.w));
-    }
-    const data = ArrayBuffer.isView(mask) ? mask : mask.data;
-    if (!data) return false;
-    if (ArrayBuffer.isView(mask) || mask.packed === true) {
-      const byteIndex = packedMaskByteIndex(index);
-      return byteIndex >= 0 && byteIndex < data.length && !!(data[byteIndex] & (1 << (index % 8)));
-    }
-    return index < data.length && data[index] === 1;
-  }
-
-  function setPackedMaskRange(data, start, end) {
-    if (start >= end) return;
-    const firstOffset = start % 8;
-    if (firstOffset) {
-      const take = Math.min(8 - firstOffset, end - start);
-      data[Math.floor(start / 8)] |= ((1 << take) - 1) << firstOffset;
-      start += take;
-    }
-    const fullByteEnd = Math.floor(end / 8);
-    const firstFullByte = Math.floor(start / 8);
-    if (fullByteEnd > firstFullByte) {
-      data.fill(255, firstFullByte, fullByteEnd);
-      start = fullByteEnd * 8;
-    }
-    if (start < end) data[Math.floor(start / 8)] |= (1 << (end - start)) - 1;
-  }
-
-  function sparseMaskTileBuffer(mask, tx, ty) {
-    const key = maskTileKey(tx, ty);
-    const current = mask.tiles.get(key);
-    if (current instanceof Uint8Array) return current;
-    const dimensions = maskTileDimensions(mask, tx, ty);
-    const data = new Uint8Array(Math.ceil(dimensions.width * dimensions.height / 8));
-    if (current === true || (current === undefined && mask.full === true)) {
-      data.fill(255);
-      const remainder = dimensions.width * dimensions.height & 7;
-      if (remainder) data[data.length - 1] &= (1 << remainder) - 1;
-    }
-    mask.tiles.set(key, data);
-    return data;
-  }
-
-
-  function maskSetRange(mask, start, end) {
-    start = Math.max(0, Math.floor(start));
-    end = Math.max(start, Math.floor(end));
-    if (start >= end) return;
-    if (mask?.sparse === true) {
-      const area = mask.w * mask.h;
-      if (!Number.isSafeInteger(area)) throw new RangeError('Use coordinate-based mask spans for this document size.');
-      end = Math.min(end, area);
-      while (start < end) {
-        const y = Math.floor(start / mask.w);
-        const rowEnd = Math.min(end, (y + 1) * mask.w);
-        let cursor = start;
-        while (cursor < rowEnd) {
-          const x = cursor - y * mask.w;
-          const tx = Math.floor(x / TILE_SIZE);
-          const ty = Math.floor(y / TILE_SIZE);
-          const dimensions = maskTileDimensions(mask, tx, ty);
-          const segmentEnd = Math.min(rowEnd, y * mask.w + dimensions.x + dimensions.width);
-          const key = maskTileKey(tx, ty);
-          const current = mask.tiles.get(key);
-          if (!(current === undefined && mask.full) && current !== true) {
-            const data = sparseMaskTileBuffer(mask, tx, ty);
-            const localStart = (y - dimensions.y) * dimensions.width + x - dimensions.x;
-            setPackedMaskRange(data, localStart, localStart + segmentEnd - cursor);
-          }
-          cursor = segmentEnd;
-        }
-        start = rowEnd;
-      }
-      return;
-    }
-    const data = ArrayBuffer.isView(mask) ? mask : mask?.data;
-    if (!data) throw new Error('Missing packed mask data.');
-    setPackedMaskRange(data, start, end);
-  }
+  const maskHasAt = (mask, x, y) => maskStorageHasAt(mask, x, y, true);
+  const maskHas = (mask, index) => maskStorageHas(mask, index, true);
+  const maskSetRange = (mask, start, end) => maskStorageSetRange(mask, start, end, true, true, false);
+  const maskSetSpan = (mask, y, left, right) => maskStorageSetSpan(mask, y, left, right, true, true, false);
 
   function createPackedMask(width, height) {
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
@@ -147,32 +41,6 @@ var PixelCore = (() => {
       }
     }
     return mask.sparse === true && mask.full === true && mask.tiles instanceof Map && mask.tiles.size === 0;
-  }
-
-  function maskSetSpan(mask, y, left, right) {
-    if (!mask || !Number.isSafeInteger(y) || y < 0 || y >= mask.h) return;
-    left = Math.max(0, Math.floor(left));
-    right = Math.min(mask.w, Math.ceil(right));
-    if (right <= left) return;
-    if (mask.sparse !== true) {
-      maskSetRange(mask, y * mask.w + left, y * mask.w + right);
-      return;
-    }
-    let x = left;
-    while (x < right) {
-      const tx = Math.floor(x / TILE_SIZE);
-      const ty = Math.floor(y / TILE_SIZE);
-      const dimensions = maskTileDimensions(mask, tx, ty);
-      const segmentEnd = Math.min(right, dimensions.x + dimensions.width);
-      const key = maskTileKey(tx, ty);
-      const current = mask.tiles.get(key);
-      if (!(current === undefined && mask.full) && current !== true) {
-        const data = sparseMaskTileBuffer(mask, tx, ty);
-        const localStart = (y - dimensions.y) * dimensions.width + x - dimensions.x;
-        setPackedMaskRange(data, localStart, localStart + segmentEnd - x);
-      }
-      x = segmentEnd;
-    }
   }
 
   function* floodMaskSteps(source, seedX, seedY, tolerance, clip = null, fullWidth = source.width, fullHeight = source.height, originX = 0, originY = 0, yieldEvery = Infinity, yieldEveryTiles = Infinity) {
@@ -393,7 +261,7 @@ var PixelCore = (() => {
       if (tx !== markedTileX || ty !== markedTileY) {
         markedTileX = tx;
         markedTileY = ty;
-        markedTileValue = mask.tiles.get(maskTileKey(tx, ty));
+        markedTileValue = mask.tiles.get(maskStorageKey(tx, ty));
       }
       if (markedTileValue === undefined) return mask.full === true;
       if (typeof markedTileValue === 'boolean') return markedTileValue;
@@ -973,7 +841,7 @@ var PixelCore = (() => {
         const [tx, ty] = key.split(':').map(Number);
         const tileWidth = Math.min(TILE_SIZE, sourceWidth - tx * TILE_SIZE);
         const tileHeight = Math.min(TILE_SIZE, sourceHeight - ty * TILE_SIZE);
-        if (selectedCount === tileWidth * tileHeight) mask.tiles.set(maskTileKey(tx, ty), true);
+        if (selectedCount === tileWidth * tileHeight) mask.tiles.set(maskStorageKey(tx, ty), true);
         yield* yieldTileWork();
       }
 
@@ -1108,7 +976,7 @@ var PixelCore = (() => {
           x++;
           continue;
         }
-        const value = mask.tiles.get(maskTileKey(tx, ty));
+        const value = mask.tiles.get(maskStorageKey(tx, ty));
         if (value === undefined || typeof value === 'boolean') {
           const selected = value === undefined ? mask.full === true : value;
           if (selected && runStart < 0) runStart = x;

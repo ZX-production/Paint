@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 204. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 23.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 205. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 24.
 
 ## Рисование кистью и обработка штрихов
 
@@ -328,9 +328,9 @@ Flood fill, выбор связных областей, отмена длите�
 
 ## Сама тестовая инфраструктура
 
-Воспроизводимый порядок, реестр браузерных кейсов, CDP-раннер, управление дочерними процессами, pointer-event helpers, диагностические артефакты, статический анализатор и измерение покрытия.
+Воспроизводимый порядок, реестр браузерных кейсов, CDP-раннер, управление дочерними процессами, pointer-event helpers, диагностические артефакты, статический анализатор и измерение покрытия. Политика инвентаризации и регрессионный контроль ресурсных ограничений.
 
-**Unit:** `tests/unit/chromium.test.js`, `tests/unit/browser-order.test.js`, `tests/unit/static-analysis.test.js`, `tests/unit/coverage.test.js`, `tests/unit/browser-case-modules.test.js`, `tests/unit/child-process.test.js`, `tests/unit/failure-artifacts.test.js`, `tests/unit/pointer-events.test.js`
+**Unit:** `tests/unit/chromium.test.js`, `tests/unit/browser-order.test.js`, `tests/unit/static-analysis.test.js`, `tests/unit/coverage.test.js`, `tests/unit/browser-case-modules.test.js`, `tests/unit/child-process.test.js`, `tests/unit/failure-artifacts.test.js`, `tests/unit/pointer-events.test.js`, `tests/unit/resource-constraint-audit.test.js`
 **Integration:** `tests/integration/browser.test.js`, `tests/integration/canvas-compat.test.js`
 
 ## Управление слоями

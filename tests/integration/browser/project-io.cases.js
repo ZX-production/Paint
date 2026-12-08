@@ -4882,7 +4882,7 @@ module.exports = [
       })()`);
       assert.equal(result.objectUrlCalls, 0); assert.equal(result.decodeCalls, 0);
       assert.equal(result.inputFiles, 0); assert.equal(result.unchanged, true);
-      assert.equal(result.errors.length, 1); assert.match(result.errors[0], /Размеры изображения/);
+      assert.equal(result.errors.length, 1); assert.match(result.errors[0], /Предыдущий документ не изменён/);
     },
   },
   {

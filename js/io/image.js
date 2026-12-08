@@ -1305,28 +1305,6 @@ function findXmlTagEnd(value, start) {
   return -1;
 }
 
-function findXmlDeclarationEnd(value, start) {
-  let quote = '';
-  let subsetDepth = 0;
-  for (let index = start; index < value.length; index++) {
-    const character = value[index];
-    if (quote) {
-      if (character === quote) quote = '';
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      quote = character;
-    } else if (character === '[') {
-      subsetDepth++;
-    } else if (character === ']' && subsetDepth > 0) {
-      subsetDepth--;
-    } else if (character === '>' && subsetDepth === 0) {
-      return index;
-    }
-  }
-  return -1;
-}
-
 async function readSvgRootStartTag(file, signal = null) {
   let fileOffset = 0;
   let pending = '';

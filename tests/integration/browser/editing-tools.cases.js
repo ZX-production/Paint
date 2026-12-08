@@ -3575,9 +3575,11 @@ module.exports = [
       assert.equal((result.pointIndicator.background.match(/linear-gradient/g) || []).length, 4);
       assert.match(result.pointIndicator.background, /rgb\(0, 0, 0\)/);
       assert.match(result.pointIndicator.background, /rgb\(255, 255, 255\)/);
-      assert.equal(result.pointIndicator.backgroundSize, '1px 1px, 1px 1px, 1px 1px, 1px 1px');
+      // CSSOM may serialize a single background-size/repeat value when the same
+      // value applies to all four background layers; shorter lists repeat their last item.
+      assert.ok(result.pointIndicator.backgroundSize.split(',').every(value => value.trim() === '1px 1px'));
       assert.equal(result.pointIndicator.backgroundPosition, '0px 0px, 1px 0px, 0px 1px, 1px 1px');
-      assert.equal(result.pointIndicator.backgroundRepeat, 'no-repeat, no-repeat, no-repeat, no-repeat');
+      assert.ok(result.pointIndicator.backgroundRepeat.split(',').every(value => value.trim() === 'no-repeat'));
       assert.deepEqual(result.exactAtThreshold, { visible: true, classApplied: false, width: 2, height: 2 });
       assert.deepEqual(result.exactAboveThreshold, { visible: true, classApplied: false, width: 6, height: 6 });
       assert.equal(result.pointRestored, true);

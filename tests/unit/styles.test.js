@@ -89,3 +89,9 @@ test('custom scrollbars keep standard color and thickness declarations for Gecko
     assert.equal(rule.includes('scrollbar-color:var(--active) var(--panel)'), true);
   }
 });
+
+test('removing touch-action preserves mouse hit-testing and canvas layer stacking', () => {
+  assert.equal(css.includes('#view{') && css.includes('display:block;z-index:0'), true);
+  assert.equal(css.includes('#overlay{') && css.includes('display:block;pointer-events:none;z-index:1'), true);
+  assert.equal(css.includes('#ants{') && css.includes('display:none;pointer-events:none;z-index:2'), true);
+});

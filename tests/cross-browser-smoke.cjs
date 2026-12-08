@@ -49,13 +49,55 @@ function createStaticServer(){
       if(statError||!stat.isFile()){
         response.writeHead(404,{'Cache-Control':'no-store'});response.end('Not found');return;
       }
-      response.writeHead(200,{
+      const headers={
         'Content-Type':contentTypes.get(path.extname(filename).toLowerCase())||'application/octet-stream',
-        'Content-Length':stat.size,
         'Cache-Control':'no-store',
         'X-Content-Type-Options':'nosniff',
-      });
-      if(request.method==='HEAD'){response.end();return;}
+      };
+      if(request.method==='HEAD'){
+        response.writeHead(200,{...headers,'Content-Length':stat.size});response.end();return;
+      }
+      if(filename===path.join(root,'index.html')){
+        fs.readFile(filename,'utf8',(readError,html)=>{
+          if(readError){response.writeHead(500);response.end('Unable to read application entry point');return;}
+          const probe=String.raw`<script>
+            window.__paintBootErrors=[];
+            window.addEventListener('error',event=>{
+              const target=event.target;
+              const error=event.error;
+              window.__paintBootErrors.push({
+                type:target&&target.src?'resource-error':'runtime-error',
+                message:event.message||error&&error.message||'Resource load error',
+                source:event.filename||target&&target.src||'',
+                line:event.lineno||0,
+                column:event.colno||0,
+                stack:error&&error.stack||''
+              });
+            },true);
+            window.addEventListener('unhandledrejection',event=>{
+              const reason=event.reason;
+              window.__paintBootErrors.push({
+                type:'unhandled-rejection',
+                message:reason&&reason.message||String(reason),
+                stack:reason&&reason.stack||''
+              });
+            });
+            const originalConsoleError=console.error.bind(console);
+            console.error=(...args)=>{
+              window.__paintBootErrors.push({type:'console-error',message:args.map(value=>value&&value.stack||String(value)).join(' ')});
+              originalConsoleError(...args);
+            };
+          </script>
+          `;
+          const marker='<script src=';
+          if(!html.includes(marker)){response.writeHead(500);response.end('Application entry point has no script tags');return;}
+          const instrumented=html.replace(marker,probe+marker);
+          const body=Buffer.from(instrumented,'utf8');
+          response.writeHead(200,{...headers,'Content-Length':body.length});response.end(body);
+        });
+        return;
+      }
+      response.writeHead(200,{'Content-Length':stat.size,...headers});
       const stream=fs.createReadStream(filename);
       stream.on('error',()=>{if(!response.headersSent)response.writeHead(500);response.destroy();});
       stream.pipe(response);
@@ -92,14 +134,14 @@ async function waitFor(expression,message,timeout=20000){
 }
 async function resetApp(){
   await driver.get(appUrl);
-  await driver.executeScript("window.__paintErrors=[];addEventListener('error',e=>window.__paintErrors.push({message:e.message||e.type,source:e.filename||'',line:e.lineno||0}));");
+  await driver.executeScript("window.__paintErrors=window.__paintBootErrors||[];addEventListener('error',e=>window.__paintErrors.push({message:e.message||e.type,source:e.filename||'',line:e.lineno||0}));");
   try{
     await waitFor('document.readyState === "complete" && typeof state === "object" && state.layers.length === 1 && viewCanvas.width > 0',
       'Paint must initialize a single-layer document on the local HTTP origin');
   }catch(error){
     let diagnostic={};
     try{
-      diagnostic=await driver.executeScript("return ({href:location.href,readyState:document.readyState,title:document.title,bodyText:(document.body&&document.body.innerText||'').slice(0,1200),stateType:typeof state,windowStateType:typeof window.state,viewType:typeof viewCanvas,scripts:Array.from(document.scripts).map(s=>({src:s.src,ready:s.readyState||'',type:s.type})),resources:performance.getEntriesByType('resource').map(r=>({name:r.name,duration:Math.round(r.duration),size:r.transferSize||0})),errors:window.__paintErrors||[]});");
+      diagnostic=await driver.executeScript("return ({href:location.href,readyState:document.readyState,title:document.title,bodyText:(document.body&&document.body.innerText||'').slice(0,1200),stateType:typeof state,windowStateType:typeof window.state,viewType:typeof viewCanvas,scripts:Array.from(document.scripts).map(s=>({src:s.src,ready:s.readyState||'',type:s.type})),resources:performance.getEntriesByType('resource').map(r=>({name:r.name,duration:Math.round(r.duration),size:r.transferSize||0})),bootErrors:window.__paintBootErrors||[],errors:window.__paintErrors||[]});");
     }catch(captureError){diagnostic={captureError:String(captureError)};}
     let browserLogs=[];
     try{browserLogs=(await driver.manage().logs().get('browser')).slice(-30).map(entry=>({level:entry.level.name,message:entry.message}));}
@@ -121,7 +163,7 @@ async function run(name,fn){
     await resetApp();
     log('RUN '+name);
     await fn();
-    assert.deepEqual(await driver.executeScript('return window.__paintErrors||[];'),[],'Unexpected uncaught page error.');
+    assert.deepEqual(await driver.executeScript('return window.__paintErrors||window.__paintBootErrors||[];'),[],'Unexpected uncaught page error.');
     passed++;log('PASS '+name);
   }catch(error){
     fs.mkdirSync(outputDir,{recursive:true});

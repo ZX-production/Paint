@@ -130,8 +130,15 @@ test('watchdog terminates a detached descendant after its parent exits and the d
   assert.ok(elapsed < 5000, `The watchdog did not close an orphaned descendant promptly (${elapsed} ms)`);
   const grandchildPid = Number(result.stdout);
   assert.ok(Number.isInteger(grandchildPid) && grandchildPid > 0);
-  if (fs.existsSync(`/proc/${grandchildPid}/stat`)) {
-    const stat = fs.readFileSync(`/proc/${grandchildPid}/stat`, 'utf8');
+  let stat = null;
+  try {
+    stat = fs.readFileSync(`/proc/${grandchildPid}/stat`, 'utf8');
+  } catch (error) {
+    // The process may exit between the existence check and this read. ENOENT
+    // and ESRCH both mean it is already gone, which is a successful cleanup.
+    if (!['ENOENT', 'ESRCH'].includes(error.code)) throw error;
+  }
+  if (stat !== null) {
     const state = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0];
     assert.ok(state === 'Z' || state === 'X', `The watchdog left a live orphaned descendant ${grandchildPid}.`);
   }

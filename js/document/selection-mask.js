@@ -173,7 +173,11 @@ function maskStorageSetSpan(mask, y, left, right, selected = true, packedViews =
   right = Math.min(mask.w, Math.ceil(right));
   if (right <= left) return;
   if (mask.sparse !== true) {
-    maskStorageSetRange(mask, y * mask.w + left, y * mask.w + right, selected, packedViews, clearBounds);
+    if (!packedViews && clearBounds) {
+      maskSetRange(mask, y * mask.w + left, y * mask.w + right, selected);
+    } else {
+      maskStorageSetRange(mask, y * mask.w + left, y * mask.w + right, selected, packedViews, clearBounds);
+    }
     return;
   }
   if (clearBounds) mask.bounds = null;

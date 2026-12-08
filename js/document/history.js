@@ -47,7 +47,9 @@ const HISTORY_RANGE_MAX_BUCKETS = 16;
 const HISTORY_TILE_RECIPIENT_CACHE_LIMIT = 256;
 const HISTORY_SPILL_BATCH_BYTES = 16 * 1024 * 1024;
 const HISTORY_DEFAULT_MEMORY_BUDGET_BYTES = 64 * 1024 * 1024;
-const HISTORY_STORED_FILE_PREFIX = 'paint-history-';
+const HISTORY_STORED_FILE_PREFIX = 'paint-history-data-';
+const HISTORY_STORAGE_SESSION_PREFIX = 'paint-history-session-';
+const HISTORY_STORAGE_SESSION_SUFFIX = '.lock';
 const historyTileRangeIndexes = new WeakMap();
 const historyTilePayloadHolders = new WeakMap();
 const historyPayloadRecordsByData = new WeakMap();
@@ -60,6 +62,8 @@ let historyStoredPixelBytes = 0;
 let historyPayloadUsageSerial = 0;
 let historySpillSequence = 0;
 let historyStorageDirectoryPromise = null;
+let historyStorageSessionId = null;
+let historyStorageSessionLock = null;
 let historyStorageStatus = 'unknown';
 let historyStorageUnavailable = false;
 let historyStorageRetryAfter = 0;
@@ -70,6 +74,117 @@ let pendingDocumentMutationCount = 0;
 const historyCoverageStores = new WeakMap();
 const historyCoverageStoreRetentions = new WeakMap();
 
+function createHistoryStorageSessionId() {
+  const source = typeof crypto !== 'undefined' ? crypto : null;
+  if (typeof source?.randomUUID === 'function') return source.randomUUID();
+  if (typeof source?.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    source.getRandomValues(bytes);
+    return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+  }
+  return Date.now().toString(36) + '-' + Math.floor(Math.random() * 0x7fffffff).toString(36);
+}
+
+function historyStorageSessionIdFromMarkerName(name) {
+  if (typeof name !== 'string' || !name.startsWith(HISTORY_STORAGE_SESSION_PREFIX) ||
+      !name.endsWith(HISTORY_STORAGE_SESSION_SUFFIX)) return null;
+  const sessionId = name.slice(HISTORY_STORAGE_SESSION_PREFIX.length, -HISTORY_STORAGE_SESSION_SUFFIX.length);
+  return /^[a-z0-9-]+$/i.test(sessionId) ? sessionId : null;
+}
+
+async function listHistoryStorageDirectoryEntries(directory) {
+  const iterator = directory?.entries?.();
+  if (!iterator || typeof iterator[Symbol.asyncIterator] !== 'function') {
+    throw new TypeError('OPFS directory enumeration is unavailable.');
+  }
+  const entries = [];
+  for await (const entry of iterator) {
+    if (Array.isArray(entry) && typeof entry[0] === 'string') entries.push(entry);
+  }
+  return entries;
+}
+
+async function cleanupHistoryStorageSessions(directory, currentSessionId) {
+  const result = { cleanedSessions: 0, cleanedFiles: 0, skippedActive: 0, failures: 0 };
+  let entries;
+  try { entries = await listHistoryStorageDirectoryEntries(directory); }
+  catch (_) { result.failures++; return result; }
+
+  for (const [markerName, markerHandle] of entries) {
+    const sessionId = historyStorageSessionIdFromMarkerName(markerName);
+    if (!sessionId || sessionId === currentSessionId) continue;
+    let lock;
+    try { lock = await markerHandle.createWritable({ mode: 'exclusive' }); }
+    catch (error) {
+      if (error?.name === 'NoModificationAllowedError') result.skippedActive++;
+      else result.failures++;
+      continue;
+    }
+
+    let sessionCleaned = true;
+    let lockReleased = false;
+    try {
+      const sessionPrefix = HISTORY_STORED_FILE_PREFIX + sessionId + '-';
+      const sessionEntries = await listHistoryStorageDirectoryEntries(directory);
+      for (const [name] of sessionEntries) {
+        if (!name.startsWith(sessionPrefix)) continue;
+        try { await directory.removeEntry(name); result.cleanedFiles++; }
+        catch (error) {
+          if (error?.name !== 'NotFoundError') { sessionCleaned = false; result.failures++; }
+        }
+      }
+    } catch (_) {
+      sessionCleaned = false;
+      result.failures++;
+    } finally {
+      try { await lock.abort(); lockReleased = true; }
+      catch (_) { sessionCleaned = false; result.failures++; }
+    }
+    if (!sessionCleaned || !lockReleased) continue;
+    try { await directory.removeEntry(markerName); result.cleanedSessions++; }
+    catch (error) {
+      if (error?.name === 'NotFoundError') result.cleanedSessions++;
+      else result.failures++;
+    }
+  }
+  return result;
+}
+
+async function initializeHistoryStorageSession(directory) {
+  if (historyStorageSessionId && historyStorageSessionLock) return true;
+  let iterator;
+  try { iterator = directory?.entries?.(); } catch (_) { return false; }
+  if (!iterator || typeof iterator[Symbol.asyncIterator] !== 'function') return false;
+  const sessionId = createHistoryStorageSessionId();
+  const markerName = HISTORY_STORAGE_SESSION_PREFIX + sessionId + HISTORY_STORAGE_SESSION_SUFFIX;
+  let markerCreated = false;
+  let lock = null;
+  try {
+    const markerHandle = await directory.getFileHandle(markerName, { create: true });
+    markerCreated = true;
+    lock = await markerHandle.createWritable({ mode: 'exclusive' });
+    if (!lock || typeof lock.abort !== 'function') throw new TypeError('OPFS exclusive session locks are unavailable.');
+    // Keep this exclusive writer alive for the lifetime of the page. Other
+    // tabs can only reclaim a session after the browser releases this lock.
+    historyStorageSessionId = sessionId;
+    historyStorageSessionLock = lock;
+    const cleanup = await cleanupHistoryStorageSessions(directory, sessionId);
+    if (cleanup.failures) {
+      historyStorageStatus = 'cleanup-pending';
+      console.warn('Не удалось полностью очистить временные файлы прошлых сессий истории.', cleanup);
+    } else {
+      historyStorageStatus = 'available';
+    }
+    return true;
+  } catch (error) {
+    try { await lock?.abort(); } catch (_) {}
+    if (markerCreated) { try { await directory.removeEntry(markerName); } catch (_) {} }
+    historyStorageSessionId = null;
+    historyStorageSessionLock = null;
+    console.warn('Не удалось безопасно открыть OPFS-хранилище истории; Undo/Redo остаётся в памяти.', error);
+    return false;
+  }
+}
 function addHistoryRangeToIndex(index, range) {
   const bx0 = Math.floor(range.tx0 / HISTORY_RANGE_BUCKET_SIZE);
   const by0 = Math.floor(range.ty0 / HISTORY_RANGE_BUCKET_SIZE);
@@ -1095,8 +1210,13 @@ async function getHistoryStorageDirectory() {
     historyStorageStatus = 'memory-only';
     return null;
   }
-  historyStorageDirectoryPromise = Promise.resolve().then(() => storage.getDirectory()).then(directory => {
-    historyStorageStatus = 'available';
+  historyStorageDirectoryPromise = Promise.resolve().then(() => storage.getDirectory()).then(async directory => {
+    if (!await initializeHistoryStorageSession(directory)) {
+      historyStorageUnavailable = true;
+      historyStorageStatus = 'memory-only';
+      return null;
+    }
+    if (historyStorageStatus !== 'cleanup-pending') historyStorageStatus = 'available';
     return directory;
   }).catch(error => {
     historyStorageDirectoryPromise = null;
@@ -1121,7 +1241,7 @@ async function removeHistoryStorageFile(fileName) {
 
 async function writeHistoryPayloadBatch(records) {
   const directory = await getHistoryStorageDirectory();
-  if (!directory) return null;
+  if (!directory || !historyStorageSessionId) return null;
   const totalBytes = records.reduce((sum, record) => sum + record.byteLength, 0);
   const storage = typeof navigator !== 'undefined' ? navigator.storage : null;
   if (typeof storage?.estimate === 'function') {
@@ -1138,7 +1258,8 @@ async function writeHistoryPayloadBatch(records) {
   const randomPart = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
     : String(Math.floor(Math.random() * 0x7fffffff));
-  const fileName = HISTORY_STORED_FILE_PREFIX + Date.now() + '-' + historySpillSequence++ + '-' + randomPart + '.bin';
+  const fileName = HISTORY_STORED_FILE_PREFIX + historyStorageSessionId + '-' +
+    Date.now() + '-' + historySpillSequence++ + '-' + randomPart + '.bin';
   let writer = null;
   try {
     const handle = await directory.getFileHandle(fileName, { create: true });

@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 203. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 23.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 204. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 23.
 
 ## Рисование кистью и обработка штрихов
 
@@ -125,6 +125,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/project-io.cases.js` — history snapshots share base-color maps and invalidate them when a surface base color changes
 - `tests/integration/browser/document-storage.cases.js` — history range helpers validate tile keys, wide indexes, generations and empty-tile cache entries
 - `tests/integration/browser/document-storage.cases.js` — history tile snapshots spill to OPFS and restore lazily without trimming undo steps
+- `tests/integration/browser/document-storage.cases.js` — OPFS history storage removes abandoned spill files while preserving active tabs
 
 ## Текстовый инструмент
 

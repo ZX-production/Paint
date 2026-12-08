@@ -375,6 +375,10 @@
         {
           "file": "tests/integration/browser/document-storage.cases.js",
           "name": "history tile snapshots spill to OPFS and restore lazily without trimming undo steps"
+        },
+        {
+          "file": "tests/integration/browser/document-storage.cases.js",
+          "name": "OPFS history storage removes abandoned spill files while preserving active tabs"
         }
       ]
     },

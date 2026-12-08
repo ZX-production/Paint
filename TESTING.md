@@ -109,3 +109,6 @@ Import and project-file safeguards are documented in [RESOURCE-LIMITS.md](RESOUR
 
 
 The viewport composite cache is covered by a browser regression scenario that scrolls through more than 256 full-resolution composite tiles, checks the 64 MiB LRU budget and verifies that the recently revisited tile survives eviction. Visible tiles are pinned while a frame is being composed; offscreen cache entries are released first.
+
+
+OPFS history storage uses one exclusive session marker per open editor tab. A Chromium regression test verifies that abandoned session files are reclaimed, active-tab files remain untouched while their exclusive lock is held, and the same files become reclaimable after the lock is released. Browsers without safe directory enumeration and exclusive locks keep history in memory instead of creating untracked spill files.

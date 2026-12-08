@@ -11,38 +11,54 @@ module.exports = [
         let mockStorage = false;
         if (!navigator.storage?.getDirectory) {
           const files = new Map();
+          const exclusiveLocks = new Set();
+          const createHandle = name => ({
+            async createWritable(options = {}) {
+              const exclusive = options.mode === 'exclusive';
+              if (exclusive && exclusiveLocks.has(name)) {
+                throw Object.assign(new Error('File is locked'), { name: 'NoModificationAllowedError' });
+              }
+              if (exclusive) exclusiveLocks.add(name);
+              const chunks = [];
+              let released = false;
+              const release = () => {
+                if (exclusive && !released) exclusiveLocks.delete(name);
+                released = true;
+              };
+              return {
+                async write(value) {
+                  chunks.push(new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice());
+                },
+                async close() {
+                  const size = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+                  const merged = new Uint8Array(size);
+                  let offset = 0;
+                  for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+                  files.set(name, merged);
+                  release();
+                },
+                async abort() { release(); },
+              };
+            },
+            async getFile() {
+              const bytes = files.get(name);
+              return {
+                size: bytes.byteLength,
+                slice(start, end) {
+                  const part = bytes.slice(start, end);
+                  return { async arrayBuffer() { return part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength); } };
+                },
+              };
+            },
+          });
           const directory = {
             async getFileHandle(name, options = {}) {
               if (!files.has(name) && options.create) files.set(name, new Uint8Array(0));
               if (!files.has(name)) throw Object.assign(new Error('Missing file'), { name: 'NotFoundError' });
-              return {
-                async createWritable() {
-                  const chunks = [];
-                  return {
-                    async write(value) {
-                      chunks.push(new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice());
-                    },
-                    async close() {
-                      const size = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
-                      const merged = new Uint8Array(size);
-                      let offset = 0;
-                      for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
-                      files.set(name, merged);
-                    },
-                    async abort() {},
-                  };
-                },
-                async getFile() {
-                  const bytes = files.get(name);
-                  return {
-                    size: bytes.byteLength,
-                    slice(start, end) {
-                      const part = bytes.slice(start, end);
-                      return { async arrayBuffer() { return part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength); } };
-                    },
-                  };
-                },
-              };
+              return createHandle(name);
+            },
+            async *entries() {
+              for (const name of files.keys()) yield [name, createHandle(name)];
             },
             async removeEntry(name) { files.delete(name); },
           };
@@ -112,6 +128,73 @@ module.exports = [
       assert.deepEqual(result.redoPixel, [80, 0, 0, 255]);
       assert.equal(result.finalSteps, 9);
       assert.equal(result.finalIndex, 8);
+    },
+  },
+  {
+    freshPage: true,
+    name: 'OPFS history storage removes abandoned spill files while preserving active tabs',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const files = new Map([
+          ['paint-history-session-abandoned-tab.lock', new Uint8Array(0)],
+          ['paint-history-data-abandoned-tab-001.bin', new Uint8Array([1])],
+          ['paint-history-session-active-tab.lock', new Uint8Array(0)],
+          ['paint-history-data-active-tab-001.bin', new Uint8Array([2])],
+          ['paint-history-session-current-tab.lock', new Uint8Array(0)],
+          ['paint-history-data-current-tab-001.bin', new Uint8Array([3])],
+          ['unrelated-file.bin', new Uint8Array([4])],
+        ]);
+        const locks = new Set();
+        const handleFor = name => ({
+          async createWritable(options = {}) {
+            if (options.mode === 'exclusive' && locks.has(name)) {
+              throw Object.assign(new Error('File is locked'), { name: 'NoModificationAllowedError' });
+            }
+            const exclusive = options.mode === 'exclusive';
+            if (exclusive) locks.add(name);
+            let released = false;
+            return {
+              async abort() {
+                if (exclusive && !released) locks.delete(name);
+                released = true;
+              },
+            };
+          },
+        });
+        const directory = {
+          async *entries() {
+            for (const name of files.keys()) yield [name, handleFor(name)];
+          },
+          async removeEntry(name) { files.delete(name); },
+        };
+        const activeWriter = await handleFor('paint-history-session-active-tab.lock').createWritable({ mode: 'exclusive' });
+        const first = await cleanupHistoryStorageSessions(directory, 'current-tab');
+        const firstState = {
+          abandonedMarker: files.has('paint-history-session-abandoned-tab.lock'),
+          abandonedData: files.has('paint-history-data-abandoned-tab-001.bin'),
+          activeMarker: files.has('paint-history-session-active-tab.lock'),
+          activeData: files.has('paint-history-data-active-tab-001.bin'),
+          currentMarker: files.has('paint-history-session-current-tab.lock'),
+          currentData: files.has('paint-history-data-current-tab-001.bin'),
+          unrelated: files.has('unrelated-file.bin'),
+        };
+        await activeWriter.abort();
+        const second = await cleanupHistoryStorageSessions(directory, 'current-tab');
+        return { first, firstState, second, activeMarkerAfterClose: files.has('paint-history-session-active-tab.lock'), activeDataAfterClose: files.has('paint-history-data-active-tab-001.bin') };
+      })()`);
+      assert.deepEqual(result.first, { cleanedSessions: 1, cleanedFiles: 1, skippedActive: 1, failures: 0 });
+      assert.deepEqual(result.firstState, {
+        abandonedMarker: false,
+        abandonedData: false,
+        activeMarker: true,
+        activeData: true,
+        currentMarker: true,
+        currentData: true,
+        unrelated: true,
+      });
+      assert.deepEqual(result.second, { cleanedSessions: 1, cleanedFiles: 1, skippedActive: 0, failures: 0 });
+      assert.equal(result.activeMarkerAfterClose, false);
+      assert.equal(result.activeDataAfterClose, false);
     },
   },
   {

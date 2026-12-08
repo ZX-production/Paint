@@ -1594,38 +1594,54 @@ test('history pixel payloads spill to OPFS and load lazily for undo and redo', a
   const harness = makeHistoryHarness();
   const { sandbox, state, canvas } = harness;
   const files = new Map();
+  const exclusiveLocks = new Set();
+  const createHandle = name => ({
+    async createWritable(options = {}) {
+      const exclusive = options.mode === 'exclusive';
+      if (exclusive && exclusiveLocks.has(name)) {
+        throw Object.assign(new Error('File is locked'), { name: 'NoModificationAllowedError' });
+      }
+      if (exclusive) exclusiveLocks.add(name);
+      const chunks = [];
+      let released = false;
+      const release = () => {
+        if (exclusive && !released) exclusiveLocks.delete(name);
+        released = true;
+      };
+      return {
+        async write(value) {
+          chunks.push(new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice());
+        },
+        async close() {
+          const size = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+          const merged = new Uint8Array(size);
+          let offset = 0;
+          for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+          files.set(name, merged);
+          release();
+        },
+        async abort() { release(); },
+      };
+    },
+    async getFile() {
+      const bytes = files.get(name);
+      return {
+        size: bytes.byteLength,
+        slice(start, end) {
+          const part = bytes.slice(start, end);
+          return { async arrayBuffer() { return part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength); } };
+        },
+      };
+    },
+  });
   const directory = {
     async getFileHandle(name, options = {}) {
       if (!files.has(name) && options.create) files.set(name, new Uint8Array(0));
       if (!files.has(name)) throw Object.assign(new Error('Missing file'), { name: 'NotFoundError' });
-      return {
-        async createWritable() {
-          const chunks = [];
-          return {
-            async write(value) {
-              chunks.push(new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice());
-            },
-            async close() {
-              const size = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
-              const merged = new Uint8Array(size);
-              let offset = 0;
-              for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
-              files.set(name, merged);
-            },
-            async abort() {},
-          };
-        },
-        async getFile() {
-          const bytes = files.get(name);
-          return {
-            size: bytes.byteLength,
-            slice(start, end) {
-              const part = bytes.slice(start, end);
-              return { async arrayBuffer() { return part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength); } };
-            },
-          };
-        },
-      };
+      return createHandle(name);
+    },
+    async *entries() {
+      for (const name of files.keys()) yield [name, createHandle(name)];
     },
     async removeEntry(name) { files.delete(name); },
   };
@@ -1664,6 +1680,60 @@ test('history pixel payloads spill to OPFS and load lazily for undo and redo', a
   assert.equal(state.history.length, 9);
 });
 
+test('OPFS history cleanup reclaims abandoned sessions but preserves active and current tabs', async () => {
+  const harness = makeHistoryHarness();
+  const { sandbox } = harness;
+  const files = new Map([
+    ['paint-history-session-abandoned-tab.lock', new Uint8Array(0)],
+    ['paint-history-data-abandoned-tab-001.bin', new Uint8Array([1])],
+    ['paint-history-session-active-tab.lock', new Uint8Array(0)],
+    ['paint-history-data-active-tab-001.bin', new Uint8Array([2])],
+    ['paint-history-session-current-tab.lock', new Uint8Array(0)],
+    ['paint-history-data-current-tab-001.bin', new Uint8Array([3])],
+    ['unrelated-file.bin', new Uint8Array([4])],
+  ]);
+  const locks = new Set();
+  const createHandle = name => ({
+    async createWritable(options = {}) {
+      if (options.mode === 'exclusive' && locks.has(name)) {
+        throw Object.assign(new Error('File is locked'), { name: 'NoModificationAllowedError' });
+      }
+      const exclusive = options.mode === 'exclusive';
+      if (exclusive) locks.add(name);
+      let released = false;
+      return {
+        async abort() {
+          if (exclusive && !released) locks.delete(name);
+          released = true;
+        },
+      };
+    },
+  });
+  const directory = {
+    async *entries() {
+      for (const name of files.keys()) yield [name, createHandle(name)];
+    },
+    async removeEntry(name) { files.delete(name); },
+  };
+  const activeWriter = await createHandle('paint-history-session-active-tab.lock').createWritable({ mode: 'exclusive' });
+  sandbox.cleanupDirectory = directory;
+  sandbox.currentSessionId = 'current-tab';
+  const first = await vm.runInContext('cleanupHistoryStorageSessions(cleanupDirectory, currentSessionId)', sandbox);
+  assert.deepEqual(JSON.parse(JSON.stringify(first)), { cleanedSessions: 1, cleanedFiles: 1, skippedActive: 1, failures: 0 });
+  assert.equal(files.has('paint-history-session-abandoned-tab.lock'), false);
+  assert.equal(files.has('paint-history-data-abandoned-tab-001.bin'), false);
+  assert.equal(files.has('paint-history-session-active-tab.lock'), true);
+  assert.equal(files.has('paint-history-data-active-tab-001.bin'), true);
+  assert.equal(files.has('paint-history-session-current-tab.lock'), true);
+  assert.equal(files.has('paint-history-data-current-tab-001.bin'), true);
+  assert.equal(files.has('unrelated-file.bin'), true);
+  await activeWriter.abort();
+  const second = await vm.runInContext('cleanupHistoryStorageSessions(cleanupDirectory, currentSessionId)', sandbox);
+  assert.deepEqual(JSON.parse(JSON.stringify(second)), { cleanedSessions: 1, cleanedFiles: 1, skippedActive: 0, failures: 0 });
+  assert.equal(files.has('paint-history-session-active-tab.lock'), false);
+  assert.equal(files.has('paint-history-data-active-tab-001.bin'), false);
+  assert.equal(files.has('paint-history-data-current-tab-001.bin'), true);
+});
 test('history remains complete in memory when OPFS is unavailable', async () => {
   const harness = makeHistoryHarness();
   const { sandbox, state, canvas } = harness;
@@ -1681,6 +1751,34 @@ test('history remains complete in memory when OPFS is unavailable', async () => 
 });
 
 
+test('history stays in memory when OPFS cannot provide an exclusive session marker', async () => {
+  const harness = makeHistoryHarness();
+  const { sandbox, state, canvas } = harness;
+  const directory = {
+    async *entries() {},
+    async getFileHandle() {
+      return {
+        async createWritable() {
+          throw Object.assign(new Error('Exclusive locks are unavailable'), { name: 'NotSupportedError' });
+        },
+      };
+    },
+    async removeEntry() {},
+  };
+  sandbox.navigator = { storage: { getDirectory: async () => directory } };
+  for (let index = 1; index <= 4; index++) mutatePixel(harness, 0, 0, [index * 20, 0, 0, 255]);
+  const before = vm.runInContext('getHistoryMemoryStats()', sandbox);
+  const result = await vm.runInContext('spillHistoryTilePayloads(true)', sandbox);
+  const after = vm.runInContext('getHistoryMemoryStats()', sandbox);
+  assert.equal(result.spilledPayloads, 0);
+  assert.equal(after.steps, 5);
+  assert.equal(after.residentPixelBytes, before.residentPixelBytes);
+  assert.equal(after.spilledPayloads, 0);
+  assert.equal(vm.runInContext('historyStorageStatus', sandbox), 'memory-only');
+  vm.runInContext('undo()', sandbox);
+  assert.equal(state.historyIndex, 3);
+  assert.equal(getPixel(canvas, 0, 0)[0], 60);
+});
 test('historical source snapshots retained outside the undo array survive pruning', () => {
   const harness = makeHistoryHarness();
   const { sandbox, state, canvas } = harness;

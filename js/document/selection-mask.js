@@ -167,7 +167,7 @@ function compressSparseMaskTile(mask, tx, ty, data) {
   }
 }
 
-function maskStorageSetSpan(mask, y, left, right, selected = true, packedViews = false, clearBounds = true) {
+function maskStorageSetSpan(mask, y, left, right, selected = true, packedViews = false, clearBounds = true, missingDataMessage = 'Отсутствует буфер маски выделения.') {
   if (!mask || !Number.isSafeInteger(y) || y < 0 || y >= mask.h) return;
   left = Math.max(0, Math.floor(left));
   right = Math.min(mask.w, Math.ceil(right));
@@ -176,7 +176,7 @@ function maskStorageSetSpan(mask, y, left, right, selected = true, packedViews =
     if (!packedViews && clearBounds) {
       maskSetRange(mask, y * mask.w + left, y * mask.w + right, selected);
     } else {
-      maskStorageSetRange(mask, y * mask.w + left, y * mask.w + right, selected, packedViews, clearBounds);
+      maskStorageSetRange(mask, y * mask.w + left, y * mask.w + right, selected, packedViews, clearBounds, missingDataMessage);
     }
     return;
   }
@@ -202,7 +202,7 @@ function maskSetSpan(mask, y, left, right, selected = true) {
   return maskStorageSetSpan(mask, y, left, right, selected, false, true);
 }
 
-function maskStorageSetRange(mask, start, end, selected = true, packedViews = false, clearBounds = true) {
+function maskStorageSetRange(mask, start, end, selected = true, packedViews = false, clearBounds = true, missingDataMessage = 'Отсутствует буфер маски выделения.') {
   if (!mask) throw new Error('Отсутствует буфер маски выделения.');
   start = Math.max(0, Math.floor(start));
   end = Math.max(start, Math.floor(end));
@@ -240,7 +240,7 @@ function maskStorageSetRange(mask, start, end, selected = true, packedViews = fa
   }
   const wrapped = !ArrayBuffer.isView(mask);
   const data = wrapped ? mask.data : mask;
-  if (!data) throw new Error('Отсутствует буфер маски выделения.');
+  if (!data) throw new Error(missingDataMessage);
   if (clearBounds && wrapped) mask.bounds = null;
   const packed = packedViews || (wrapped && mask.packed === true);
   if (!packed) {

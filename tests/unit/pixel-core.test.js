@@ -46,6 +46,10 @@ test('PixelCore shares mask storage code while preserving typed-array representa
   context.maskSetRange(perPixelTarget, 1, 3);
   assert.deepEqual(Array.from(perPixelTarget), [0, 1, 1]);
 
+  assert.throws(() => PixelCore.maskSetRange({}, 0, 1), { message: 'Missing packed mask data.' });
+  assert.throws(() => PixelCore.maskSetSpan({}, 0, 0, 1), { message: 'Missing packed mask data.' });
+  assert.throws(() => context.maskSetRange({}, 0, 1), { message: 'Отсутствует буфер маски выделения.' });
+
   const mask = PixelCore.createPackedMask(13, 1);
   PixelCore.maskSetRange(mask, 3, 6);
   PixelCore.maskSetSpan(mask, 0, 8, 11);

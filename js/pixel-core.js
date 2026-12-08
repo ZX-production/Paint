@@ -16,8 +16,8 @@ var PixelCore = (() => {
 
   const maskHasAt = (mask, x, y) => maskStorageHasAt(mask, x, y, true);
   const maskHas = (mask, index) => maskStorageHas(mask, index, true);
-  const maskSetRange = (mask, start, end) => maskStorageSetRange(mask, start, end, true, true, false);
-  const maskSetSpan = (mask, y, left, right) => maskStorageSetSpan(mask, y, left, right, true, true, false);
+  const maskSetRange = (mask, start, end) => maskStorageSetRange(mask, start, end, true, true, false, 'Missing packed mask data.');
+  const maskSetSpan = (mask, y, left, right) => maskStorageSetSpan(mask, y, left, right, true, true, false, 'Missing packed mask data.');
 
   function createPackedMask(width, height) {
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {

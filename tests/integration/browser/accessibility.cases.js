@@ -1321,6 +1321,68 @@ module.exports = [
 
   {
     freshPage: true,
+    name: 'palette multiplier has no product ceiling and keeps huge shade ranges virtualized',
+    run: async browser => {
+      const result = await browser.evaluate(`(() => {
+        document.querySelector('#palettePanel').classList.add('open');
+        const input = document.querySelector('#multiplierInput');
+        input.value = '100000000';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        const right = document.querySelector('#paletteRight');
+        const row = right.querySelector('.pRow');
+        const multiplier = state.multiplier;
+        const maxIndex = 2 * multiplier - 2;
+        const base = [127, 127, 127];
+        const firstColor = paletteColor(base, 0, multiplier);
+        const middleColor = paletteColor(base, multiplier - 1, multiplier);
+        const lastColor = paletteColor(base, maxIndex, multiplier);
+        const endTarget = setPaletteRovingFocus(0, maxIndex);
+        const target = setPaletteRovingFocus(0, multiplier);
+        const cell = Math.max(1, dvh(1.5));
+        const viewportLogicalBeforeScroll = right._paletteOriginIndex + right.scrollLeft / cell;
+        const swatchCount = row.querySelectorAll('.pBlock').length;
+        const physicalWidth = Number.parseFloat(row.style.width);
+        const hasMaxAttribute = input.hasAttribute('max');
+        const virtualScroll = right._paletteVirtualScroll;
+        right.scrollLeft = 900000;
+        right.dispatchEvent(new Event('scroll'));
+        const viewportLogicalAfterScroll = right._paletteOriginIndex + right.scrollLeft / cell;
+        return {
+          multiplier,
+          maxIndex,
+          firstColor,
+          middleColor,
+          lastColor,
+          targetIndex: endTarget?.dataset.colorIndex || null,
+          middleTargetIndex: target?.dataset.colorIndex || null,
+          targetPosition: endTarget ? Number.parseFloat(endTarget.style.left) : null,
+          swatchCount,
+          physicalWidth,
+          hasMaxAttribute,
+          virtualScroll,
+          rebasedOrigin: right._paletteOriginIndex,
+          rebasedScrollLeft: right.scrollLeft,
+          logicalDrift: Math.abs(viewportLogicalAfterScroll - viewportLogicalBeforeScroll - 900000 / cell),
+        };
+      })()`);
+      assert.equal(result.multiplier, 100000000);
+      assert.equal(result.maxIndex, 199999998);
+      assert.deepEqual(result.firstColor, [0, 0, 0]);
+      assert.deepEqual(result.middleColor, [127, 127, 127]);
+      assert.deepEqual(result.lastColor, [254, 254, 254]);
+      assert.equal(result.targetIndex, '199999998');
+      assert.equal(result.middleTargetIndex, '100000000');
+      assert.equal(result.hasMaxAttribute, false);
+      assert.equal(result.virtualScroll, true);
+      assert.ok(result.swatchCount < 100);
+      assert.ok(result.physicalWidth <= 1000000);
+      assert.ok(result.rebasedOrigin > 0);
+      assert.ok(result.rebasedScrollLeft < 600000);
+      assert.ok(result.logicalDrift < 1);
+    },
+  },
+  {
+    freshPage: true,
     name: 'numeric tool shortcuts activate all seven tools and match accessible shortcut labels',
     run: async browser => {
       const expected = [

@@ -553,6 +553,10 @@
         {
           "file": "tests/integration/browser/interface-rendering.cases.js",
           "name": "hovered buttons and clickable text use the exact #BFBFBF foreground color"
+        },
+        {
+          "file": "tests/integration/browser/accessibility.cases.js",
+          "name": "palette multiplier has no product ceiling and keeps huge shade ranges virtualized"
         }
       ]
     },
@@ -922,6 +926,10 @@
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "PNG preparation composites visible sparse and canvas layers with rotated floating content and disposes writers"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "raster tile import accepts a side longer than the former application ceiling"
         }
       ]
     },

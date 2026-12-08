@@ -170,7 +170,7 @@ function tooltipFor(el) {
   if (el.id === 'confCheck') return 'Создать холст с указанными параметрами';
   if (el.id === 'zoomDisplay') return `Масштаб холста ${el.textContent.trim()}. Щёлкните, нажмите Enter или Пробел, чтобы изменить.`;
   if (el.id === 'fontSelect') return `Шрифт текста: ${el.textContent.trim()}. Щёлкните, нажмите Enter или Пробел, чтобы выбрать другой шрифт; Escape закрывает список.`;
-  if (el.id === 'multiplierInput') return 'Количество оттенков от базового цвета до каждого края (1–32, включая базовый цвет). В строке отображается 2 × значение − 1 оттенков.';
+  if (el.id === 'multiplierInput') return 'Количество оттенков от базового цвета до каждого края (включая базовый цвет). В строке отображается 2 × значение − 1 оттенков.';
   if (el.id === 'gridSizeInput') return 'Шаг между линиями сетки и привязки операций в пикселях.';
   if (el.id === 'zoomInput') return 'Масштаб холста в процентах. Enter применяет значение; Escape отменяет ввод.';
   if (el.classList.contains('swatchSmall')) return formatRgbTooltip(el);

@@ -1396,6 +1396,9 @@ async function importRasterSourceToLayerSurface(source, width, height, loadToken
   const columns = Math.ceil(width / LAYER_TILE_SIZE);
   const rows = Math.ceil(height / LAYER_TILE_SIZE);
   const total = columns * rows;
+  if (!Number.isSafeInteger(total)) {
+    throw new RangeError('Количество тайлов изображения превышает безопасную точность JavaScript.');
+  }
   let processed = 0;
   try {
     for (let ty = 0; ty < rows; ty++) {

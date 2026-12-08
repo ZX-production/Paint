@@ -126,11 +126,12 @@ $('#multiplierInput').addEventListener('input', e => {
   if (savingProject || documentRecoveryRequired || hasActiveDocumentGesture()) { e.target.value = state.multiplier; return; }
   const raw = e.target.value;
   if (raw === '') return;
-  const v = Number(raw);
-  if (!Number.isFinite(v)) return;
-  const bounded = clamp(Math.trunc(v), 1, 32);
-  state.multiplier = bounded;
-  if (String(bounded) !== raw) e.target.value = bounded;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return;
+  const multiplier = Math.trunc(value);
+  if (!Number.isSafeInteger(multiplier) || multiplier < 1 || !Number.isSafeInteger(2 * multiplier - 1)) return;
+  state.multiplier = multiplier;
+  if (String(multiplier) !== raw) e.target.value = multiplier;
   buildPalette();
 });
 

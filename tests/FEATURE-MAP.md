@@ -2,7 +2,7 @@
 
 Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.
 
-**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 204. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 24.
+**Функциональных областей:** 18. **Привязанных браузерных сценариев:** 206. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 24.
 
 ## Рисование кистью и обработка штрихов
 
@@ -181,6 +181,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/editing-tools.cases.js` — sensitivity controls clamp adjustments and commit or cancel pointer drags cleanly
 - `tests/integration/browser/accessibility.cases.js` — the currently selected toolbar tool is disabled, cannot be activated again and leaves other tools available
 - `tests/integration/browser/interface-rendering.cases.js` — hovered buttons and clickable text use the exact #BFBFBF foreground color
+- `tests/integration/browser/accessibility.cases.js` — palette multiplier has no product ceiling and keeps huge shade ranges virtualized
 
 ## Каталог системных шрифтов
 
@@ -306,6 +307,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/project-io.cases.js` — image imports preserve opaque tiles, omit transparent tiles and release cancelled partial imports
 - `tests/integration/browser/project-io.cases.js` — image canvas expansion preserves pixels, view compensation, cursor coordinates and optional history
 - `tests/integration/browser/project-io.cases.js` — PNG preparation composites visible sparse and canvas layers with rotated floating content and disposes writers
+- `tests/integration/browser/project-io.cases.js` — raster tile import accepts a side longer than the former application ceiling
 
 ## Автономный запуск и локальные ресурсы
 

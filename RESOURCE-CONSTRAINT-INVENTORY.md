@@ -6,7 +6,7 @@
 **Audit date:** 2026-12-08  
 **Scope:** application JavaScript, HTML controls, document model, layer and history storage, raster import, project I/O, rendering caches, and automated tests.
 
-This is the phase-1 baseline. It records current behavior; it does not itself remove or change runtime limits. The machine-readable inventory is in tests/resource-constraint-policy.json, enforced by tests/unit/resource-constraint-audit.test.js.
+This inventory records the phase-1 audit and the phase-2 implementation. The machine-readable policy is in tests/resource-constraint-policy.json, enforced by tests/unit/resource-constraint-audit.test.js.
 
 ## Policy
 
@@ -20,15 +20,15 @@ Device-memory estimates are not proof that an operation is impossible. They may 
 
 The core document model is sparse and tile-based. The current source does not show fixed upper bounds for logical canvas dimensions, zoom, brush size, outline thickness, font size, layer count, or history-step count. The layer list uses virtual scrolling, and a regression test retains more than 1,000 history actions.
 
-There are current application-level bounds around raster and project import, a palette multiplier ceiling, and bounded image-header probing. These are known issues to carry into later implementation phases.
+Phase 2 removed the application-level raster side/pixel budget, the adaptive project tile/pixel budget, and the palette multiplier ceiling. The bounded JPEG/SVG header probes are separate parser look-ahead issues and remain tracked below.
 
 ## A. User-visible limits or input boundaries
 
 | Area | Current rule and source | Classification | Phase-1 decision |
 |---|---|---|---|
-| Raster import | MAX_RASTER_DIMENSION is 32,768. maxRasterPixels is calculated from an estimated device-memory budget. The import working set is estimated at 12% of reported memory, clamped to 32 MiB–2 GiB, with 8 bytes estimated per decoded pixel. | Artificial import rejection threshold. Applied by image opening and clipboard paths, before or during decode. | High-priority candidate for removal/replacement in phase 2. Prefer incremental decode/import and actual allocation failures over fixed application thresholds. |
-| Project import | createProjectImportBudget limits tile-record count and total decoded pixels using the same adaptive memory estimate. js/io/project.js calls it while loading tiles and legacy layers. | Artificial project rejection threshold. A project written by the app can be refused by a later open on a device with a smaller estimated budget. | High-priority candidate for removal/replacement in phase 2. Keep streaming, validation, cancellation, and atomic document replacement. |
-| Palette multiplier | multiplierInput has min=1 and max=32; controls.js clamps interactive input to 1–32; project settings are also clamped to 1–32 on load. | User-visible feature ceiling. Limits shades shown per palette row; does not limit document colors. | Remove the artificial upper bound in the palette implementation phase. Preserve virtualized palette rendering. |
+| Raster import | No application-defined maximum side length or total pixel budget. Dimensions must be positive safe integers; pixels are copied into sparse layer tiles with cancellation checks and cooperative yields. Browser decoder/Canvas allocation limits remain platform constraints. | Product-level cap removed in phase 2; positive safe-integer validation and real allocation failures retained. | **Done in phase 2.** No image is silently scaled down or rejected because of estimated `deviceMemory`. |
+| Project import | No adaptive tile-record or aggregate decoded-pixel budget. Metadata parsing remains incremental; each tile is validated and decoded sequentially; checksums, byte ranges, duplicate-key checks, cancellation, staged cleanup, and atomic document replacement remain enforced. | Product-level cap removed in phase 2; actual memory/Canvas allocation remains a platform constraint. | **Done in phase 2.** Do not reintroduce device-memory estimates as file rejection rules. |
+| Palette multiplier | Positive safe-integer multiplier with safe `2 × multiplier − 1` shade indexing. Visible swatches are virtualized in a bounded/recentered horizontal scroll window; shade arithmetic uses exact integer operations. Project settings preserve supported safe values. | Product-level cap removed in phase 2; representational safety and a temporary DOM/scroll window retained. | **Done in phase 2.** No fixed maximum shade count. |
 | Font-family identifier | resolveFontFamily falls back to the default family for empty/invalid names and names longer than 256 characters. | Input-validation guard, not a font-size bound. | Review separately; retain only a justified validation/safety requirement. Font size itself has no fixed upper bound. |
 | JPEG header probing | JPEG dimension detection reads at most the first 4 MiB before reporting that dimensions could not be determined. | Bounded parser look-ahead; may reject valid files with unusually large pre-image metadata. | Replace with incremental marker scanning, not a larger arbitrary prefix. |
 | SVG header probing | SVG dimension detection reads at most the first 65,536 bytes to find the root element and dimensions. | Bounded parser look-ahead; can reject or mis-size files when the root element occurs later. | Replace with incremental, cancellation-aware parsing and explicit handling of unsupported SVG constructs. |
@@ -91,15 +91,15 @@ The full CI workflow runs syntax/static checks, unit tests, Canvas/file-protocol
 
 ## E. Known issues to carry into later phases
 
-1. **High:** remove the 32,768-pixel side ceiling and adaptive raster pixel rejection budget, replacing them with incremental processing and real allocation/error handling.
-2. **High:** remove adaptive project tile/decoded-pixel rejection budgets without weakening file integrity checks or atomic loading.
-3. **Medium:** remove the 1–32 palette multiplier ceiling while retaining virtualized rendering.
-4. **Medium:** replace fixed JPEG/SVG prefix probing with streaming/incremental parsing.
+1. **Done (phase 2):** removed application-side raster side/pixel rejection budgets. Positive safe-integer validation, incremental tile import, cooperative yielding, cancellation, and graceful allocation-error handling remain.
+2. **Done (phase 2):** removed adaptive project tile-record and aggregate decoded-pixel budgets. Incremental metadata parsing, tile validation, checksums, cancellation, cleanup, and atomic commit remain.
+3. **Done (phase 2):** removed the palette multiplier ceiling; large ranges use exact shade arithmetic and virtualized/recentered horizontal rendering.
+4. **Next:** replace fixed JPEG/SVG prefix probing with streaming/incremental parsing.
 5. **Review:** decide whether the 256-character font-family identifier validation is necessary and document its rationale.
 6. **Review:** assess the Uint32Array selection-outline edge-index ceiling and the 64-bit project-format length boundary.
 7. **Reliability:** provide a storage fallback for history when OPFS is unavailable or quota-limited; never solve this by trimming Undo/Redo.
 8. **Compatibility:** add a download-based save fallback for browsers without showSaveFilePicker(), if those browsers are in the support matrix.
 
-## Phase-1 scope and non-goals
+## Phase 1 and phase 2
 
 Phase 1 records and tests the baseline only. It does not remove current runtime limits, change the file format, or refactor the document model. Runtime changes belong in later implementation phases and must be accompanied by updated policy entries and regression tests.

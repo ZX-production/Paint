@@ -1291,7 +1291,6 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
   }
   DocumentResourceLimits.assertDocumentDimensions(meta.width, meta.height);
   const decodedLayers = [];
-  const projectImportBudget = DocumentResourceLimits.createProjectImportBudget();
   const payloadStartOffset = offset;
   const payloadBytesTotal = Math.max(0, payloadEnd - payloadStartOffset);
   let layerMetadataBytesRead = 0;
@@ -1372,7 +1371,6 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
           (hasSolidColor ? tileInfo.bytes !== 0 : tileInfo.bytes < 1)) {
         throw new Error('Некорректные координаты или размеры тайла.');
       }
-      projectImportBudget.addTile(tileInfo.width, tileInfo.height, !hasSolidColor);
       item._seenTiles.add(key);
       const surface = item._surface;
       if (hasSolidColor) {
@@ -1453,7 +1451,6 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
       offset += item.bytes;
       const pngDimensions = await readPngDimensions(pngBlob);
       if (pngDimensions.width !== root.width || pngDimensions.height !== root.height) throw new Error('Размер PNG слоя не соответствует размерам документа.');
-      projectImportBudget.addLegacyLayer(pngDimensions.width, pngDimensions.height);
       assertDocumentLoadToken(loadToken);
       const bitmap = await decodeImageBlob(pngBlob, loadToken?.signal);
       try {
@@ -1513,7 +1510,10 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
     if (Array.isArray(cfg.primary) && cfg.primary.length === 4) state.primary = cfg.primary.map(c255);
     if (Array.isArray(cfg.secondary) && cfg.secondary.length === 4) state.secondary = cfg.secondary.map(c255);
     if (Number.isSafeInteger(cfg.gridSize) && cfg.gridSize >= 1) state.gridSize = Math.floor(cfg.gridSize);
-    if (Number.isFinite(cfg.multiplier) && cfg.multiplier >= 1) state.multiplier = clamp(Math.floor(cfg.multiplier), 1, 32);
+    if (Number.isFinite(cfg.multiplier) && cfg.multiplier >= 1) {
+      const multiplier = Math.floor(cfg.multiplier);
+      if (Number.isSafeInteger(multiplier) && Number.isSafeInteger(2 * multiplier - 1)) state.multiplier = multiplier;
+    }
     if (Number.isFinite(cfg.sensitivity)) {
       const legacyPercent = cfg.sensitivityScale !== 255;
       state.sensitivity = clamp(Math.round(legacyPercent ? cfg.sensitivity * 255 / 100 : cfg.sensitivity), 0, 255);

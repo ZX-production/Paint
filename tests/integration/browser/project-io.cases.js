@@ -120,6 +120,38 @@ module.exports = [
   },
 
   {
+    freshPage: true,
+    name: 'raster tile import accepts a side longer than the former application ceiling',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const source = document.createElement('canvas');
+        source.width = 32769;
+        source.height = 1;
+        const context = source.getContext('2d');
+        context.fillStyle = '#2468AC';
+        context.fillRect(0, 0, source.width, 1);
+        const token = beginDocumentLoadToken();
+        const surface = await importRasterSourceToLayerSurface(source, source.width, source.height, token, true);
+        const lastTile = surface.getTile(128, 0, false);
+        const lastPixel = lastTile.canvas.getContext('2d').getImageData(0, 0, 1, 1).data;
+        const result = {
+          width: surface.width,
+          height: surface.height,
+          tileCount: surface.tiles.size,
+          lastTileWidth: lastTile.width,
+          lastPixel: Array.from(lastPixel),
+        };
+        releaseImportedImageSurface(surface);
+        return result;
+      })()`);
+      assert.equal(result.width, 32769);
+      assert.equal(result.height, 1);
+      assert.equal(result.tileCount, 129);
+      assert.equal(result.lastTileWidth, 1);
+      assert.deepEqual(result.lastPixel, [36, 104, 172, 255]);
+    },
+  },
+  {
     name: 'PNG opacity probing matches decoded alpha for RGB, grayscale, indexed and RGBA files',
     freshPage: true,
     run: async browser => {

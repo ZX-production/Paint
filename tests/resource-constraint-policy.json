@@ -3,60 +3,290 @@
   "auditedCommit": "b3cdf6cb5d97a637d64d54610450ec5f3b28b5be",
   "auditedAt": "2026-12-08",
   "resourceConstants": [
-    {"path":"js/core.js","name":"MAX_PENDING_BASE_RECTS","classification":"render-fallback","reason":"Coalesces excessive dirty rectangles into a full redraw; does not discard updates."},
-    {"path":"js/document/history.js","name":"HISTORY_RANGE_MAX_BUCKETS","classification":"history-index","reason":"Bounds an auxiliary range index, not the history array or number of actions."},
-    {"path":"js/document/history.js","name":"HISTORY_TILE_RECIPIENT_CACHE_LIMIT","classification":"derived-cache","reason":"Bounds a rebuildable tile-recipient cache."},
-    {"path":"js/document/history.js","name":"HISTORY_SPILL_BATCH_BYTES","classification":"io-batch","reason":"Bounds each OPFS write batch; history payloads are not removed."},
-    {"path":"js/document/history.js","name":"HISTORY_DEFAULT_MEMORY_BUDGET_BYTES","classification":"adaptive-storage-budget","reason":"Controls when history pixel payloads spill to OPFS; it is not an action-count cap."},
-    {"path":"js/document/layers.js","name":"LAYER_DRAW_SOURCE_BUFFER_MAX_PIXELS","classification":"scratch-buffer-strategy","reason":"Chooses chunked layer compositing instead of a large contiguous temporary source buffer."},
-    {"path":"js/document/resource-limits.js","name":"MIN_IMPORT_WORKING_SET_BYTES","classification":"adaptive-import-budget","reason":"Part of the estimate used by current import rejection guards; review/removal tracked in the inventory."},
-    {"path":"js/document/resource-limits.js","name":"MAX_IMPORT_WORKING_SET_BYTES","classification":"adaptive-import-budget","reason":"Caps estimated memory available to import; currently contributes to user-visible rejection."},
-    {"path":"js/document/resource-limits.js","name":"MAX_RASTER_DIMENSION","classification":"user-visible-import-cap","reason":"Hard 32,768-pixel raster side ceiling; remove/rework in a later phase."},
-    {"path":"js/document/selection-mask.js","name":"MASK_DENSE_MAX_BYTES","classification":"representation-switch","reason":"Selects dense versus sparse selection-mask storage; larger selections remain representable."},
-    {"path":"js/io/image.js","name":"PNG_MAX_BUFFERED_ROW_BYTES","classification":"scratch-buffer-strategy","reason":"Selects segmented PNG row processing above the threshold."},
-    {"path":"js/io/image.js","name":"PNG_STREAM_BUFFER_BYTES","classification":"io-batch","reason":"Bounds the temporary chunk written to the output stream, not the exported file."},
-    {"path":"js/io/image.js","name":"PNG_MAX_FILTER_SAMPLE_TILES","classification":"compression-heuristic","reason":"Bounds tiles sampled when choosing row filters; it does not omit output pixels."},
-    {"path":"js/io/project-writer.js","name":"MAX_UINT64","classification":"file-format-representation","reason":"Unsigned 64-bit project file-length representation."},
-    {"path":"js/pixel-core.js","name":"MASK_DENSE_MAX_BYTES","classification":"representation-switch","reason":"Selects dense versus sparse mask storage; it is not a mask-size rejection threshold."},
-    {"path":"js/rendering/composite-cache.js","name":"COMPOSITE_VIEW_CACHE_MAX_BYTES","classification":"derived-cache","reason":"LRU eviction of rebuildable viewport composites."},
-    {"path":"js/rendering/composite-cache.js","name":"COMPOSITE_VIEW_CACHE_MAX_TILES","classification":"derived-cache","reason":"LRU entry-count budget; user layer data is not evicted."},
-    {"path":"js/tools/pixel-operations.js","name":"PIXEL_TASK_SLICE_BUDGET_MS","classification":"cooperative-scheduling","reason":"Yields long pixel work to keep the UI responsive."},
-    {"path":"js/tools/pixel-operations.js","name":"WAND_COMBINE_SLICE_BUDGET_MS","classification":"cooperative-scheduling","reason":"Reuses the time-slice budget for selection-mask combination."},
-    {"path":"js/tools/text.js","name":"TEXT_LAYOUT_CACHE_LIMIT","classification":"derived-cache","reason":"Bounds retained text layout cache entries."},
-    {"path":"js/tools/text.js","name":"TEXT_LAYOUT_CACHE_MAX_TEXT_LENGTH","classification":"derived-cache","reason":"Avoids retaining unusually large layout-cache keys; does not truncate source text."},
-    {"path":"js/tools/text.js","name":"TEXT_LAYOUT_CACHE_MAX_TOTAL_TEXT_LENGTH","classification":"derived-cache","reason":"Bounds aggregate retained layout-cache key text; cache misses still process full text."},
-    {"path":"js/tools/text.js","name":"TEXT_RENDER_SLICE_BUDGET_MS","classification":"cooperative-scheduling","reason":"Yields asynchronous text layout/raster work."},
-    {"path":"js/tools/text.js","name":"TEXT_MEASURE_CACHE_LIMIT","classification":"derived-cache","reason":"Bounds the LRU text measurement cache."},
-    {"path":"js/tools/text.js","name":"TEXT_MEASURE_CACHE_MAX_TEXT_LENGTH","classification":"derived-cache","reason":"Long fragments are measured directly instead of being cached."},
-    {"path":"js/tools/text.js","name":"TEXT_ASYNC_RENDER_THRESHOLD","classification":"execution-strategy-threshold","reason":"Selects synchronous versus cooperative/asynchronous rendering; does not cap text length."},
-    {"path":"js/ui/layers-panel.js","name":"LAYER_LIST_PHYSICAL_HEIGHT","classification":"virtual-scroll-window","reason":"Caps only physical DOM scroll content; logical scroll position and item count remain virtualized."},
-    {"path":"js/ui/layers-panel.js","name":"LAYER_LIST_RECENTER_MARGIN","classification":"virtual-scroll-window","reason":"Re-centers the physical scroll window without imposing a logical layer-count cap."}
+    {
+      "path": "js/core.js",
+      "name": "MAX_PENDING_BASE_RECTS",
+      "classification": "render-fallback",
+      "reason": "Coalesces excessive dirty rectangles into a full redraw; does not discard updates."
+    },
+    {
+      "path": "js/document/history.js",
+      "name": "HISTORY_RANGE_MAX_BUCKETS",
+      "classification": "history-index",
+      "reason": "Bounds an auxiliary range index, not the history array or number of actions."
+    },
+    {
+      "path": "js/document/history.js",
+      "name": "HISTORY_TILE_RECIPIENT_CACHE_LIMIT",
+      "classification": "derived-cache",
+      "reason": "Bounds a rebuildable tile-recipient cache."
+    },
+    {
+      "path": "js/document/history.js",
+      "name": "HISTORY_SPILL_BATCH_BYTES",
+      "classification": "io-batch",
+      "reason": "Bounds each OPFS write batch; history payloads are not removed."
+    },
+    {
+      "path": "js/document/history.js",
+      "name": "HISTORY_DEFAULT_MEMORY_BUDGET_BYTES",
+      "classification": "adaptive-storage-budget",
+      "reason": "Controls when history pixel payloads spill to OPFS; it is not an action-count cap."
+    },
+    {
+      "path": "js/document/layers.js",
+      "name": "LAYER_DRAW_SOURCE_BUFFER_MAX_PIXELS",
+      "classification": "scratch-buffer-strategy",
+      "reason": "Chooses chunked layer compositing instead of a large contiguous temporary source buffer."
+    },
+    {
+      "path": "js/document/selection-mask.js",
+      "name": "MASK_DENSE_MAX_BYTES",
+      "classification": "representation-switch",
+      "reason": "Selects dense versus sparse selection-mask storage; larger selections remain representable."
+    },
+    {
+      "path": "js/io/image.js",
+      "name": "PNG_MAX_BUFFERED_ROW_BYTES",
+      "classification": "scratch-buffer-strategy",
+      "reason": "Selects segmented PNG row processing above the threshold."
+    },
+    {
+      "path": "js/io/image.js",
+      "name": "PNG_STREAM_BUFFER_BYTES",
+      "classification": "io-batch",
+      "reason": "Bounds the temporary chunk written to the output stream, not the exported file."
+    },
+    {
+      "path": "js/io/image.js",
+      "name": "PNG_MAX_FILTER_SAMPLE_TILES",
+      "classification": "compression-heuristic",
+      "reason": "Bounds tiles sampled when choosing row filters; it does not omit output pixels."
+    },
+    {
+      "path": "js/io/project-writer.js",
+      "name": "MAX_UINT64",
+      "classification": "file-format-representation",
+      "reason": "Unsigned 64-bit project file-length representation."
+    },
+    {
+      "path": "js/pixel-core.js",
+      "name": "MASK_DENSE_MAX_BYTES",
+      "classification": "representation-switch",
+      "reason": "Selects dense versus sparse mask storage; it is not a mask-size rejection threshold."
+    },
+    {
+      "path": "js/rendering/composite-cache.js",
+      "name": "COMPOSITE_VIEW_CACHE_MAX_BYTES",
+      "classification": "derived-cache",
+      "reason": "LRU eviction of rebuildable viewport composites."
+    },
+    {
+      "path": "js/rendering/composite-cache.js",
+      "name": "COMPOSITE_VIEW_CACHE_MAX_TILES",
+      "classification": "derived-cache",
+      "reason": "LRU entry-count budget; user layer data is not evicted."
+    },
+    {
+      "path": "js/tools/pixel-operations.js",
+      "name": "PIXEL_TASK_SLICE_BUDGET_MS",
+      "classification": "cooperative-scheduling",
+      "reason": "Yields long pixel work to keep the UI responsive."
+    },
+    {
+      "path": "js/tools/pixel-operations.js",
+      "name": "WAND_COMBINE_SLICE_BUDGET_MS",
+      "classification": "cooperative-scheduling",
+      "reason": "Reuses the time-slice budget for selection-mask combination."
+    },
+    {
+      "path": "js/tools/text.js",
+      "name": "TEXT_LAYOUT_CACHE_LIMIT",
+      "classification": "derived-cache",
+      "reason": "Bounds retained text layout cache entries."
+    },
+    {
+      "path": "js/tools/text.js",
+      "name": "TEXT_LAYOUT_CACHE_MAX_TEXT_LENGTH",
+      "classification": "derived-cache",
+      "reason": "Avoids retaining unusually large layout-cache keys; does not truncate source text."
+    },
+    {
+      "path": "js/tools/text.js",
+      "name": "TEXT_LAYOUT_CACHE_MAX_TOTAL_TEXT_LENGTH",
+      "classification": "derived-cache",
+      "reason": "Bounds aggregate retained layout-cache key text; cache misses still process full text."
+    },
+    {
+      "path": "js/tools/text.js",
+      "name": "TEXT_RENDER_SLICE_BUDGET_MS",
+      "classification": "cooperative-scheduling",
+      "reason": "Yields asynchronous text layout/raster work."
+    },
+    {
+      "path": "js/tools/text.js",
+      "name": "TEXT_MEASURE_CACHE_LIMIT",
+      "classification": "derived-cache",
+      "reason": "Bounds the LRU text measurement cache."
+    },
+    {
+      "path": "js/tools/text.js",
+      "name": "TEXT_MEASURE_CACHE_MAX_TEXT_LENGTH",
+      "classification": "derived-cache",
+      "reason": "Long fragments are measured directly instead of being cached."
+    },
+    {
+      "path": "js/tools/text.js",
+      "name": "TEXT_ASYNC_RENDER_THRESHOLD",
+      "classification": "execution-strategy-threshold",
+      "reason": "Selects synchronous versus cooperative/asynchronous rendering; does not cap text length."
+    },
+    {
+      "path": "js/ui/layers-panel.js",
+      "name": "LAYER_LIST_PHYSICAL_HEIGHT",
+      "classification": "virtual-scroll-window",
+      "reason": "Caps only physical DOM scroll content; logical scroll position and item count remain virtualized."
+    },
+    {
+      "path": "js/ui/layers-panel.js",
+      "name": "LAYER_LIST_RECENTER_MARGIN",
+      "classification": "virtual-scroll-window",
+      "reason": "Re-centers the physical scroll window without imposing a logical layer-count cap."
+    }
   ],
   "htmlInputBounds": [
-    {"id":"multiplierInput","attribute":"min","value":"1","classification":"positive-domain","reason":"Palette multiplier must be a positive integer."},
-    {"id":"multiplierInput","attribute":"max","value":"32","classification":"user-visible-feature-cap","reason":"Current artificial palette multiplier ceiling; remove in a later phase."},
-    {"id":"gridSizeInput","attribute":"min","value":"1","classification":"positive-domain","reason":"Grid step must be at least one pixel."},
-    {"id":"prInput","attribute":"min","value":"0","classification":"rgba-domain","reason":"8-bit color channel lower bound."},
-    {"id":"prInput","attribute":"max","value":"255","classification":"rgba-domain","reason":"8-bit color channel upper bound."},
-    {"id":"pgInput","attribute":"min","value":"0","classification":"rgba-domain","reason":"8-bit color channel lower bound."},
-    {"id":"pgInput","attribute":"max","value":"255","classification":"rgba-domain","reason":"8-bit color channel upper bound."},
-    {"id":"pbInput","attribute":"min","value":"0","classification":"rgba-domain","reason":"8-bit color channel lower bound."},
-    {"id":"pbInput","attribute":"max","value":"255","classification":"rgba-domain","reason":"8-bit color channel upper bound."},
-    {"id":"paInput","attribute":"min","value":"0","classification":"rgba-domain","reason":"8-bit alpha channel lower bound."},
-    {"id":"paInput","attribute":"max","value":"255","classification":"rgba-domain","reason":"8-bit alpha channel upper bound."},
-    {"id":"phexInput","attribute":"maxlength","value":"7","classification":"format-bound","reason":"Allows the optional # plus six hexadecimal RGB digits; alpha is a separate field."},
-    {"id":"confW","attribute":"min","value":"1","classification":"positive-domain","reason":"Canvas width must be a positive integer."},
-    {"id":"confH","attribute":"min","value":"1","classification":"positive-domain","reason":"Canvas height must be a positive integer."}
+    {
+      "id": "multiplierInput",
+      "attribute": "min",
+      "value": "1",
+      "classification": "positive-domain",
+      "reason": "Palette multiplier must be a positive integer."
+    },
+    {
+      "id": "gridSizeInput",
+      "attribute": "min",
+      "value": "1",
+      "classification": "positive-domain",
+      "reason": "Grid step must be at least one pixel."
+    },
+    {
+      "id": "prInput",
+      "attribute": "min",
+      "value": "0",
+      "classification": "rgba-domain",
+      "reason": "8-bit color channel lower bound."
+    },
+    {
+      "id": "prInput",
+      "attribute": "max",
+      "value": "255",
+      "classification": "rgba-domain",
+      "reason": "8-bit color channel upper bound."
+    },
+    {
+      "id": "pgInput",
+      "attribute": "min",
+      "value": "0",
+      "classification": "rgba-domain",
+      "reason": "8-bit color channel lower bound."
+    },
+    {
+      "id": "pgInput",
+      "attribute": "max",
+      "value": "255",
+      "classification": "rgba-domain",
+      "reason": "8-bit color channel upper bound."
+    },
+    {
+      "id": "pbInput",
+      "attribute": "min",
+      "value": "0",
+      "classification": "rgba-domain",
+      "reason": "8-bit color channel lower bound."
+    },
+    {
+      "id": "pbInput",
+      "attribute": "max",
+      "value": "255",
+      "classification": "rgba-domain",
+      "reason": "8-bit color channel upper bound."
+    },
+    {
+      "id": "paInput",
+      "attribute": "min",
+      "value": "0",
+      "classification": "rgba-domain",
+      "reason": "8-bit alpha channel lower bound."
+    },
+    {
+      "id": "paInput",
+      "attribute": "max",
+      "value": "255",
+      "classification": "rgba-domain",
+      "reason": "8-bit alpha channel upper bound."
+    },
+    {
+      "id": "phexInput",
+      "attribute": "maxlength",
+      "value": "7",
+      "classification": "format-bound",
+      "reason": "Allows the optional # plus six hexadecimal RGB digits; alpha is a separate field."
+    },
+    {
+      "id": "confW",
+      "attribute": "min",
+      "value": "1",
+      "classification": "positive-domain",
+      "reason": "Canvas width must be a positive integer."
+    },
+    {
+      "id": "confH",
+      "attribute": "min",
+      "value": "1",
+      "classification": "positive-domain",
+      "reason": "Canvas height must be a positive integer."
+    }
   ],
   "stateClampAssignments": [
-    {"path":"js/io/project.js","property":"multiplier","expression":"clamp(Math.floor(cfg.multiplier), 1, 32)","classification":"user-visible-feature-cap","reason":"Current project-setting clamp for the palette multiplier; remove in a later phase."},
-    {"path":"js/io/project.js","property":"sensitivity","expression":"clamp(Math.round(legacyPercent ? cfg.sensitivity * 255 / 100 : cfg.sensitivity), 0, 255)","classification":"domain-bound","reason":"Sensitivity range uses the current 8-bit per-channel comparison domain."},
-    {"path":"js/io/project.js","property":"rectangleCornerDegree","expression":"clamp(cfg.rectangleCornerDegree, 0, 360)","classification":"domain-bound","reason":"Corner rounding is an angle in the 0–360 degree range."}
+    {
+      "path": "js/io/project.js",
+      "property": "sensitivity",
+      "expression": "clamp(Math.round(legacyPercent ? cfg.sensitivity * 255 / 100 : cfg.sensitivity), 0, 255)",
+      "classification": "domain-bound",
+      "reason": "Sensitivity range uses the current 8-bit per-channel comparison domain."
+    },
+    {
+      "path": "js/io/project.js",
+      "property": "rectangleCornerDegree",
+      "expression": "clamp(cfg.rectangleCornerDegree, 0, 360)",
+      "classification": "domain-bound",
+      "reason": "Corner rounding is an angle in the 0–360 degree range."
+    }
   ],
   "specialSourceBounds": [
-    {"path":"js/tools/font-catalog.js","marker":"family.length > 256","classification":"input-validation","reason":"Caps the font-family identifier string, not the selected font size."},
-    {"path":"js/io/image.js","marker":"4 * 1024 * 1024","classification":"bounded-parser-lookahead","reason":"JPEG marker scan currently stops after the first 4 MiB and may reject unusual files."},
-    {"path":"js/io/image.js","marker":"65536","classification":"bounded-parser-lookahead","reason":"SVG root-tag probe currently reads at most 65,536 bytes."},
-    {"path":"js/rendering/selection-renderer.js","marker":"0xffffffff","classification":"typed-array-representation","reason":"The selection-outline linked-list uses 32-bit indices; theoretical edge-count ceiling."}
+    {
+      "path": "js/tools/font-catalog.js",
+      "marker": "family.length > 256",
+      "classification": "input-validation",
+      "reason": "Caps the font-family identifier string, not the selected font size."
+    },
+    {
+      "path": "js/io/image.js",
+      "marker": "4 * 1024 * 1024",
+      "classification": "bounded-parser-lookahead",
+      "reason": "JPEG marker scan currently stops after the first 4 MiB and may reject unusual files."
+    },
+    {
+      "path": "js/io/image.js",
+      "marker": "65536",
+      "classification": "bounded-parser-lookahead",
+      "reason": "SVG root-tag probe currently reads at most 65,536 bytes."
+    },
+    {
+      "path": "js/rendering/selection-renderer.js",
+      "marker": "0xffffffff",
+      "classification": "typed-array-representation",
+      "reason": "The selection-outline linked-list uses 32-bit indices; theoretical edge-count ceiling."
+    }
   ]
 }

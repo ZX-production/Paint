@@ -8,6 +8,7 @@ const path = require('node:path');
 const projectRoot = path.resolve(__dirname, '../..');
 const css = fs.readFileSync(path.join(projectRoot, 'styles.css'), 'utf8');
 const core = fs.readFileSync(path.join(projectRoot, 'js/core.js'), 'utf8');
+const html = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
 
 function relativeLuminance(hex) {
   const value = hex.replace(/^#/, '').slice(0, 6);
@@ -43,4 +44,38 @@ test('document-load cancel hover preserves readable contrast for its white label
   const darker = Math.min(foregroundLuminance, backgroundLuminance);
   const contrast = (lighter + 0.05) / (darker + 0.05);
   assert.ok(contrast >= 4.5, `The cancel label hover contrast must be at least 4.5:1; received ${contrast.toFixed(2)}:1.`);
+});
+
+test('desktop-only interaction does not declare touch gestures or mobile-only input hints', () => {
+  assert.doesNotMatch(css, /touch-action\\s*:/i);
+  assert.doesNotMatch(css, /-webkit-tap-highlight-color\\s*:/i);
+  assert.doesNotMatch(html, /<meta\\s+name=["']viewport["']/i);
+  assert.doesNotMatch(html, /\\binputmode\\s*=/i);
+});
+
+test('target browser releases use standard CSS declarations instead of legacy WebKit fallbacks', () => {
+  assert.doesNotMatch(css, /-webkit-(?:appearance|user-select|user-drag|backdrop-filter)\\s*:/i);
+  assert.doesNotMatch(css, /input\\[type=number\\]::-webkit-(?:outer|inner)-spin-button/i);
+  assert.match(css, /input\\[type=number\\]\\s*\\{\\s*appearance:\\s*textfield\\s*\\}/i);
+});
+
+test('custom progress indicators retain explicit Blink/WebKit and Gecko styling', () => {
+  for (const id of ['saveProgressValue', 'documentLoadProgress']) {
+    const webkitStart = css.indexOf(`#${id}::-webkit-progress-value{`);
+    const geckoStart = css.indexOf(`#${id}::-moz-progress-bar{`);
+    assert.notEqual(webkitStart, -1, `Missing Blink/WebKit fill for ${id}.`);
+    assert.notEqual(geckoStart, -1, `Missing Gecko fill for ${id}.`);
+    assert.match(css.slice(webkitStart, css.indexOf('}', webkitStart)), /background:var\\(--hov\\)/);
+    assert.match(css.slice(geckoStart, css.indexOf('}', geckoStart)), /background:var\\(--hov\\)/);
+  }
+});
+
+test('custom scrollbars keep standard color and thickness declarations for Gecko', () => {
+  for (const selector of ['#topPanel', '.paletteRight', '#layerList', '#fontsPanel']) {
+    const start = css.indexOf(`${selector}{`);
+    assert.notEqual(start, -1, `Missing scrollbar container rule for ${selector}.`);
+    const rule = css.slice(start, css.indexOf('}', start));
+    assert.match(rule, /scrollbar-width:\\s*thin/);
+    assert.match(rule, /scrollbar-color:\\s*var\\(--active\\)\\s+var\\(--panel\\)/);
+  }
 });

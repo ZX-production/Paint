@@ -63,3 +63,11 @@ The current application already processes mouse interaction through Pointer Even
 The follow-up browser-compatibility phase must add current stable Gecko and WebKit checks while retaining the existing Chromium-specific tests and tooling. At minimum, the cross-engine suite must exercise initialization, ordinary mouse drawing and dragging, keyboard shortcuts, selection, layer operations, Undo/Redo, file import, PNG export, project save/open, cancellation, and browser-specific storage/download fallbacks.
 
 A successful Chromium-only CI run is evidence for Blink only; it is not evidence that Gecko and WebKit have already passed.
+
+## Phase 2: desktop-only style cleanup
+
+The stylesheet and page markup no longer declare touch-action behavior, mobile tap-highlight styling, the mobile viewport meta hint, or virtual-keyboard inputmode hints. Standard `user-select`, `appearance`, and `backdrop-filter` declarations are used for the current Blink, Gecko, and WebKit target releases. Number inputs use the standard `appearance: textfield` rule rather than WebKit-only spinner selectors.
+
+The application keeps Pointer Events as the mouse event pipeline, including capture and drag cancellation. This cleanup does not remove mouse-button or wheel behavior, keyboard shortcuts, keyboard focus, or semantic/accessibility support.
+
+Blink/WebKit scrollbar pseudo-elements remain because they provide the intentionally customized scrollbar appearance; the same scroll containers also declare standard `scrollbar-width` and `scrollbar-color` for Gecko. Progress indicators retain Blink/WebKit fill styling and now have matching Gecko fill styling. These are targeted presentation hooks for the supported current engines, not fallbacks for obsolete browser versions.

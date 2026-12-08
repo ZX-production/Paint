@@ -4973,7 +4973,7 @@ module.exports = [
           jpegAbortPropagated = error === abortReason;
         }
 
-        assert.ok(longJpeg.size > 4 * 1024 * 1024);
+        const longJpegSize = longJpeg.size;
 
         const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="123px" height="45px"></svg>');
         fixtures.svgDimensions = await parse(make('bounded.svg', 'image/svg+xml', svg), sig(svg));
@@ -5012,9 +5012,10 @@ module.exports = [
         let abortPropagated = false;
         try { await readRasterImageDimensions(make('aborted.png', 'image/png', malformedPng), sig(malformedPng), aborted.signal); }
         catch (error) { abortPropagated = error === reason; }
-        return { fixtures, malformedPngRejected, jpegWithoutFrameRejected, unknown, abortPropagated, jpegAbortPropagated, probeReadCount };
+        return { fixtures, longJpegSize, malformedPngRejected, jpegWithoutFrameRejected, unknown, abortPropagated, jpegAbortPropagated, probeReadCount };
       })()`);
 
+      assert.ok(result.longJpegSize > 4 * 1024 * 1024);
       assert.deepEqual(result.fixtures, {
         bmp: { width: 20, height: 10 },
         gif: { width: 11, height: 13 },

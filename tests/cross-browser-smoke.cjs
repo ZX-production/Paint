@@ -258,13 +258,16 @@ async function imagePng(){
   assert.equal(png.type,'image/png');assert.ok(png.size>40);assert.deepEqual(png.signature,[137,80,78,71,13,10,26,10]);
 }
 async function projectAndFallback(){
+  const originalDimensions=await evaluatePage('({width:state.canvasW,height:state.canvasH})');
+  assert.ok(Number.isSafeInteger(originalDimensions.width)&&originalDimensions.width>0);
+  assert.ok(Number.isSafeInteger(originalDimensions.height)&&originalDimensions.height>0);
   await openLayers();await driver.findElement(By.css('#layersPanel [data-lp="add"]')).click();await waitFor('state.layers.length===2','Add layer before save');
   const project=await save('[data-act="saveProject"]','canvas.paint','application/x-single-file-paint');assert.ok(project.size>40);
   const file=path.join(tempDir,'round-trip.paint');fs.writeFileSync(file,Buffer.from(project.base64,'base64'));
   await driver.findElement(By.css('#layersPanel [data-lp="remove"]')).click();await waitFor('state.layers.length===1','Change layer stack before reopen');
   await upload(file);
   try{
-    await waitFor('state.canvasW===8&&state.canvasH===6&&state.layers.length===2&&!document.getElementById("documentLoadOverlay").classList.contains("open")','Project save/open round trip',30000);
+    await waitFor('state.canvasW==='+originalDimensions.width+'&&state.canvasH==='+originalDimensions.height+'&&state.layers.length===2&&!document.getElementById("documentLoadOverlay").classList.contains("open")','Project save/open round trip',30000);
   }catch(error){
     let projectState={};
     try{

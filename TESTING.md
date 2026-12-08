@@ -14,7 +14,7 @@ On Windows, set `CHROMIUM_BIN` to the full path of `chrome.exe` when Chrome is n
 
 The product target is the latest generally available stable desktop release of Blink (Chrome/Chromium), Gecko (Firefox), and WebKit (Safari). The dated version snapshot and desktop keyboard/mouse-only interaction contract are documented in [BROWSER-SUPPORT.md](BROWSER-SUPPORT.md).
 
-**Important status distinction:** the target is broader than the current test implementation. The existing browser integration and V8 coverage harnesses are Chromium-specific; Firefox and Safari/WebKit are not yet part of CI. Do not interpret a successful current test run as cross-engine certification.
+**Important status distinction:** the cross-engine shared suite runs on a local HTTP origin through Selenium WebDriver; the existing deeper Chromium integration and V8 coverage harnesses remain Chromium-specific. The dedicated real-file-protocol smoke checks remain Chromium-specific and do not imply that every browser's `file://` policy is identical.
 
 ## Run the full suite
 
@@ -44,7 +44,7 @@ npm install
 PAINT_CROSS_BROWSER=chrome npm run test:cross-browser
 ```
 
-Set `PAINT_CROSS_BROWSER` to `chrome`, `firefox`, or `safari`. Safari tests must run on macOS with native Safari WebDriver enabled. The same six desktop scenarios run in each browser using real WebDriver mouse and keyboard actions, native file selection, PNG/project round trips, cancellation, and the Blob-download fallback.
+Set `PAINT_CROSS_BROWSER` to `chrome`, `firefox`, or `safari`. Safari tests must run on macOS with native Safari WebDriver enabled. The suite automatically starts a temporary loopback HTTP server and runs the same six desktop scenarios in each browser using real WebDriver mouse and keyboard actions, native file selection, PNG/project round trips, cancellation, OPFS/memory history selection, and the Blob-download fallback. The dedicated Chromium `file://` smoke remains separate.
 
 ## Browser test controls
 
@@ -110,7 +110,7 @@ The check verifies that all browser case modules are imported and represented in
 
 ## CI details
 
-The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 22, 24 and 26. The full browser suite and statement coverage continue to use Chromium on Linux / Node 26, with a real-file-protocol Chromium smoke test on Windows / Node 26. A separate three-engine matrix runs the shared WebDriver scenarios against current Chrome Stable (Blink) and Firefox Release (Gecko) on Linux, and the actual Safari installation (WebKit) on macOS. Safari uses Apple's native `safaridriver`, not a generic WebKit automation build. The shared suite covers initialization, real mouse drawing and drags, keyboard Undo/Redo/Select All, selection, layer Add/Remove, PNG import/export, project save/open, cancellation, OPFS/memory-history selection, and Blob-download fallback. Existing Chromium-only CDP scenarios and V8 coverage remain unchanged. Push-triggered CI is limited to `main`; pull requests targeting `main` run their own checks without an additional feature-branch push run. Each CI attempt gets a unique recorded shuffle seed so scheduled runs explore different orders while remaining reproducible.
+The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 22, 24 and 26. The full browser suite and statement coverage continue to use Chromium on Linux / Node 26, with a real-file-protocol Chromium smoke test on Windows / Node 26. A separate three-engine matrix runs the shared WebDriver scenarios from an isolated loopback HTTP origin against current Chrome Stable (Blink) and Firefox Release (Gecko) on Linux, and the actual Safari installation (WebKit) on macOS. Safari uses Apple's native `safaridriver`, not a generic WebKit automation build. The shared suite covers initialization, real mouse drawing and drags, keyboard Undo/Redo/Select All, selection, layer Add/Remove, PNG import/export, project save/open, cancellation, OPFS/memory-history selection, and Blob-download fallback. Existing Chromium-only CDP scenarios and V8 coverage remain unchanged. Push-triggered CI is limited to `main`; pull requests targeting `main` run their own checks without an additional feature-branch push run. Each CI attempt gets a unique recorded shuffle seed so scheduled runs explore different orders while remaining reproducible.
 
 GitHub Actions dependencies are pinned to full commit SHAs. Dependabot checks for action updates weekly; review its update pull requests rather than following moving tags.
 

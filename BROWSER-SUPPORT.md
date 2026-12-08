@@ -66,9 +66,9 @@ The shared desktop smoke suite is implemented in `tests/cross-browser-smoke.cjs`
 
 The same six scenarios run in each browser: local application initialization, trusted mouse drawing and pointer drags, keyboard Undo/Redo and Select All, selection, layer Add/Remove, PNG file import/export, project save/open, cancellation of the native save picker, detection of OPFS versus the safe in-memory history fallback, and the Blob-download fallback when File System Access saving is unavailable.
 
-The suite uses real WebDriver input actions; it does not dispatch synthetic pointer or keyboard events to stand in for user input. Local file fixtures are generated in a temporary directory and removed at process exit.
+The suite serves the static application from a temporary loopback HTTP origin (127.0.0.1), so all three engines execute the same scripts under a secure local origin without relying on browser-specific `file://` script policies. It still uses real WebDriver input actions; it does not dispatch synthetic pointer or keyboard events to stand in for user input. PNG and project files are imported using the native file input, and local file fixtures are generated in a temporary directory and removed at process exit.
 
-The existing Chromium CDP suite, Windows `file://` test, and V8 statement coverage remain in place. They continue to provide Chromium-specific coverage (including trusted low-level mouse events and detailed pixel/compositing regressions) that is not duplicated in the shared suite. A passing cross-browser job certifies the current browser versions actually printed in its log; it does not permanently pin the support policy to a single version number.
+The existing Chromium CDP suite, Windows and Chromium `file://` tests, and V8 statement coverage remain in place. They continue to provide Chromium-specific coverage (including trusted low-level mouse events and detailed pixel/compositing regressions) that is not duplicated in the shared suite. A passing cross-browser job certifies the current browser versions actually printed in its log; it does not permanently pin the support policy to a single version number.
 
 ## Phase 2: desktop-only style cleanup
 

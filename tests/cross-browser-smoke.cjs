@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const http=require('node:http');
 const os=require('node:os');
 const path=require('node:path');
-const {pathToFileURL}=require('node:url');
 const {Builder,By,Key}=require('selenium-webdriver');
 const chrome=require('selenium-webdriver/chrome');
 const firefox=require('selenium-webdriver/firefox');
@@ -12,12 +12,65 @@ const browser=String(process.env.PAINT_CROSS_BROWSER||'').toLowerCase();
 if(!['chrome','firefox','safari'].includes(browser))throw new Error('Set PAINT_CROSS_BROWSER to chrome, firefox, or safari.');
 if(browser==='safari'&&process.platform!=='darwin')throw new Error('Native Safari tests require macOS.');
 const root=path.resolve(__dirname,'..');
-const appUrl=pathToFileURL(path.join(root,'index.html')).href;
+let appUrl='';
 const outputDir=path.join(root,'test-results','cross-browser');
 const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'paint-cross-browser-'));
 const modifier=process.platform==='darwin'?'\uE03D':'\uE009';
 let driver,passed=0;
 const log=s=>process.stdout.write('['+browser+'] '+s+'\n');
+
+
+function createStaticServer(){
+  const contentTypes=new Map([
+    ['.css','text/css; charset=utf-8'],
+    ['.html','text/html; charset=utf-8'],
+    ['.ico','image/x-icon'],
+    ['.js','text/javascript; charset=utf-8'],
+    ['.json','application/json; charset=utf-8'],
+    ['.png','image/png'],
+    ['.svg','image/svg+xml'],
+    ['.txt','text/plain; charset=utf-8'],
+    ['.woff2','font/woff2'],
+  ]);
+  const server=http.createServer((request,response)=>{
+    if(request.method!=='GET'&&request.method!=='HEAD'){
+      response.writeHead(405,{'Allow':'GET, HEAD'});response.end();return;
+    }
+    let pathname;
+    try{pathname=decodeURIComponent(new URL(request.url||'/', 'http://127.0.0.1').pathname);}
+    catch{response.writeHead(400);response.end('Bad request');return;}
+    const relativePath=pathname==='/'?'index.html':pathname.replace(/^\/+/,'');
+    const filename=path.resolve(root,relativePath);
+    const relative=path.relative(root,filename);
+    if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative)){
+      response.writeHead(403);response.end('Forbidden');return;
+    }
+    fs.stat(filename,(statError,stat)=>{
+      if(statError||!stat.isFile()){
+        response.writeHead(404,{'Cache-Control':'no-store'});response.end('Not found');return;
+      }
+      response.writeHead(200,{
+        'Content-Type':contentTypes.get(path.extname(filename).toLowerCase())||'application/octet-stream',
+        'Content-Length':stat.size,
+        'Cache-Control':'no-store',
+        'X-Content-Type-Options':'nosniff',
+      });
+      if(request.method==='HEAD'){response.end();return;}
+      const stream=fs.createReadStream(filename);
+      stream.on('error',()=>{if(!response.headersSent)response.writeHead(500);response.destroy();});
+      stream.pipe(response);
+    });
+  });
+  return new Promise((resolve,reject)=>{
+    server.once('error',reject);
+    server.listen(0,'127.0.0.1',()=>{
+      server.removeListener('error',reject);
+      const address=server.address();
+      if(!address||typeof address==='string'){server.close();reject(new Error('Local test server did not bind to a TCP port.'));return;}
+      resolve({server,url:'http://127.0.0.1:'+address.port+'/index.html'});
+    });
+  });
+}
 
 function builder(){
   const b=new Builder().forBrowser(browser);
@@ -42,7 +95,7 @@ async function resetApp(){
   await driver.executeScript("window.__paintErrors=[];addEventListener('error',e=>window.__paintErrors.push({message:e.message||e.type,source:e.filename||'',line:e.lineno||0}));");
   try{
     await waitFor('document.readyState === "complete" && typeof state === "object" && state.layers.length === 1 && viewCanvas.width > 0',
-      'Paint must initialize a single-layer document');
+      'Paint must initialize a single-layer document on the local HTTP origin');
   }catch(error){
     let diagnostic={};
     try{
@@ -119,9 +172,9 @@ async function openLayers(){
   await waitFor("document.getElementById('layersPanel').classList.contains('open')",'Layer panel must open');
 }
 async function initialization(){
-  const r=await driver.executeScript("return ({title:document.title,protocol:location.protocol,width:state.canvasW,height:state.canvasH,layers:state.layers.length,scripts:Array.from(document.scripts).filter(s=>s.src).length,remote:performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/^https?:/i.test(u))});");
-  assert.equal(r.title,'Paint');assert.equal(r.protocol,'file:');assert.ok(r.width>0&&r.height>0);
-  assert.equal(r.layers,1);assert.ok(r.scripts>=20);assert.deepEqual(r.remote,[],'No remote runtime assets may be required.');
+  const r=await driver.executeScript("return ({title:document.title,protocol:location.protocol,host:location.host,width:state.canvasW,height:state.canvasH,layers:state.layers.length,scripts:Array.from(document.scripts).filter(s=>s.src).length,loadedScripts:performance.getEntriesByType('resource').filter(e=>e.initiatorType==='script').length,remote:performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/^https?:/i.test(u)&&new URL(u).host!==location.host)});");
+  assert.equal(r.title,'Paint');assert.equal(r.protocol,'http:');assert.ok(r.host.startsWith('127.0.0.1:'),'The application must use the isolated loopback test server.');assert.ok(r.width>0&&r.height>0);
+  assert.equal(r.layers,1);assert.ok(r.scripts>=20);assert.ok(r.loadedScripts>=20,'All application scripts must load from the loopback HTTP origin.');assert.deepEqual(r.remote,[],'No remote runtime assets may be required.');
 }
 async function mouseKeyboard(){
   await driver.findElement(By.css('[data-tool="stylus"]')).click();await waitFor("state.tool==='stylus'",'Brush tool activation');
@@ -190,7 +243,10 @@ async function cancelAndStorage(){
 }
 async function main(){
   fs.mkdirSync(outputDir,{recursive:true});log('Starting native WebDriver session');
+  let server;
   try{
+    const local=await createStaticServer();server=local.server;appUrl=local.url;
+    log('Serving local application at '+appUrl);
     driver=await builder().build();await driver.manage().setTimeouts({implicit:0,pageLoad:60000,script:90000});
     try{await driver.manage().window().setRect({width:1280,height:900});}catch{await driver.manage().window().setSize({width:1280,height:900});}
     const caps=await driver.getCapabilities();log('Browser '+(caps.get('browserVersion')||'unknown')+'; platform '+(caps.get('platformName')||process.platform));
@@ -201,6 +257,6 @@ async function main(){
     await run('project save open and Blob download fallback',projectAndFallback);
     await run('save cancellation and OPFS memory history selection',cancelAndStorage);
     log('SUCCESS '+passed+' shared scenarios passed.');
-  }finally{if(driver){try{await driver.quit();}catch(e){log('Shutdown warning '+e.message);}}fs.rmSync(tempDir,{recursive:true,force:true});}
+  }finally{if(driver){try{await driver.quit();}catch(e){log('Shutdown warning '+e.message);}}if(server){await new Promise(resolve=>server.close(resolve));}fs.rmSync(tempDir,{recursive:true,force:true});}
 }
 main().catch(e=>{log('FAIL '+(e.stack||e.message));process.exitCode=1;});

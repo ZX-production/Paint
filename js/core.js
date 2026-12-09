@@ -402,7 +402,7 @@ let lastResizeModifier = null;
 let shiftDown = false, ctrlDown = false;
 const modifierKeyOf = e => {
   if (e.key === 'Shift') return 'shift';
-  if (e.key === 'Control' || e.key === 'Meta') return 'ctrl';
+  if (e.key === 'Control') return 'ctrl';
   return null;
 };
 window.addEventListener('keydown', e => {

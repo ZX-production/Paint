@@ -3951,7 +3951,7 @@ module.exports = [
     freshPage: true,
     name: 'save and document-load progress panels share visual geometry while preserving their z-order and cancel behavior',
     run: async browser => {
-      const result = await browser.evaluate(`() => {
+      const result = await browser.evaluate(`(() => {
         const ids = {
           saveOverlay: 'saveProgressOverlay',
           loadOverlay: 'documentLoadOverlay',
@@ -3992,7 +3992,7 @@ module.exports = [
           saveCancel: pick(style(elements.saveCancel), buttonProperties),
           loadCancel: pick(style(elements.loadCancel), buttonProperties),
         };
-      }`);
+      })()`);
       assert.equal(result.overlaysMatch, true);
       assert.equal(result.panelsMatch, true);
       assert.equal(result.messagesMatch, true);

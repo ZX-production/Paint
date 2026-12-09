@@ -155,7 +155,8 @@ The optional native Windows 11 x64 job remained skipped because the dedicated se
 
 ## Stage 4 — shared save/load progress-panel styling
 
-**Application and regression-test source:** [c5f2457](https://github.com/ZX-production/Paint/commit/c5f24577fce1d8e4cda61fe42ccaf9a6c125ed74)  
+**CSS implementation:** [1c1e126](https://github.com/ZX-production/Paint/commit/1c1e1263f238f7d11bdd3a59207730b46466263c)  
+**Computed-style browser probe correction:** [c5f2457](https://github.com/ZX-production/Paint/commit/c5f24577fce1d8e4cda61fe42ccaf9a6c125ed74)  
 **Final verification:** [CI run #298](https://github.com/ZX-production/Paint/actions/runs/48371407225) — successful on 2026-12-09.
 
 The save-progress and document-load overlays previously repeated identical CSS declarations for their full-screen backdrops, open state, content panels, message blocks, progress elements, Blink progress tracks/fills, and reduced-motion behavior. Stage 4 groups these shared selectors in `styles.css`, removing **744 characters** of duplicated CSS (17,206 → 16,462 characters).

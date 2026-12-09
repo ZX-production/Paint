@@ -11,7 +11,7 @@ const root=path.resolve(__dirname,'..');
 let appUrl='';
 const outputDir=path.join(root,'test-results','blink-smoke');
 const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'paint-blink-smoke-'));
-const modifier=process.platform==='darwin'?'\uE03D':'\uE009';
+const modifier=Key.CONTROL;
 let driver,passed=0;
 const log=s=>process.stdout.write('[blink] '+s+'\n');
 function createStaticServer(){

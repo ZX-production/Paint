@@ -1844,11 +1844,13 @@ module.exports = [
         document.body.appendChild(focusTest);
         fieldSentinel.focus();
 
-        const scrollbar = element => ({
-          width: getComputedStyle(element).scrollbarWidth,
-          webkitWidth: getComputedStyle(element, '::-webkit-scrollbar').width,
-          webkitHeight: getComputedStyle(element, '::-webkit-scrollbar').height,
-        });
+        const scrollbar = element => {
+          const style = getComputedStyle(element);
+          return {
+            width: style.scrollbarWidth,
+            color: style.scrollbarColor,
+          };
+        };
         const scrollbars = {
           fonts: scrollbar(document.querySelector('#fontsPanel')),
           layers: scrollbar(document.querySelector('#layerList')),
@@ -1898,9 +1900,9 @@ module.exports = [
       assert.deepEqual(renameFocus, { focused: true, visible: true, outlineStyle: 'solid', outlineWidth: '2px' });
       await browser.evaluate(`document.querySelector('#styleAuditFocusTest').remove()`);
       for (const [name, scrollbar] of Object.entries(result.scrollbars)) {
-        assert.equal(scrollbar.width, 'thin', `${name} scrollbar should be thin`);
-        if (name === 'palette' || name === 'toolbar') assert.equal(scrollbar.webkitHeight, '6px');
-        else assert.equal(scrollbar.webkitWidth, '7px');
+        assert.equal(scrollbar.width, 'thin', `${name} scrollbar should use the standard thin setting`);
+        assert.equal(scrollbar.color.includes('rgb(127, 127, 127)'), true, `${name} scrollbar thumb should use the active color`);
+        assert.equal(scrollbar.color.includes('rgb(31, 31, 31)'), true, `${name} scrollbar track should use the panel color`);
       }
       assert.deepEqual(result.normalAnimations, ['tfAntsA', 'tfAntsB']);
       await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

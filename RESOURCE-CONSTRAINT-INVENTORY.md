@@ -138,7 +138,7 @@ Completed after the Blink-only CI baseline was established:
 - Removed Gecko-only `::-moz-progress-bar` selectors from the save and document-load progress indicators and from their reduced-motion selector groups.
 - Preserved Blink progress-fill styling and its reduced-motion transition handling. No Pointer Events, standard control appearance, document behavior, or other UI layout rules were changed.
 
-`tests/unit/styles.test.js` now verifies the standardized scrollbar declarations, the remaining Blink progress-fill styling, and the absence of Gecko-only progress selectors and redundant WebKit scrollbar pseudo-elements.
+`tests/unit/styles.test.js` verifies the standardized scrollbar declarations, Blink progress-fill styling, and the absence of Gecko-only progress selectors and redundant WebKit scrollbar pseudo-elements. The browser-side `keyboard focus scrollbars and reduced-motion styles remain accessible` scenario checks computed `scrollbar-width` and `scrollbar-color` instead of dimensions from the removed WebKit pseudo-elements.
 
 ## Phase 3 (completed): shared selection-mask storage operations
 

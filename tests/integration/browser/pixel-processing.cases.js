@@ -1444,7 +1444,7 @@ module.exports = [
         const results = [];
         for (const item of [
           { button: 0, fillColor: [10, 220, 30, 255], modifier: 'ctrlKey', sampleTarget: 'primary' },
-          { button: 2, fillColor: [210, 20, 40, 255], modifier: 'metaKey', sampleTarget: 'secondary' },
+          { button: 2, fillColor: [210, 20, 40, 255], modifier: 'ctrlKey', sampleTarget: 'secondary' },
         ]) {
           initCanvas(4, 2, '00000000');
           state.view = { x: 180, y: 130, scale: 1 };

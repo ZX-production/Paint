@@ -112,7 +112,11 @@ function builder(){
   const options=new chrome.Options();
   if(process.env.CHROME_BIN)options.setChromeBinaryPath(process.env.CHROME_BIN);
   options.addArguments('--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--window-size=1280,900');
-  return new Builder().forBrowser('chrome').setChromeOptions(options);
+  const driverBuilder = new Builder().forBrowser('chrome').setChromeOptions(options);
+  if (process.env.CHROMEDRIVER_BIN) {
+    driverBuilder.setChromeService(new chrome.ServiceBuilder(process.env.CHROMEDRIVER_BIN));
+  }
+  return driverBuilder;
 }
 async function evaluatePage(expression){
   return driver.executeScript('return window.eval(arguments[0]);',expression);

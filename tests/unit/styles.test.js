@@ -97,10 +97,10 @@ test('save and document-load progress panels share identical structure and Blink
   const fillRule = css.slice(fillStart + fillSelector.length + 1, css.indexOf('}', fillStart));
   assert.match(fillRule, /background:var\(--hov\)/);
   assert.match(fillRule, /transition:width \.12s linear/);
-  assert.equal(css.includes('\\n#saveProgressValue{'), false);
-  assert.equal(css.includes('\\n#documentLoadProgress{'), false);
-  assert.equal(css.includes('\\n#saveProgressPanel{'), false);
-  assert.equal(css.includes('\\n#documentLoadPanel{'), false);
+  assert.equal(css.includes('\n#saveProgressValue{'), false);
+  assert.equal(css.includes('\n#documentLoadProgress{'), false);
+  assert.equal(css.includes('\n#saveProgressPanel{'), false);
+  assert.equal(css.includes('\n#documentLoadPanel{'), false);
   assert.equal(css.includes('::-moz-progress-bar'), false);
 
   const saveCancel = cssRule('#saveProgressCancel');

@@ -144,7 +144,7 @@ The application tool identifier `stylus` continues to mean the ordinary brush to
 
 Completed for the current stable Blink target:
 
-- Removed compatibility branches for implicit `this` when `globalThis` is missing, Promise scheduling when `queueMicrotask` is missing, `Math.random`/Web Crypto alternatives for OPFS session identifiers, and `Date.now` when `performance.now` is unavailable.
+- Removed compatibility branches for implicit `this` when `globalThis` is missing, Promise scheduling when `queueMicrotask` is missing, insecure `Math.random` for OPFS session identifiers, and `Date.now` when `performance.now` is unavailable. Session IDs use `crypto.randomUUID()` where available, with a cryptographically secure `crypto.getRandomValues()` UUID-v4 fallback.
 - Use Blink's native `matchMedia` and `MediaQueryList.addEventListener` directly; removed the legacy `addListener` event path.
 - Removed type-presence fallbacks for required Blink APIs (`Blob`, `DOMException`, `ClipboardItem`) and fixed-script-order application services that are guaranteed to be loaded before user actions.
 - Removed the old-browser download capability probe from the Blob sink. The Blob download route itself remains available when `showSaveFilePicker` is unavailable in the current context.

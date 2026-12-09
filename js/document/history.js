@@ -75,7 +75,14 @@ const historyCoverageStores = new WeakMap();
 const historyCoverageStoreRetentions = new WeakMap();
 
 function createHistoryStorageSessionId() {
-  return crypto.randomUUID();
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+  return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' +
+    hex.slice(16, 20) + '-' + hex.slice(20);
 }
 
 function historyStorageSessionIdFromMarkerName(name) {
@@ -1248,7 +1255,7 @@ async function writeHistoryPayloadBatch(records) {
       }
     } catch (_) {}
   }
-  const randomPart = crypto.randomUUID();
+  const randomPart = createHistoryStorageSessionId();
   const fileName = HISTORY_STORED_FILE_PREFIX + historyStorageSessionId + '-' +
     Date.now() + '-' + historySpillSequence++ + '-' + randomPart + '.bin';
   let writer = null;

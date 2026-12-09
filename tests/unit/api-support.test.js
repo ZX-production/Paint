@@ -32,7 +32,7 @@ test('required Blink APIs no longer carry older-browser compatibility branches',
   assert.equal(history.includes("typeof navigator !== 'undefined'"), false);
   assert.equal(history.includes("typeof queueMicrotask"), false);
   assert.equal(history.includes('Promise.resolve().then(run)'), false);
-  assert.equal(history.includes('getRandomValues'), false);
+  assert.equal(history.includes('crypto.getRandomValues(bytes)'), true);
   assert.equal(history.includes('Math.random()'), false);
   assert.match(history, /crypto\.randomUUID\(\)/);
   assert.match(history, /queueMicrotask\(run\)/);

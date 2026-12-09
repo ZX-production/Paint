@@ -219,6 +219,12 @@ test('OPFS session identifiers use the secure-context UUID API', () => {
   const id = vm.runInContext('createHistoryStorageSessionId()', sandbox);
   assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 });
+test('OPFS session identifiers retain secure randomness without randomUUID', () => {
+  const { sandbox } = makeHistoryHarness();
+  sandbox.crypto = { getRandomValues: bytes => webcrypto.getRandomValues(bytes) };
+  const id = vm.runInContext('createHistoryStorageSessionId()', sandbox);
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+});
 
 function getPixel(canvas, x, y) {
   return Array.from(canvas.pixels.subarray((y * canvas.width + x) * 4, (y * canvas.width + x) * 4 + 4));

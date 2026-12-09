@@ -5206,6 +5206,9 @@ module.exports = [
         const removed = surface.removeTile(1, 2);
         const removeInvalidated = surface._tileEntriesCache === null;
         const afterRemove = await collectProjectTileEntries(surface, signal);
+        const baseColorChanged = surface.setBaseColor([12, 34, 56, 255], false);
+        const baseColorInvalidated = surface._tileEntriesCache === null;
+        const afterBaseColor = await collectProjectTileEntries(surface, signal);
         return {
           firstOrder, firstCount: first.length, cacheWasStored: firstCache === first,
           cacheWasFrozen: Object.isFrozen(first), repeatedCallReusedArray: repeated === first,
@@ -5215,6 +5218,9 @@ module.exports = [
           removeSucceeded: removed, removeInvalidatedCache: removeInvalidated,
           afterRemoveOrder: afterRemove.map(tile => tile.ty + ':' + tile.tx),
           afterRemoveCached: surface._tileEntriesCache === afterRemove,
+          baseColorChanged, baseColorInvalidated,
+          afterBaseColorCount: afterBaseColor.length,
+          afterBaseColorCached: surface._tileEntriesCache === afterBaseColor,
         };
       })()`);
       assert.deepEqual(result.firstOrder, ['0:1', '0:2', '1:0', '1:2', '2:0', '2:1']);
@@ -5231,6 +5237,10 @@ module.exports = [
       assert.equal(result.removeInvalidatedCache, true);
       assert.deepEqual(result.afterRemoveOrder, ['0:1', '0:2', '1:0', '1:2', '2:0', '3:3']);
       assert.equal(result.afterRemoveCached, true);
+      assert.equal(result.baseColorChanged, true);
+      assert.equal(result.baseColorInvalidated, true);
+      assert.equal(result.afterBaseColorCount, 0);
+      assert.equal(result.afterBaseColorCached, true);
     },
   },
   {
@@ -5257,6 +5267,24 @@ module.exports = [
         const cacheFrozen = Object.isFrozen(entries);
         const sourceCacheRetained = surface._tileEntriesCache === entries;
         snapshotResult.dispose();
+
+        const changedSnapshotResult = await createProjectSnapshotLayerSurface(
+          surface,
+          [{ x: 0, y: LAYER_TILE_SIZE, w: LAYER_TILE_SIZE, h: LAYER_TILE_SIZE }],
+          new AbortController().signal,
+        );
+        const changedSnapshot = changedSnapshotResult.surface;
+        const changedSnapshotStartsUncached = changedSnapshot._tileEntriesCache === null;
+        const changedEntries = await collectProjectTileEntries(changedSnapshot, new AbortController().signal);
+        const sourceTile = surface.getTile(0, 1, false);
+        const detachedTile = changedSnapshot.getTile(0, 1, false);
+        const sourceCacheRetainedAfterDetach = surface._tileEntriesCache === entries;
+        const changedCacheIsSeparate = changedEntries !== entries &&
+          changedSnapshot._tileEntriesCache === changedEntries;
+        const changedTileIsDetached = !!sourceTile && !!detachedTile && sourceTile !== detachedTile;
+        const changedSnapshotOrder = changedEntries.map(tile => tile.ty + ':' + tile.tx);
+        changedSnapshotResult.dispose();
+
         const fallback = createLayerSurface(4 * LAYER_TILE_SIZE, 2 * LAYER_TILE_SIZE);
         fallback.setSolidTile(3, 1, [1, 2, 3, 255], false);
         fallback.setSolidTile(0, 0, [4, 5, 6, 255], false);
@@ -5270,6 +5298,11 @@ module.exports = [
           snapshotCacheSeededFromSource,
           sourceCacheRetained,
           rowOrders,
+          changedSnapshotStartsUncached,
+          sourceCacheRetainedAfterDetach,
+          changedCacheIsSeparate,
+          changedTileIsDetached,
+          changedSnapshotOrder,
           fallbackCoordinates: fallbackEntries.map(tile => [tile.ty, tile.tx]),
           fallbackCacheStored: fallback._tileEntriesCache === fallbackEntries,
         };
@@ -5280,6 +5313,11 @@ module.exports = [
       assert.equal(result.cacheFrozen, true);
       assert.equal(result.snapshotCacheSeededFromSource, true);
       assert.equal(result.sourceCacheRetained, true);
+      assert.equal(result.changedSnapshotStartsUncached, true);
+      assert.equal(result.sourceCacheRetainedAfterDetach, true);
+      assert.equal(result.changedCacheIsSeparate, true);
+      assert.equal(result.changedTileIsDetached, true);
+      assert.deepEqual(result.changedSnapshotOrder, expected.map(([ty, tx]) => ty + ':' + tx));
       assert.equal(result.rowOrders.length, 7);
       assert.ok(result.rowOrders.every(row =>
         row.values && row.values.length === 9 &&

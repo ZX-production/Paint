@@ -21,7 +21,6 @@ function createPointerEventInit(type, x, y, pointerId, button, modifiers = {}, c
     shiftKey: !!modifiers.shiftKey,
     altKey: !!modifiers.altKey,
     ctrlKey: !!modifiers.ctrlKey,
-    metaKey: !!modifiers.metaKey,
   };
 }
 

@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 180
     env:
       PAINT_TEST_ORDER: shuffle
-      PAINT_TEST_SEED: ci-\${{ github.sha }}-\${{ github.run_id }}-\${{ github.run_attempt }}-native-x64
+      PAINT_TEST_SEED: ci-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-native-x64
       PAINT_TEST_SHARD_CONCURRENCY: '1'
       PAINT_TEST_SHARD_TIMEOUT_MS: '720000'
       PAINT_TEST_REQUIRE_FILE_PROTOCOL: '1'
@@ -54,10 +54,10 @@ jobs:
           if ($os.Caption -notmatch 'Windows 11' -or [Environment]::OSVersion.Version.Build -lt 22000) {
             throw "Paint native CI requires Windows 11. Detected: $($os.Caption), build $([Environment]::OSVersion.Version.Build)."
           }
-          if ('\${{ runner.arch }}' -ne 'X64' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -or $os.OSArchitecture -notmatch '64') {
-            throw "Paint native CI requires a native x64 process and OS. runner.arch=\${{ runner.arch }}, process=$env:PROCESSOR_ARCHITECTURE, OS=$($os.OSArchitecture)."
+          if ('${{ runner.arch }}' -ne 'X64' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -or $os.OSArchitecture -notmatch '64') {
+            throw "Paint native CI requires a native x64 process and OS. runner.arch=${{ runner.arch }}, process=$env:PROCESSOR_ARCHITECTURE, OS=$($os.OSArchitecture)."
           }
-          Write-Host "Verified native \${{ runner.os }} / \${{ runner.arch }}: $($os.Caption), build $([Environment]::OSVersion.Version.Build), $($os.OSArchitecture)"
+          Write-Host "Verified native ${{ runner.os }} / ${{ runner.arch }}: $($os.Caption), build $([Environment]::OSVersion.Version.Build), $($os.OSArchitecture)"
           node --version
 
       - name: Download the latest Stable Windows x64 Chrome and ChromeDriver

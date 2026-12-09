@@ -116,7 +116,17 @@ Stage 2 consolidates the synchronous and cooperative wrapping algorithms into on
 
 Regression tests compare sync and cooperative output for whitespace, NBSP/NNBSP, combining marks, flags, modifiers, joined emoji, CJK text and an 8,193-character unbroken token. They verify UTF-16 boundary reconstruction and that cancellation never publishes or caches a partial layout. The performance harness retains the ~30k ordinary-text case and adds a 12,000-grapheme unbroken-token case.
 
-No new document, text-length or cache ceiling was introduced. The existing cooperative slice budget, layout-cache limits and measurement-cache limits are unchanged. Stage 2 performance conclusions will use the completed CI report and remain qualified by the ARM64/emulated-x64 host; native x64 data still requires the dedicated runner described in [TESTING.md](../TESTING.md).
+No new document, text-length or cache ceiling was introduced. The existing cooperative slice budget, layout-cache limits and measurement-cache limits are unchanged.
+
+### Final implementation correction and verification
+
+The first Stage 2 push run [#281](https://github.com/ZX-production/Paint/actions/runs/48355955385) passed static checks, unit tests and integration tests, but five of six browser shards passed. The remaining shard exposed a real gap: the large-text preview/raster-commit scenario observed a **60 ms** long task against a **50 ms** responsiveness threshold.
+
+The cause was a duplicate legacy `async function wrapTextAsync` declaration later in `js/tools/text.js`. It shadowed the new generator-backed wrapper, so the asynchronous editor path still used the old independent implementation. The source correction shipped with [Stage 3 commit `e523d5e`](https://github.com/ZX-production/Paint/commit/e523d5ee6c24078d699e24939fc6a5f6f88703c7), which removed the legacy asynchronous prefix/wrapping functions. The current unit suite also contains a guard that verifies both synchronous and cooperative wrappers drain `wrapTextLayoutWork`.
+
+The corrected implementation passed [CI run #289](https://github.com/ZX-production/Paint/actions/runs/48362170461): the large-text preview/raster-commit scenario passed, and all **436 Chromium browser scenarios** passed across **6/6 shards**. That run also passed unit tests (**312 passed, 5 skipped**), integration tests (**25 passed**), trusted-input smoke (**6/6**), and the coverage ratchet (**69.3%**, 30/30 modules compared).
+
+The completed run measured the ordinary ~30k-character asynchronous text-layout workload at **86.7 ms median / 95.6 ms p95**, and the 12,000-grapheme unbroken token at **57.5 ms median / 57.7 ms p95**. These five-sample timings came from hosted Windows 11 ARM64 with the Windows x64 browser under emulation. They are recorded as observations, not proof of a speedup or regression versus earlier runs on different runner instances. Native Windows 11 x64 measurement still requires the dedicated runner described in [TESTING.md](../TESTING.md).
 
 ## Stage 3 — project-save tile-order cache
 
@@ -131,9 +141,7 @@ Regression coverage checks deterministic row-major output, frozen cache storage,
 
 ### Stage 2 follow-up correction
 
-A post-implementation review found that a remaining legacy `async function wrapTextAsync` declaration appeared later in `js/tools/text.js` and shadowed the new generator-backed wrapper. As a result, the asynchronous editor path still used the older independent wrapping implementation even though the synchronous path used the shared worker. The Stage 3 source commit removes the duplicate legacy asynchronous functions. A dedicated unit guard now verifies that both wrappers drain `wrapTextLayoutWork`; existing Unicode parity, checkpoint, and cancellation tests exercise the runtime behavior.
-
-The first Stage 2 push run [#48355955385](https://github.com/ZX-production/Paint/actions/runs/48355955385) passed static checks, unit tests, and integration tests, and five of six browser shards passed. The remaining shard reported one 60 ms long task in the large-text preview responsiveness scenario, whose assertion threshold is 50 ms. The Stage 3 CI run re-executes that scenario after the asynchronous-worker correction; its outcome is recorded separately below when available.
+The shared text worker required one further source cleanup, shipped alongside the Stage 3 tile-cache change in [commit `e523d5e`](https://github.com/ZX-production/Paint/commit/e523d5ee6c24078d699e24939fc6a5f6f88703c7). The root cause, CI regression, fix and successful verification are recorded in the [Stage 2 final verification](#final-implementation-correction-and-verification) above.
 
 No new canvas, tile-count, text-length, project-size, or cache-size limit was introduced. The tile-order array is immutable derived metadata, and the existing structural invalidation rules are retained. The CI benchmark runs on hosted Windows 11 ARM64 with the Windows x64 Chrome binary under emulation; native Windows 11 x64 measurement still requires the dedicated self-hosted runner described in [TESTING.md](../TESTING.md).
 

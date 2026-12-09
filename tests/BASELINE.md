@@ -198,7 +198,7 @@ Stage 4 is a CSS deduplication and regression-control change; no runtime speedup
 ## Stage 5 — validated row-index ordering for project saves
 
 **Row-index implementation, regression coverage and benchmark comparison:** [462b04b](https://github.com/ZX-production/Paint/commit/462b04bee04ff14fe0b4c77bd8be11b7b0e1e63c)  
-**Snapshot and cache follow-ups:** [3b71573](https://github.com/ZX-production/Paint/commit/3b71573c1c) · [b98bcb7](https://github.com/ZX-production/Paint/commit/b98bcb7fe9203bfecf51a29726dc85b404a77b8b)  
+**Snapshot and cache follow-ups:** [3b71573](https://github.com/ZX-production/Paint/commit/3b71573c) · [b98bcb7](https://github.com/ZX-production/Paint/commit/b98bcb7fe9203bfecf51a29726dc85b404a77b8b)  
 **Full verification:** [Paint CI #311](https://github.com/ZX-production/Paint/actions/runs/48404927457) — successful on 2026-12-09.
 
 Stage 3 retained a frozen row-major tile list between saves, but the first collection after invalidation still sorted the flat tile map as one global sequence. Stage 5 uses the existing `LayerSurface.tilesByRow` index to avoid that full sort when the row structure is trustworthy:

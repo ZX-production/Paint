@@ -19,11 +19,6 @@ input,textarea,[contenteditable]{user-select:text;}
 input[type=number]{appearance:textfield}
 .sep{width:1px;height:var(--dvh-2-5, 2.5dvh);background:var(--line);flex-shrink:0}
 #topPanel{position:fixed;top:0;left:0;right:0;height:var(--toolbar-height);min-height:30px;background:var(--panel);display:flex;align-items:center;padding:0 var(--dvh-0-5, 0.5dvh);gap:var(--dvh-0-5, 0.5dvh);z-index:100;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--active) var(--panel)}
-/* Intentional Blink/WebKit scrollbar styling; Gecko uses scrollbar-width/color above. */
-#topPanel::-webkit-scrollbar{height:6px}
-#topPanel::-webkit-scrollbar-track{background:var(--panel)}
-#topPanel::-webkit-scrollbar-thumb{background:var(--active);border-radius:999px}
-#topPanel::-webkit-scrollbar-thumb:hover{background:var(--hov)}
 .group{display:flex;align-items:center;gap:var(--dvh-0-5, 0.5dvh);height:100%;flex-shrink:0}
 #infoGroup{margin-left:auto}
 .infoItem{height:100%;display:flex;align-items:center;white-space:nowrap;padding:0 var(--dvh-0-25, 0.25dvh)}
@@ -44,10 +39,6 @@ input[type=number]{appearance:textfield}
 .swatchSmall{position:relative;overflow:hidden;width:var(--dvh-2, 2dvh);height:var(--dvh-2, 2dvh);cursor:pointer}
 .colorRow{display:flex;align-items:flex-start;justify-content:flex-start;width:100%}
 .paletteRight{display:flex;flex-direction:column;flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--active) var(--panel)}
-#paletteRight::-webkit-scrollbar{height:6px}
-#paletteRight::-webkit-scrollbar-track{background:var(--panel)}
-#paletteRight::-webkit-scrollbar-thumb{background:var(--active);border-radius:999px}
-#paletteRight::-webkit-scrollbar-thumb:hover{background:var(--hov)}
 .pRow{position:relative;display:block;height:var(--dvh-1-5, 1.5dvh);flex:0 0 var(--dvh-1-5, 1.5dvh);cursor:crosshair}
 .pBlock{position:absolute;top:0;height:100%;width:var(--dvh-1-5, 1.5dvh);cursor:pointer}
 .pBlock:focus-visible{outline:none}.pBlock:hover::after,.pBlock:focus-visible::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(90deg,#000000 0 1px,#FFFFFF 1px 2px) top left/100% 1px,repeating-linear-gradient(90deg,#000000 0 1px,#FFFFFF 1px 2px) bottom left/100% 1px,repeating-linear-gradient(180deg,#000000 0 1px,#FFFFFF 1px 2px) top left/1px 100%,repeating-linear-gradient(180deg,#000000 0 1px,#FFFFFF 1px 2px) top right/1px 100%;background-repeat:no-repeat}
@@ -56,10 +47,6 @@ input[type=number]{appearance:textfield}
 #layersPanel.open{display:flex}
 .lpButtons{display:flex;justify-content:space-between;align-items:flex-start;padding:var(--dvh-0-5, 0.5dvh);gap:var(--dvh-0-5, 0.5dvh)}
 #layerList{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--active) var(--panel);max-height:var(--dvh-52-5, 52.5dvh);position:relative;overscroll-behavior:contain}
-#layerList::-webkit-scrollbar{width:7px}
-#layerList::-webkit-scrollbar-track{background:var(--panel)}
-#layerList::-webkit-scrollbar-thumb{background:var(--active);border-radius:999px}
-#layerList::-webkit-scrollbar-thumb:hover{background:var(--hov)}
 .layerVirtualContent{position:relative;width:100%;min-height:0;contain:layout style}.layerItem{position:absolute;left:0;right:0;box-sizing:border-box;height:var(--layer-row-height, var(--dvh-3-5, 3.5dvh));display:flex;align-items:center;padding:0 var(--dvh-0-5, 0.5dvh);cursor:pointer;gap:var(--dvh-0-25, 0.25dvh)}
 .layerItem:hover{background:var(--line)}.layerItem:not(.selected):has(.layerVisibilityToggle:hover){background:transparent}
 .layerItem.selected{background:#5F5F5FFF}
@@ -69,10 +56,6 @@ input[type=number]{appearance:textfield}
 .layerVisibilityToggle{appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0;border:0;background-color:transparent!important;background-image:none!important;box-shadow:none!important;color:inherit;cursor:pointer;width:var(--dvh-2-5, 2.5dvh);height:var(--dvh-2-5, 2.5dvh);}
 .layerVisibilityToggle:hover,.layerVisibilityToggle:active,.layerVisibilityToggle:focus{color:var(--hov);background-color:transparent!important;background-image:none!important;box-shadow:none!important}.layerVisibilityToggle:disabled{cursor:not-allowed;opacity:.55}
 #fontsPanel{position:fixed;background:var(--panel);display:none;z-index:200;max-height:var(--dvh-87-5, 87.5dvh);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--active) var(--panel)}
-#fontsPanel::-webkit-scrollbar{width:7px}
-#fontsPanel::-webkit-scrollbar-track{background:var(--panel)}
-#fontsPanel::-webkit-scrollbar-thumb{background:var(--active);border-radius:999px}
-#fontsPanel::-webkit-scrollbar-thumb:hover{background:var(--hov)}
 #fontsPanel.open{display:block}
 .fontMessage{padding:var(--dvh-0-5, 0.5dvh);font-size:var(--dvh-1-25, 1.25dvh);line-height:1.35;white-space:normal;max-width:var(--dvh-28, 28dvh);color:#bbb}.fontItem{height:var(--dvh-2-5, 2.5dvh);display:flex;align-items:center;padding:0 var(--dvh-0-5, 0.5dvh);cursor:pointer;font-size:var(--dvh-1-5, 1.5dvh);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fontItem:hover{background:var(--line)}
@@ -119,14 +102,13 @@ input[type=number]{appearance:textfield}
 #saveProgressPanel{display:flex;flex-direction:column;gap:var(--dvh-2,2dvh);width:min(28rem,calc(100vw - 2rem));padding:var(--dvh-2,2dvh);background:var(--panel);border:1px solid var(--line);box-shadow:0 1rem 3rem rgba(0,0,0,.35);color:var(--fg);font-size:var(--dvh-1-5,1.5dvh)}
 #saveProgressMessage{line-height:1.4;overflow-wrap:anywhere}
 #saveProgressValue{appearance:none;display:block;width:100%;height:var(--dvh-1,1dvh);min-height:5px;border:0;border-radius:999px;overflow:hidden;background:var(--line);accent-color:var(--fg)}
-/* Intentional engine-specific progress fill styling: Blink/WebKit and Gecko. */
+/* Blink progress-fill styling keeps the loading indicators consistent with the desktop UI. */
 #saveProgressValue::-webkit-progress-bar{background:var(--line);border-radius:999px}
 #saveProgressValue::-webkit-progress-value{background:var(--hov);border-radius:999px;transition:width .12s linear}
-#saveProgressValue::-moz-progress-bar{background:var(--hov);border-radius:999px;transition:width .12s linear}
 #saveProgressCancel{align-self:flex-end;min-width:6rem;padding:.55em 1.1em;border:1px solid var(--line);background:var(--line);color:var(--fg);font:inherit;cursor:pointer}
 #saveProgressCancel:hover:not(:disabled){background:#5F5F5F}
 #saveProgressCancel:disabled{opacity:.55;cursor:progress}
-@media(prefers-reduced-motion:reduce){#saveProgressValue::-webkit-progress-value,#saveProgressValue::-moz-progress-bar{transition:none}}
+@media(prefers-reduced-motion:reduce){#saveProgressValue::-webkit-progress-value{transition:none}}
 
 #documentLoadOverlay{position:fixed;inset:0;z-index:2000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.36);backdrop-filter:blur(4px);cursor:progress}
 #documentLoadOverlay.open{display:flex}
@@ -135,11 +117,10 @@ input[type=number]{appearance:textfield}
 #documentLoadProgress{appearance:none;display:block;width:100%;height:var(--dvh-1,1dvh);min-height:5px;border:0;border-radius:999px;overflow:hidden;background:var(--line);accent-color:var(--fg)}
 #documentLoadProgress::-webkit-progress-bar{background:var(--line);border-radius:999px}
 #documentLoadProgress::-webkit-progress-value{background:var(--hov);border-radius:999px;transition:width .12s linear}
-#documentLoadProgress::-moz-progress-bar{background:var(--hov);border-radius:999px;transition:width .12s linear}
 #documentLoadCancel{align-self:flex-end;min-width:7rem;padding:.55rem 1rem;border:1px solid var(--line);border-radius:var(--radius,6px);background:var(--panel);color:var(--fg);font:inherit;cursor:pointer}
 #documentLoadCancel:hover:not(:disabled){background:#5F5F5F}
 #documentLoadCancel:disabled{opacity:.55;cursor:wait}
-@media(prefers-reduced-motion:reduce){#documentLoadProgress::-webkit-progress-value,#documentLoadProgress::-moz-progress-bar{transition:none}}
+@media(prefers-reduced-motion:reduce){#documentLoadProgress::-webkit-progress-value{transition:none}}
 
 /* Save progress is visible without adding extra toolbar controls. */
 .btn.save-busy{position:relative;cursor:progress!important}

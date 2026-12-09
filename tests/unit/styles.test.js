@@ -72,20 +72,21 @@ test('number controls use standard appearance without engine-specific spinner ov
   }
 });
 
-test('custom progress indicators retain explicit Blink/WebKit and Gecko styling', () => {
+test('custom progress indicators retain Blink styling without Gecko-only rules', () => {
   for (const id of ['saveProgressValue', 'documentLoadProgress']) {
-    const webkitStart = css.indexOf(`#${id}::-webkit-progress-value{`);
-    const geckoStart = css.indexOf(`#${id}::-moz-progress-bar{`);
-    assert.notEqual(webkitStart, -1, `Missing Blink/WebKit fill for ${id}.`);
-    assert.notEqual(geckoStart, -1, `Missing Gecko fill for ${id}.`);
-    const webkitRule = css.slice(webkitStart, css.indexOf('}', webkitStart));
-    const geckoRule = css.slice(geckoStart, css.indexOf('}', geckoStart));
-    assert.equal(webkitRule.includes('background:var(--hov)'), true);
-    assert.equal(geckoRule.includes('background:var(--hov)'), true);
+    const blinkBarStart = css.indexOf(`#${id}::-webkit-progress-bar{`);
+    const blinkValueStart = css.indexOf(`#${id}::-webkit-progress-value{`);
+    assert.notEqual(blinkBarStart, -1, `Missing Blink progress track for ${id}.`);
+    assert.notEqual(blinkValueStart, -1, `Missing Blink progress fill for ${id}.`);
+    const blinkValueRule = css.slice(blinkValueStart, css.indexOf('}', blinkValueStart));
+    assert.equal(blinkValueRule.includes('background:var(--hov)'), true);
+    assert.equal(css.includes(`#${id}::-moz-progress-bar{`), false, `Unexpected Gecko progress fill for ${id}.`);
+    assert.equal(css.includes(`@media(prefers-reduced-motion:reduce){#${id}::-webkit-progress-value{transition:none}}`), true);
   }
+  assert.equal(css.includes('::-moz-progress-bar'), false);
 });
 
-test('custom scrollbars keep standard color and thickness declarations for Gecko', () => {
+test('custom scrollbars use standardized properties supported by the Blink target', () => {
   for (const selector of ['#topPanel', '.paletteRight', '#layerList', '#fontsPanel']) {
     const start = css.indexOf(`${selector}{`);
     assert.notEqual(start, -1, `Missing scrollbar container rule for ${selector}.`);
@@ -93,12 +94,7 @@ test('custom scrollbars keep standard color and thickness declarations for Gecko
     assert.equal(rule.includes('scrollbar-width:thin'), true);
     assert.equal(rule.includes('scrollbar-color:var(--active) var(--panel)'), true);
   }
-});
-
-test('targeted Blink/WebKit scrollbar hooks remain for the supported desktop controls', () => {
-  for (const selector of ['#topPanel', '#paletteRight', '#layerList', '#fontsPanel']) {
-    assert.equal(css.includes(`${selector}::-webkit-scrollbar{`), true, `Missing Blink/WebKit scrollbar styling for ${selector}.`);
-  }
+  assert.equal(css.includes('::-webkit-scrollbar'), false, 'Modern Blink uses the standardized scrollbar properties; legacy WebKit pseudo-elements are unnecessary.');
 });
 
 test('removing touch-action preserves mouse hit-testing and canvas layer stacking', () => {

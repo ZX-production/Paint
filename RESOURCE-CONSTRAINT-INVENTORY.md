@@ -103,7 +103,7 @@ The full CI workflow runs syntax/static checks, unit tests, Canvas/file-protocol
 ## E. Known issues and follow-up work
 
 1. **Blink-only CI implemented.** The required CI gate uses current Chrome Stable for the six Selenium desktop smoke scenarios on a loopback HTTP origin. The separate Chromium CDP suite, Windows Chromium `file://` smoke, and V8 coverage remain in place. Firefox and Safari runners and their version gates have been removed from the required workflow.
-2. **Desktop-only input simplification completed on 2026-12-09.** Mobile/touch declarations and mobile-only HTML hints are absent; standard `user-select`, `appearance`, and `backdrop-filter` properties are used. Number inputs retain standard `appearance: textfield` without WebKit-only spinner overrides. The remaining Blink/WebKit scrollbar and progress pseudo-elements are intentional visual styling with Gecko standard counterparts. Keep Pointer Events as the mouse event pipeline.
+2. **Desktop-only input simplification completed on 2026-12-09.** Mobile/touch declarations and mobile-only HTML hints are absent; standard `user-select`, `appearance`, and `backdrop-filter` properties are used. Number inputs retain standard `appearance: textfield` without WebKit-only spinner overrides. Scrollbars use standardized properties supported by Blink, while custom Blink progress-fill styling remains. Keep Pointer Events as the mouse event pipeline.
 3. **History memory-budget simplification needs measurements.** The history resident-memory budget consults navigator.deviceMemory when that API is available and otherwise uses a fallback. Before replacing this heuristic with a single desktop budget, compare RAM use, OPFS spill frequency, undo latency, and large-document behavior on representative desktop systems.
 4. **Do not weaken the existing document-safety invariants during cleanup.** Preserve atomic project replacement, integrity checks, cancellation, staged cleanup, rollback, full Undo/Redo retention, and graceful handling of real browser allocation failures.
 
@@ -124,10 +124,21 @@ Completed for the ordinary desktop keyboard-and-mouse product contract:
 - Removed the WebKit number-stepper pseudo-element overrides. Numeric inputs now use the standard `appearance: textfield` declaration, leaving any native increment/decrement affordance under browser control.
 - Kept the standard `user-select`, `appearance`, and `backdrop-filter` declarations; mobile viewport and virtual-keyboard hints, `touch-action`, and tap-highlight styling remain absent.
 - Kept Pointer Events for mouse input, including capture and drag cancellation.
-- Kept intentionally customized Blink/WebKit scrollbar and progress pseudo-elements; matching Gecko scrollbar and progress declarations remain in place. These are current-engine presentation rules, not compatibility fallbacks for obsolete browsers.
+- Retained the existing scrollbar and progress styling during this stage; Stage 3 later removes redundant WebKit scrollbar pseudo-elements and the Gecko progress-fill selector while preserving standard Blink scrollbar properties and Blink progress styling.
 
-`tests/unit/styles.test.js` guards the absence of mobile-only hints and number-stepper overrides, and verifies that the intentional progress and Gecko/Blink scrollbar styling remains present.
+`tests/unit/styles.test.js` guards the absence of mobile-only hints and number-stepper overrides, verifies the standardized scrollbar properties for Blink, and ensures the Gecko-only progress selector is absent.
 
+
+## Stage 3: Blink-only CSS cleanup (2026-12-09)
+
+Completed after the Blink-only CI baseline was established:
+
+- Kept the standard `scrollbar-width: thin` and `scrollbar-color` declarations on the toolbar, palette, layer list, and font panel. These properties are supported by current Chrome Stable (Chrome 121+) and provide the active scrollbar styling ([Chrome documentation](https://developer.chrome.com/docs/css-ui/scrollbar-styling)).
+- Removed the redundant `::-webkit-scrollbar-*` rules. Current Blink ignores those pseudo-elements when non-default standard scrollbar properties are applied, so they did not contribute to the rendered scrollbar styling.
+- Removed Gecko-only `::-moz-progress-bar` selectors from the save and document-load progress indicators and from their reduced-motion selector groups.
+- Preserved Blink progress-fill styling and its reduced-motion transition handling. No Pointer Events, standard control appearance, document behavior, or other UI layout rules were changed.
+
+`tests/unit/styles.test.js` now verifies the standardized scrollbar declarations, the remaining Blink progress-fill styling, and the absence of Gecko-only progress selectors and redundant WebKit scrollbar pseudo-elements.
 
 ## Phase 3 (completed): shared selection-mask storage operations
 

@@ -145,3 +145,15 @@ Completed after the Blink-only CI baseline was established:
 The sparse/dense selection-mask storage primitives now have one implementation in `js/document/selection-mask.js`. `js/pixel-core.js` reuses the same tile-key and tile-dimension helpers, membership checks, packed range writes, and dense/sparse range/span mutators instead of carrying a second copy. PixelCore retains its flood-fill traversal, source-tile cache, and cooperative-yield strategy.
 
 The shared membership and mutation helpers preserve the existing representation distinction: PixelCore treats a raw typed array as packed bits, while the selection-mask API treats a raw typed array as one byte per pixel. Wrapped masks continue to use their explicit `packed` flag. Regression coverage checks both conventions and verifies that PixelCore range/span writes still produce the expected mask.
+
+## Stage 4: mouse-only Pointer Events state (2026-12-09)
+
+Completed for the keyboard-and-ordinary-mouse product contract:
+
+- Removed runtime `PointerEvent.pointerType` branching and duplicated pointer-type fields from canvas gestures, rectangle drawing, viewport drags, sensitivity drags, panning, palette navigation, and mouse auxiliary-button handling.
+- Kept `pointerId` to associate move/up/cancel/lost-capture events with the gesture that initiated them. Pointer capture and release, `pointercancel`, and `lostpointercapture` are unchanged.
+- Kept `button` and `buttons` masks to preserve left/right/middle/auxiliary button semantics and to detect release of the initiating button when another button remains held. The window-level `mouseup` recovery path remains.
+- Kept the synthetic event helper's explicit mouse marker and extended its unit test to verify that pointer identity is retained. Trusted Chromium input scenarios continue to assert real mouse pointer events and exercise multi-button release behavior.
+- Retained `stylus` as the application-internal identifier for the brush tool; it does not represent a physical stylus input mode.
+
+No mouse interaction was replaced with legacy mouse-only handlers, and no document, rendering, storage, history, or keyboard behavior was changed.

@@ -241,7 +241,6 @@ function startSensDrag(e) {
   };
   const pointerId = e.pointerId;
   const pointerGesture = {
-    pointerType: e.pointerType,
     button: e.button,
     buttonMask: selectionPointerButtonMask(e.button),
   };
@@ -345,8 +344,7 @@ function startSensDrag(e) {
 
   const move = event => {
     if (event.pointerId !== pointerId || ended || finished) return;
-    if (pointerGesture.pointerType === 'mouse' && event.pointerType === 'mouse' &&
-        typeof event.buttons === 'number' && (event.buttons & pointerGesture.buttonMask) === 0) {
+    if (typeof event.buttons === 'number' && (event.buttons & pointerGesture.buttonMask) === 0) {
       completeGesture(event);
       return;
     }
@@ -361,7 +359,7 @@ function startSensDrag(e) {
   };
 
   const onMouseUp = event => {
-    if (pointerGesture.pointerType !== 'mouse' || event.button !== pointerGesture.button) return;
+    if (event.button !== pointerGesture.button) return;
     const samePointerPixel = Number.isFinite(lastPointerClientX) && Number.isFinite(event.clientX) &&
       Math.round(lastPointerClientX) === Math.round(event.clientX);
     completeGesture(event, !samePointerPixel);

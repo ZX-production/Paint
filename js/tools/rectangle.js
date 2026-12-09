@@ -808,7 +808,6 @@ document.addEventListener('pointerdown', event => {
   const color = event.button === 2 ? state.secondary.slice() : state.primary.slice();
   rectangleGesture = {
     pointerId: event.pointerId,
-    pointerType: event.pointerType,
     lastPointerTimeStamp: Number.isFinite(event.timeStamp) ? event.timeStamp : null,
     button: event.button,
     buttonMask: event.button === 2 ? 2 : 1,
@@ -876,8 +875,7 @@ document.addEventListener('pointermove', event => {
   const gesture = rectangleGesture;
   if (!gesture || event.pointerId !== gesture.pointerId) return;
   trackRectanglePointer(event);
-  if (gesture.pointerType === 'mouse' && event.pointerType === 'mouse' &&
-      typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) === 0) {
+  if (typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) === 0) {
     finishRectangleGesture(event);
   }
 }, true);
@@ -885,8 +883,8 @@ document.addEventListener('pointermove', event => {
 document.addEventListener('pointerup', event => {
   const gesture = rectangleGesture;
   if (!gesture || event.pointerId !== gesture.pointerId) return;
-  if (gesture.pointerType === 'mouse' && event.pointerType === 'mouse' && event.button !== gesture.button &&
-      typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) !== 0) return;
+  if (event.button !== gesture.button && typeof event.buttons === 'number' &&
+      (event.buttons & gesture.buttonMask) !== 0) return;
   finishRectangleGesture(event);
 }, true);
 

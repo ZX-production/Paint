@@ -23,7 +23,7 @@ document.addEventListener('pointerdown', event => {
   const guard = canvasSetupPointerGuard;
   if (!guard) return;
   canvasSetupPointerGuard = null;
-  if (performance.now() > guard.expiresAt || event.pointerType !== 'mouse' || event.button !== 0 ||
+  if (performance.now() > guard.expiresAt || event.button !== 0 ||
       Math.abs(event.clientX - guard.x) > 8 || Math.abs(event.clientY - guard.y) > 8 ||
       !isCanvasWorkspaceEvent(event)) return;
   event.preventDefault();
@@ -102,15 +102,15 @@ function finishPanning(clientX = null, clientY = null) {
 }
 
 window.addEventListener('mouseup', event => {
-  if (panning?.pointerType === 'mouse' && event.button === panning.button) {
+  if (panning && event.button === panning.button) {
     finishPanning(event.clientX, event.clientY);
   }
   const pending = selectionLiftPending;
-  if (pending?.pointerType === 'mouse' && event.button === pending.button) {
+  if (pending && event.button === pending.button) {
     releaseSelectionLiftPending(pending, event);
   }
   const activeMove = movingFloating;
-  if (activeMove?.pointerType === 'mouse' && event.button === activeMove.button) {
+  if (activeMove && event.button === activeMove.button) {
     finishMovingFloating(event);
   }
   finishRectSelectionGesture(event);
@@ -649,7 +649,6 @@ function selectionPointerButtonMask(button) {
 }
 
 function isSelectionPointerButtonReleased(gesture, event) {
-  if (gesture.pointerType !== 'mouse' || event.pointerType !== 'mouse') return true;
   if (event.button === gesture.button) return true;
   return typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) === 0;
 }
@@ -667,11 +666,10 @@ function trackRectSelectionPointerMovement(gesture, event) {
 
 function isRectSelectionGestureRelease(gesture, event) {
   if (!gesture || !event) return false;
-  if (event.type === 'mouseup') return gesture.pointerType === 'mouse' && event.button === gesture.button;
+  if (event.type === 'mouseup') return event.button === gesture.button;
   if (gesture.pid !== undefined && event.pointerId !== gesture.pid) return false;
   if (event.type === 'pointermove') {
-    return gesture.pointerType === 'mouse' && event.pointerType === 'mouse' &&
-      typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) === 0;
+    return typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) === 0;
   }
   return isSelectionPointerButtonReleased(gesture, event);
 }
@@ -727,7 +725,7 @@ function releaseSelectionLiftPending(pending, event) {
   if (!pending || pending.released || selectionLiftPending !== pending) return false;
   if (event.pointerId !== undefined && pending.pid !== undefined && event.pointerId !== pending.pid) return false;
   if (event.type === 'mouseup') {
-    if (pending.pointerType !== 'mouse' || event.button !== pending.button) return false;
+    if (event.button !== pending.button) return false;
   } else if (!isSelectionPointerButtonReleased(pending, event)) {
     return false;
   }
@@ -790,7 +788,7 @@ function finishMovingFloating(event = null) {
   if (event?.pointerId !== undefined && activeMove.pid !== undefined && event.pointerId !== activeMove.pid) return false;
   if (event) {
     if (event.type === 'mouseup') {
-      if (activeMove.pointerType !== 'mouse' || event.button !== activeMove.button) return false;
+      if (event.button !== activeMove.button) return false;
     } else if (!isSelectionPointerButtonReleased(activeMove, event)) {
       return false;
     }
@@ -841,7 +839,6 @@ function beginPendingRectSelection(pending, point) {
     pid: pending.pid,
     button: pending.button,
     buttonMask: pending.buttonMask,
-    pointerType: pending.pointerType,
     downClientX: pending.downClientX,
     downClientY: pending.downClientY,
     moved: pending.moved === true,
@@ -931,8 +928,7 @@ function finishLiftedSelectionTransform(pending, transaction) {
       fx: floating.x,
       fy: floating.y,
       pid: pending.pid,
-      pointerType: pending.pointerType,
-      button: pending.button,
+        button: pending.button,
       buttonMask: pending.buttonMask,
       transaction,
     };
@@ -996,7 +992,6 @@ function startAsyncMaskSelectionLift(event, point, handle = null) {
   event.preventDefault();
   const pending = {
     pid: event.pointerId,
-    pointerType: event.pointerType,
     button: event.button,
     action: handle ? 'resize' : event.button === 2 ? 'rotate' : 'move',
     handle,
@@ -1124,14 +1119,13 @@ viewCanvas.addEventListener('pointerdown', e => {
       selectionPoint.y = snapGridCoordinateToCanvasBoundary(selectionPoint.y, selectionRect?.docHeight ?? state.canvasH);
       selecting = {
         startX: selectionPoint.x, startY: selectionPoint.y, mode, pid: e.pointerId,
-        button: e.button, buttonMask: selectionPointerButtonMask(e.button), pointerType: e.pointerType,
         downClientX: e.clientX, downClientY: e.clientY, moved: false,
         base: state.selection,
         preview: { type: 'rect', x: Math.round(selectionPoint.x), y: Math.round(selectionPoint.y), w: 0, h: 0 },
       };
       updateInfo(); renderOverlay();
     } else {
-      pendingSelectionStart = { mode, pid: e.pointerId, button: e.button, buttonMask: selectionPointerButtonMask(e.button), pointerType: e.pointerType, downClientX: e.clientX, downClientY: e.clientY, lastClientX: e.clientX, lastClientY: e.clientY, moved: false, base: state.selection, shiftKey: e.shiftKey };
+      pendingSelectionStart = { mode, pid: e.pointerId, button: e.button, buttonMask: selectionPointerButtonMask(e.button), downClientX: e.clientX, downClientY: e.clientY, lastClientX: e.clientX, lastClientY: e.clientY, moved: false, base: state.selection, shiftKey: e.shiftKey };
     }
   } else if (state.tool === 'arrow') {
     if (!selectionHasPixels(state.selection) && !state.floating) return;
@@ -1148,7 +1142,6 @@ viewCanvas.addEventListener('pointerdown', e => {
         fx: state.floating.x,
         fy: state.floating.y,
         pid: e.pointerId,
-        pointerType: e.pointerType,
         button: e.button,
         buttonMask: selectionPointerButtonMask(e.button),
         transaction: null,
@@ -1171,8 +1164,7 @@ document.addEventListener('pointermove', e => {
     const pending = selectionLiftPending;
     if (pending.pid !== undefined && e.pointerId !== pending.pid) return;
     if (pending.released) return;
-    if (pending.pointerType === 'mouse' && e.pointerType === 'mouse' && typeof e.buttons === 'number' &&
-        (e.buttons & pending.buttonMask) === 0) {
+    if (typeof e.buttons === 'number' && (e.buttons & pending.buttonMask) === 0) {
       releaseSelectionLiftPending(pending, e);
       return;
     }
@@ -1192,8 +1184,7 @@ document.addEventListener('pointermove', e => {
   }
   if (panning) {
     if (panning.pid !== undefined && e.pointerId !== panning.pid) return;
-    if (panning.pointerType === 'mouse' && e.pointerType === 'mouse' &&
-        typeof e.buttons === 'number' && (e.buttons & panning.buttonMask) === 0) {
+    if (typeof e.buttons === 'number' && (e.buttons & panning.buttonMask) === 0) {
       finishPanning(e.clientX, e.clientY);
       return;
     }
@@ -1240,8 +1231,7 @@ document.addEventListener('pointermove', e => {
     updateInfo(); return renderOverlay();
   }
   if (movingFloating) {
-    if (movingFloating.pointerType === 'mouse' && e.pointerType === 'mouse' && typeof e.buttons === 'number' &&
-        (e.buttons & movingFloating.buttonMask) === 0) {
+    if (typeof e.buttons === 'number' && (e.buttons & movingFloating.buttonMask) === 0) {
       updateMovingFloatingPosition(e);
       finishMovingFloating();
       return;
@@ -1263,8 +1253,7 @@ document.addEventListener('pointerup', e => {
   }
   if (panning) {
     if (panning.pid !== undefined && e.pointerId !== panning.pid) return;
-    if (panning.pointerType === 'mouse' && e.pointerType === 'mouse' &&
-        e.button !== panning.button && typeof e.buttons === 'number' &&
+    if (e.button !== panning.button && typeof e.buttons === 'number' &&
         (e.buttons & panning.buttonMask) !== 0) return;
     finishPanning(e.clientX, e.clientY);
     return;

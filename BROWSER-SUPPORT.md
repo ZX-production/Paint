@@ -131,3 +131,11 @@ The stylesheet and page markup no longer declare touch-action behavior, mobile t
 Pointer Events remain required for the mouse workflow, including capture and drag cancellation. Keyboard shortcuts, focus handling, semantic controls, accessible names, and status announcements remain required.
 
 Stage 3 CSS cleanup is complete. Scrollbars use the standardized `scrollbar-width` and `scrollbar-color` properties supported by current Blink (Chrome 121+); redundant `::-webkit-scrollbar-*` rules have been removed ([Chrome documentation](https://developer.chrome.com/docs/css-ui/scrollbar-styling)). The progress indicators retain their Blink fill styling, while Gecko-only `::-moz-progress-bar` rules have been removed. Reduced-motion handling for the Blink progress fills remains in place.
+
+## Stage 4 input handling simplification
+
+The runtime gesture state is now mouse-specific and no longer stores or branches on `PointerEvent.pointerType`. Gesture identity and completion are tracked with `pointerId`, the initiating `button`, and the standard `buttons` mask. This removes redundant device-class negotiation without changing the supported input contract.
+
+Pointer Events remain the single event path for mouse gestures. Keep pointer capture, pointer release, `pointercancel`, `lostpointercapture`, additional-button handling, and the window-level `mouseup` fallback: these are required for reliable mouse drag completion and cancellation outside the initiating element. The generated synthetic pointer-up events and test helpers continue to identify themselves as mouse events; trusted browser tests continue to verify that actual input is real mouse input.
+
+The application tool identifier `stylus` continues to mean the ordinary brush tool. No physical pen, touch, pressure, tilt, or alternative input support is added.

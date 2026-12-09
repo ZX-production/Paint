@@ -4,6 +4,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createPointerEventInit } = require('../support/pointer-events');
 
+test('synthetic mouse pointer events preserve pointer identity', () => {
+  const down = createPointerEventInit('pointerdown', 5, 6, 42, 0);
+  assert.equal(down.pointerId, 42);
+  assert.equal(down.pointerType, 'mouse');
+  assert.equal(down.isPrimary, true);
+});
+
 test('synthetic pointermove events use button -1 and preserve the held-button mask', () => {
   const move = createPointerEventInit('pointermove', 20, 30, 7, 0, {}, 1);
   assert.equal(move.button, -1);

@@ -308,10 +308,8 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Tab') $('#paletteRight')?.classList.add('keyboard-navigation');
 }, true);
 
-document.addEventListener('pointermove', event => {
-  if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
-    $('#paletteRight')?.classList.remove('keyboard-navigation');
-  }
+document.addEventListener('pointermove', () => {
+  $('#paletteRight')?.classList.remove('keyboard-navigation');
 }, { capture: true, passive: true });
 
 $('#swapColors')?.addEventListener('contextmenu', event => event.preventDefault());

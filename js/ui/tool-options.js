@@ -353,7 +353,7 @@ async function toggleFontsPanel(anchor) {
 }
 
 document.addEventListener('pointerdown', e => {
-  if (e.pointerType !== 'mouse' || (e.button !== 3 && e.button !== 4)) return;
+  if (e.button !== 3 && e.button !== 4) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   if (savingProject || documentRecoveryRequired || hasActiveDocumentGesture()) return;
@@ -380,7 +380,6 @@ document.addEventListener('pointerdown', e => {
     cancelVx: state.view.x,
     cancelVy: state.view.y,
     pid: e.pointerId,
-    pointerType: e.pointerType,
     button: e.button,
     buttonMask: e.button === 0 ? 1 : e.button === 1 ? 4 : e.button === 2 ? 2 : e.button === 3 ? 8 : e.button === 4 ? 16 : 0,
   };

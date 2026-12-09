@@ -122,31 +122,34 @@ test('the whole application remains aligned with the mouse-only Blink support co
   const workflow = read('.github/workflows/rectangle-tests.yml');
   assert.doesNotMatch(workflow, /\b(?:firefox|safari|geckodriver|safaridriver)\b/i,
     'The required CI workflow must stay limited to the supported Blink target.');
-  assert.match(workflow, /chrome-version:\s*stable/);
-  assert.match(workflow, /Blink interaction smoke \(Chrome Stable\)/);
-  assert.match(workflow, /Chromium statement coverage and regression guard/);
-  assert.match(workflow, /Required CI gate/);
+  assert.match(workflow, /runs-on:\s*windows-11-arm/);
+  assert.match(workflow, /last-known-good-versions\.json/);
+  assert.match(workflow, /steps\.stable\.outputs\.revision/);
+  assert.match(workflow, /test:blink-smoke/);
+  assert.match(workflow, /test:coverage/);
 });
 
 test('the supported keyboard and CI contract is Windows 11 with Ctrl-only shortcuts', () => {
   const scriptFiles = collectJavaScriptFiles(path.join(root, 'js'));
   for (const filename of scriptFiles) {
     const source = fs.readFileSync(filename, 'utf8');
-    assert.doesNotMatch(source, /\\bmetaKey\\b/,
+    assert.doesNotMatch(source, /\bmetaKey\b/,
       path.relative(root, filename) + ' must not retain macOS modifier handling.');
-    assert.doesNotMatch(source, /Ctrl\\/Cmd|Meta\\+(?:S|Z|Arrow)/,
+    assert.doesNotMatch(source, /Ctrl\/Cmd|Meta\+(?:S|Z|Arrow)/,
       path.relative(root, filename) + ' must document only Windows keyboard shortcuts.');
   }
 
   const html = read('index.html');
-  assert.doesNotMatch(html, /\\bMeta\\+/,
+  assert.doesNotMatch(html, /\bMeta\+/,
     'Canvas keyboard shortcut metadata must not advertise macOS bindings.');
 
   const workflow = read('.github/workflows/rectangle-tests.yml');
-  assert.match(workflow, /runs-on:\\s*windows-11-arm/,
+  assert.match(workflow, /runs-on:\s*windows-11-arm/,
     'CI must execute on a Windows 11 runner.');
-  assert.match(workflow, /chrome-version:\\s*stable/,
-    'CI must install the current stable Blink browser.');
+  assert.match(workflow, /chrome-version:/,
+    'CI must install a Chrome for Testing build.');
+  assert.match(workflow, /last-known-good-versions\.json/,
+    'CI must resolve the latest stable browser release at run time.');
   assert.doesNotMatch(workflow, /ubuntu-|windows-latest|macos-/,
     'CI must not spend resources on unsupported operating systems.');
 

@@ -11,16 +11,12 @@ const core = fs.readFileSync(path.join(projectRoot, 'js/core.js'), 'utf8');
 const html = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
 
 function cssRule(selector) {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\function cssRule(selector) {
-  const start = css.indexOf(`${selector}{`);
-  assert.notEqual(start, -1, `Missing CSS rule: ${selector}`);
-  return css.slice(start + selector.length + 1, css.indexOf('}', start));
-}');
-  const match = css.match(new RegExp(`(?:^|\\n)${escaped}\\{([^}]*)\\}`));
-  assert.ok(match, `Missing standalone CSS rule: ${selector}`);
-  return match[1];
+  const marker = `\n${selector}{`;
+  const start = css.indexOf(marker);
+  assert.notEqual(start, -1, `Missing standalone CSS rule: ${selector}`);
+  const bodyStart = start + marker.length;
+  return css.slice(bodyStart, css.indexOf('}', bodyStart));
 }
-
 function relativeLuminance(hex) {
   const value = hex.replace(/^#/, '').slice(0, 6);
   const channels = [0, 2, 4].map(offset => parseInt(value.slice(offset, offset + 2), 16) / 255);

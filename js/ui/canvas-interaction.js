@@ -1,5 +1,7 @@
 'use strict';
 
+const canvasGestureListeners = PointerGesture.createEventListenerScope();
+
 function isCanvasWorkspaceEvent(event) {
   const path = event.composedPath();
   if (path.some(node => node?.id === 'tfLayer' || node?.classList?.contains('tfOverlay') || node?.classList?.contains('tfHandle'))) return true;
@@ -101,7 +103,7 @@ function finishPanning(clientX = null, clientY = null) {
   return true;
 }
 
-window.addEventListener('mouseup', event => {
+canvasGestureListeners.listen(window, 'mouseup', event => {
   if (panning && event.button === panning.button) {
     finishPanning(event.clientX, event.clientY);
   }
@@ -645,12 +647,11 @@ function snapRectSelectionEndpoint(point, clientPoint, rect) {
 }
 
 function selectionPointerButtonMask(button) {
-  return button === 2 ? 2 : button === 1 ? 4 : 1;
+  return PointerGesture.buttonMask(button, 1);
 }
 
 function isSelectionPointerButtonReleased(gesture, event) {
-  if (event.button === gesture.button) return true;
-  return typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) === 0;
+  return PointerGesture.isButtonReleased(gesture, event);
 }
 
 function trackRectSelectionPointerMovement(gesture, event) {
@@ -667,7 +668,7 @@ function trackRectSelectionPointerMovement(gesture, event) {
 function isRectSelectionGestureRelease(gesture, event) {
   if (!gesture || !event) return false;
   if (event.type === 'mouseup') return event.button === gesture.button;
-  if (gesture.pid !== undefined && event.pointerId !== gesture.pid) return false;
+  if (!PointerGesture.matchesPointer(gesture, event)) return false;
   if (event.type === 'pointermove') {
     return typeof event.buttons === 'number' && (event.buttons & gesture.buttonMask) === 0;
   }
@@ -723,7 +724,7 @@ function cancelRectSelectionGesture(pointerId = null) {
 
 function releaseSelectionLiftPending(pending, event) {
   if (!pending || pending.released || selectionLiftPending !== pending) return false;
-  if (event.pointerId !== undefined && pending.pid !== undefined && event.pointerId !== pending.pid) return false;
+  if (!PointerGesture.matchesPointer(pending, event, true)) return false;
   if (event.type === 'mouseup') {
     if (event.button !== pending.button) return false;
   } else if (!isSelectionPointerButtonReleased(pending, event)) {
@@ -783,7 +784,7 @@ function updateMovingFloatingPosition(event) {
 function finishMovingFloating(event = null) {
   if (!movingFloating) return false;
   const activeMove = movingFloating;
-  if (event?.pointerId !== undefined && activeMove.pid !== undefined && event.pointerId !== activeMove.pid) return false;
+  if (event && !PointerGesture.matchesPointer(activeMove, event, true)) return false;
   if (event) {
     if (event.type === 'mouseup') {
       if (event.button !== activeMove.button) return false;
@@ -1013,7 +1014,7 @@ function startAsyncMaskSelectionLift(event, point, handle = null) {
   return true;
 }
 
-viewCanvas.addEventListener('pointerdown', e => {
+canvasGestureListeners.listen(viewCanvas, 'pointerdown', e => {
   if (savingProject || documentRecoveryRequired || hasActiveDocumentGesture() || (e.button !== 0 && e.button !== 2)) return;
   refreshCanvasRect();
   const mp = mousePos(e);
@@ -1064,7 +1065,7 @@ viewCanvas.addEventListener('pointerdown', e => {
     ctx.fillStyle = layerColorCss(color);
     drawing = {
       layer, lastX: point.x, lastY: point.y, queuedX: null, queuedY: null,
-      color, ctx, contextSaved: true, W, H, clip, pid: e.pointerId, button: e.button, buttonMask: e.button === 2 ? 2 : 1, size: state.stylusSize,
+      color, ctx, contextSaved: true, W, H, clip, pid: e.pointerId, button: e.button, buttonMask: PointerGesture.buttonMask(e.button, 1), size: state.stylusSize,
       tiles: new Map(), pendingTiles: new Set(), queue: [], queueIndex: 0, nextQueueCompactionAt: 1024,
       processing: false, endRequested: false, cancelled: false, finished: false,
       transaction,
@@ -1156,10 +1157,10 @@ viewCanvas.addEventListener('pointerdown', e => {
   }
 });
 
-document.addEventListener('pointermove', e => {
+canvasGestureListeners.listen(document, 'pointermove', e => {
   if (selectionLiftPending) {
     const pending = selectionLiftPending;
-    if (pending.pid !== undefined && e.pointerId !== pending.pid) return;
+    if (!PointerGesture.matchesPointer(pending, e)) return;
     if (pending.released) return;
     if (typeof e.buttons === 'number' && (e.buttons & pending.buttonMask) === 0) {
       releaseSelectionLiftPending(pending, e);
@@ -1179,7 +1180,7 @@ document.addEventListener('pointermove', e => {
     return;
   }
   if (panning) {
-    if (panning.pid !== undefined && e.pointerId !== panning.pid) return;
+    if (!PointerGesture.matchesPointer(panning, e)) return;
     if (typeof e.buttons === 'number' && (e.buttons & panning.buttonMask) === 0) {
       finishPanning(e.clientX, e.clientY);
       return;
@@ -1188,10 +1189,10 @@ document.addEventListener('pointermove', e => {
     return;
   }
   if (!drawing && !selecting && !pendingSelectionStart && !movingFloating) return;
-  if (drawing && drawing.pid !== undefined && e.pointerId !== drawing.pid) return;
-  if (selecting?.pid !== undefined && e.pointerId !== selecting.pid) return;
-  if (pendingSelectionStart?.pid !== undefined && e.pointerId !== pendingSelectionStart.pid) return;
-  if (movingFloating?.pid !== undefined && e.pointerId !== movingFloating.pid) return;
+  if (drawing && !PointerGesture.matchesPointer(drawing, e)) return;
+  if (selecting && !PointerGesture.matchesPointer(selecting, e)) return;
+  if (pendingSelectionStart && !PointerGesture.matchesPointer(pendingSelectionStart, e)) return;
+  if (movingFloating && !PointerGesture.matchesPointer(movingFloating, e)) return;
   refreshCanvasRect();
 
   if (drawing) {
@@ -1236,10 +1237,10 @@ document.addEventListener('pointermove', e => {
   }
 }, true);
 
-document.addEventListener('pointerup', e => {
+canvasGestureListeners.listen(document, 'pointerup', e => {
   if (selectionLiftPending) {
     const pending = selectionLiftPending;
-    if (pending.pid !== undefined && e.pointerId !== pending.pid) return;
+    if (!PointerGesture.matchesPointer(pending, e)) return;
     releaseSelectionLiftPending(pending, e);
     return;
   }
@@ -1248,7 +1249,7 @@ document.addEventListener('pointerup', e => {
     return;
   }
   if (panning) {
-    if (panning.pid !== undefined && e.pointerId !== panning.pid) return;
+    if (!PointerGesture.matchesPointer(panning, e)) return;
     if (e.button !== panning.button && typeof e.buttons === 'number' &&
         (e.buttons & panning.buttonMask) !== 0) return;
     finishPanning(e.clientX, e.clientY);
@@ -1256,7 +1257,7 @@ document.addEventListener('pointerup', e => {
   }
   if (drawing) {
     const activeDrawing = drawing;
-    if (activeDrawing.pid !== undefined && e.pointerId !== activeDrawing.pid) return;
+    if (!PointerGesture.matchesPointer(activeDrawing, e)) return;
     const releasedDrawingButton = e.button === activeDrawing.button;
     const drawingButtonStillPressed = typeof e.buttons === 'number' && (e.buttons & activeDrawing.buttonMask) !== 0;
     if (!releasedDrawingButton && drawingButtonStillPressed) return;
@@ -1301,7 +1302,7 @@ function cancelPanning() {
   return true;
 }
 
-window.addEventListener('blur', () => {
+canvasGestureListeners.listen(window, 'blur', () => {
   cancelSelectionLiftPending();
   cancelRectSelectionGesture();
   cancelPanning();
@@ -1309,7 +1310,7 @@ window.addEventListener('blur', () => {
   cancelMovingFloating();
 });
 
-document.addEventListener('visibilitychange', () => {
+canvasGestureListeners.listen(document, 'visibilitychange', () => {
   if (!document.hidden) return;
   cancelSelectionLiftPending();
   cancelRectSelectionGesture();
@@ -1318,21 +1319,21 @@ document.addEventListener('visibilitychange', () => {
   cancelMovingFloating();
 });
 
-document.addEventListener('pointercancel', e => {
+canvasGestureListeners.listen(document, 'pointercancel', e => {
   if (selectionLiftPending) {
-    if (selectionLiftPending.pid !== undefined && e.pointerId !== selectionLiftPending.pid) return;
+    if (!PointerGesture.matchesPointer(selectionLiftPending, e)) return;
     cancelSelectionLiftPending(true);
   }
   if (pendingSelectionStart || selecting) cancelRectSelectionGesture(e.pointerId);
   if (panning) {
-    if (panning.pid !== undefined && e.pointerId !== panning.pid) return;
+    if (!PointerGesture.matchesPointer(panning, e)) return;
     cancelPanning();
   }
   if (drawing) {
-    if (drawing.pid !== undefined && e.pointerId !== drawing.pid) return;
+    if (!PointerGesture.matchesPointer(drawing, e)) return;
     cancelDrawingOperation(drawing);
   }
-  if (movingFloating && (movingFloating.pid === undefined || movingFloating.pid === e.pointerId)) cancelMovingFloating();
+  if (movingFloating && PointerGesture.matchesPointer(movingFloating, e)) cancelMovingFloating();
 
 }, true);
 viewCanvas.addEventListener('pointermove', e => {
@@ -1347,10 +1348,10 @@ viewCanvas.addEventListener('pointermove', e => {
   updateCursor(e);
 });
 
-viewCanvas.addEventListener('lostpointercapture', e => {
-  if (movingFloating?.pid === e.pointerId) cancelMovingFloating();
-  if (selectionLiftPending?.pid === e.pointerId && !selectionLiftPending.released) cancelSelectionLiftPending();
-  if (drawing?.pid === e.pointerId && !drawing.endRequested) cancelDrawingOperation(drawing);
+canvasGestureListeners.listen(viewCanvas, 'lostpointercapture', e => {
+  if (movingFloating && PointerGesture.matchesPointer(movingFloating, e)) cancelMovingFloating();
+  if (selectionLiftPending && PointerGesture.matchesPointer(selectionLiftPending, e) && !selectionLiftPending.released) cancelSelectionLiftPending();
+  if (drawing && PointerGesture.matchesPointer(drawing, e) && !drawing.endRequested) cancelDrawingOperation(drawing);
   cancelRectSelectionGesture(e.pointerId);
 });
 

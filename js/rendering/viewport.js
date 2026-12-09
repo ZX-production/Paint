@@ -218,17 +218,17 @@ function drag(e, onMove, onEnd, onCancel, cursor = null, options = null) {
   let started = !deferredStart;
   const pid = e.pointerId;
   const pointerButton = Number.isInteger(e.button) && e.button >= 0 ? e.button : 0;
-  const pointerButtonMask = pointerButton === 0 ? 1 : pointerButton === 1 ? 4 : pointerButton === 2 ? 2 : pointerButton === 3 ? 8 : pointerButton === 4 ? 16 : 0;
-  const tracksMouseButton = pointerButtonMask !== 0;
+  const pointerGesture = {
+    pointerId: pid,
+    button: pointerButton,
+    buttonMask: PointerGesture.buttonMask(pointerButton),
+  };
+  const tracksMouseButton = pointerGesture.buttonMask !== 0;
   let finished = false;
-  const samePid = ev => pid === undefined || ev.pointerId === undefined || ev.pointerId === pid;
+  const samePid = ev => PointerGesture.matchesPointer(pointerGesture, ev, true);
+  const listenerScope = PointerGesture.createEventListenerScope();
   const cleanup = () => {
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
-    window.removeEventListener('pointercancel', cancel);
-    if (tracksMouseButton) window.removeEventListener('mouseup', mouseUp, true);
-    window.removeEventListener('blur', lostFocus);
-    document.removeEventListener('visibilitychange', visibilityChanged);
+    listenerScope.dispose();
     if (activePointerDragCancel === cancel) {
       activePointerDragCancel = null;
       activePointerDragCursor = null;
@@ -256,8 +256,7 @@ function drag(e, onMove, onEnd, onCancel, cursor = null, options = null) {
   };
   const move = ev => {
     if (finished || !samePid(ev)) return;
-    if (tracksMouseButton && typeof ev.buttons === 'number' &&
-        (ev.buttons & pointerButtonMask) === 0) {
+    if (tracksMouseButton && PointerGesture.isButtonMaskReleased(pointerGesture, ev)) {
       finish(ev);
       return;
     }
@@ -292,8 +291,7 @@ function drag(e, onMove, onEnd, onCancel, cursor = null, options = null) {
   };
   const up = ev => {
     if (finished || !samePid(ev)) return;
-    if (tracksMouseButton && ev.button !== pointerButton &&
-        (typeof ev.buttons !== 'number' || (ev.buttons & pointerButtonMask) !== 0)) return;
+    if (tracksMouseButton && !PointerGesture.isButtonReleased(pointerGesture, ev)) return;
     finish(ev);
   };
   const mouseUp = ev => {
@@ -312,12 +310,14 @@ function drag(e, onMove, onEnd, onCancel, cursor = null, options = null) {
   };
   const lostFocus = () => cancel();
   const visibilityChanged = () => { if (document.hidden) cancel(); };
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
-  window.addEventListener('pointercancel', cancel);
-  if (tracksMouseButton) window.addEventListener('mouseup', mouseUp, true);
-  window.addEventListener('blur', lostFocus);
-  document.addEventListener('visibilitychange', visibilityChanged);
+  PointerGesture.listenPointerGestureLifecycle(listenerScope, { window, document }, {
+    move,
+    up,
+    cancel,
+    mouseUp: tracksMouseButton ? mouseUp : undefined,
+    blur: lostFocus,
+    visibilityChange: visibilityChanged,
+  }, { mouseUpCapture: true });
   activePointerDragCancel = cancel;
   activePointerDragCursor = cursor;
   if (cursor) viewCanvas.style.cursor = cursor;

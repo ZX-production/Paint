@@ -239,10 +239,10 @@ function startSensDrag(e) {
     const fraction = sliderRect.width > 0 ? clamp((clientX - sliderRect.left) / sliderRect.width, 0, 1) : 0;
     return Math.round(fraction * 255);
   };
-  const pointerId = e.pointerId;
   const pointerGesture = {
+    pointerId: e.pointerId,
     button: e.button,
-    buttonMask: selectionPointerButtonMask(e.button),
+    buttonMask: PointerGesture.buttonMask(e.button, 1),
   };
   const sensitivityAtPointer = toleranceAt;
   let requestedSensitivity = originalCheckpoint.sensitivity;
@@ -254,15 +254,9 @@ function startSensDrag(e) {
   let finished = false;
   let lastPointerClientX = Number.isFinite(e.clientX) ? e.clientX : null;
   sensitivityDragActive = true;
+  const listenerScope = PointerGesture.createEventListenerScope();
 
-  const cleanupListeners = () => {
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('mouseup', onMouseUp);
-    window.removeEventListener('pointercancel', onCancel);
-    window.removeEventListener('blur', onBlur);
-    document.removeEventListener('visibilitychange', onVisibilityChange);
-  };
+  const cleanupListeners = () => listenerScope.dispose();
 
   const restoreInitialState = () => restoreSensitivityCheckpoint(originalCheckpoint);
 
@@ -343,8 +337,8 @@ function startSensDrag(e) {
   };
 
   const move = event => {
-    if (event.pointerId !== pointerId || ended || finished) return;
-    if (typeof event.buttons === 'number' && (event.buttons & pointerGesture.buttonMask) === 0) {
+    if (!PointerGesture.matchesPointer(pointerGesture, event) || ended || finished) return;
+    if (PointerGesture.isButtonMaskReleased(pointerGesture, event)) {
       completeGesture(event);
       return;
     }
@@ -353,8 +347,8 @@ function startSensDrag(e) {
   };
 
   const onUp = event => {
-    if (event.pointerId !== pointerId || ended || finished ||
-        !isSelectionPointerButtonReleased(pointerGesture, event)) return;
+    if (ended || finished || !PointerGesture.matchesPointer(pointerGesture, event) ||
+        !PointerGesture.isButtonReleased(pointerGesture, event)) return;
     completeGesture(event);
   };
 
@@ -376,7 +370,7 @@ function startSensDrag(e) {
   };
 
   const onCancel = event => {
-    if (event.pointerId !== pointerId) return;
+    if (!PointerGesture.matchesPointer(pointerGesture, event)) return;
     cancelGesture();
   };
 
@@ -387,11 +381,13 @@ function startSensDrag(e) {
 
   requestedSensitivity = sensitivityAtPointer(e.clientX);
   void pump();
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('mouseup', onMouseUp);
-  window.addEventListener('pointercancel', onCancel);
-  window.addEventListener('blur', onBlur);
-  document.addEventListener('visibilitychange', onVisibilityChange);
+  PointerGesture.listenPointerGestureLifecycle(listenerScope, { window, document }, {
+    move,
+    up: onUp,
+    mouseUp: onMouseUp,
+    cancel: onCancel,
+    blur: onBlur,
+    visibilityChange: onVisibilityChange,
+  }, { mouseUpBeforePointerCancel: true });
 }
 

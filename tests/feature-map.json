@@ -7,7 +7,8 @@
       "purpose": "Создание мазков, очередь ввода, альфа-канал, отмена и корректная фиксация штриха.",
       "unit": [
         "tests/unit/pixel-core.test.js",
-        "tests/unit/history.test.js"
+        "tests/unit/history.test.js",
+        "tests/unit/pointer-gesture.test.js"
       ],
       "integration": [
         "tests/integration/browser.test.js"
@@ -590,7 +591,8 @@
       "title": "Холст, масштабирование и композиция",
       "purpose": "Отрисовка документа, масштабирование, композиция viewport, отображение сетки и привязка операций к её линиям.",
       "unit": [
-        "tests/unit/pixel-core.test.js"
+        "tests/unit/pixel-core.test.js",
+        "tests/unit/pointer-gesture.test.js"
       ],
       "integration": [
         "tests/integration/canvas-compat.test.js",

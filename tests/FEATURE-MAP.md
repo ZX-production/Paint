@@ -2,13 +2,13 @@
 
 Краткая карта связывает продуктовые области с тестовыми модулями. Полный перечень сценариев и точные связи хранятся в [машинно-читаемом манифесте](feature-map.json).
 
-**Областей:** 18. **Браузерных сценариев:** 207. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 25.
+**Областей:** 18. **Браузерных сценариев:** 207. **Модулей браузерных сценариев:** 10. **Файлов тестов:** 26.
 
 ## Рисование кистью и обработка штрихов
 
 Создание мазков, очередь ввода, альфа-канал, отмена и корректная фиксация штриха.
 
-- **Модульные тесты:** `tests/unit/pixel-core.test.js`, `tests/unit/history.test.js`
+- **Модульные тесты:** `tests/unit/pixel-core.test.js`, `tests/unit/history.test.js`, `tests/unit/pointer-gesture.test.js`
 - **Интеграционные тесты:** `tests/integration/browser.test.js`
 - **Браузерные тесты:** 7 сценариев; `tests/integration/browser/editing-tools.cases.js`, `tests/integration/browser/real-input.cases.js`
 
@@ -72,7 +72,7 @@ Flood fill, выбор связных областей, отмена длите�
 
 Отрисовка документа, масштабирование, композиция viewport, отображение сетки и привязка операций к её линиям.
 
-- **Модульные тесты:** `tests/unit/pixel-core.test.js`
+- **Модульные тесты:** `tests/unit/pixel-core.test.js`, `tests/unit/pointer-gesture.test.js`
 - **Интеграционные тесты:** `tests/integration/canvas-compat.test.js`, `tests/integration/browser.test.js`
 - **Браузерные тесты:** 23 сценария; `tests/integration/browser/editing-tools.cases.js`, `tests/integration/browser/interface-rendering.cases.js`, `tests/integration/browser/sparse-rendering.cases.js`
 

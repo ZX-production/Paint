@@ -225,7 +225,7 @@ function drag(e, onMove, onEnd, onCancel, cursor = null, options = null) {
   };
   const tracksMouseButton = pointerGesture.buttonMask !== 0;
   let finished = false;
-  const samePid = ev => PointerGesture.matchesPointer(pointerGesture, ev, true);
+  const samePid = ev => PointerGesture.matchesPointer(pointerGesture, ev, { allowMissingPointerId: true });
   const listenerScope = PointerGesture.createEventListenerScope();
   const cleanup = () => {
     listenerScope.dispose();

@@ -32,9 +32,15 @@ test('pointer matching keeps strict identity by default and supports missing met
   assert.equal(PointerGesture.matchesPointer(gesture, { pointerId: 17 }), true);
   assert.equal(PointerGesture.matchesPointer(gesture, { pointerId: 18 }), false);
   assert.equal(PointerGesture.matchesPointer(gesture, {}), false);
-  assert.equal(PointerGesture.matchesPointer(gesture, {}, true), true);
+  assert.equal(PointerGesture.matchesPointer(gesture, {}, { allowMissingPointerId: true }), true);
   assert.equal(PointerGesture.matchesPointer({ pid: 3 }, { pointerId: 3 }), true);
   assert.equal(PointerGesture.matchesPointer({}, { pointerId: 99 }), true);
+  assert.equal(PointerGesture.matchesPointer(
+    { pointerId: undefined }, { pointerId: 99 }, { requirePointerId: true },
+  ), false);
+  assert.equal(PointerGesture.matchesPointer(
+    { pointerId: undefined }, {}, { requirePointerId: true },
+  ), true);
 });
 
 test('button release recognizes the initiating button and loss of its held-button mask', () => {

@@ -724,7 +724,7 @@ function cancelRectSelectionGesture(pointerId = null) {
 
 function releaseSelectionLiftPending(pending, event) {
   if (!pending || pending.released || selectionLiftPending !== pending) return false;
-  if (!PointerGesture.matchesPointer(pending, event, true)) return false;
+  if (!PointerGesture.matchesPointer(pending, event, { allowMissingPointerId: true })) return false;
   if (event.type === 'mouseup') {
     if (event.button !== pending.button) return false;
   } else if (!isSelectionPointerButtonReleased(pending, event)) {
@@ -784,7 +784,7 @@ function updateMovingFloatingPosition(event) {
 function finishMovingFloating(event = null) {
   if (!movingFloating) return false;
   const activeMove = movingFloating;
-  if (event && !PointerGesture.matchesPointer(activeMove, event, true)) return false;
+  if (event && !PointerGesture.matchesPointer(activeMove, event, { allowMissingPointerId: true })) return false;
   if (event) {
     if (event.type === 'mouseup') {
       if (event.button !== activeMove.button) return false;

@@ -15,12 +15,12 @@
       : fallback;
   }
 
-  function matchesPointer(gesture, event, allowMissingPointerId = false) {
+  function matchesPointer(gesture, event, options = {}) {
     if (!gesture || !event) return false;
     const pointerId = gesture.pointerId ?? gesture.pid;
-    if (pointerId === undefined) return true;
+    if (pointerId === undefined) return options.requirePointerId !== true || event.pointerId === undefined;
     return event.pointerId === pointerId ||
-      (allowMissingPointerId && event.pointerId === undefined);
+      (options.allowMissingPointerId === true && event.pointerId === undefined);
   }
 
   function isButtonMaskReleased(gesture, event) {

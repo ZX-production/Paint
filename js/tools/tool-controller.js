@@ -337,7 +337,7 @@ function startSensDrag(e) {
   };
 
   const move = event => {
-    if (!PointerGesture.matchesPointer(pointerGesture, event) || ended || finished) return;
+    if (!PointerGesture.matchesPointer(pointerGesture, event, { requirePointerId: true }) || ended || finished) return;
     if (PointerGesture.isButtonMaskReleased(pointerGesture, event)) {
       completeGesture(event);
       return;
@@ -347,7 +347,7 @@ function startSensDrag(e) {
   };
 
   const onUp = event => {
-    if (ended || finished || !PointerGesture.matchesPointer(pointerGesture, event) ||
+    if (ended || finished || !PointerGesture.matchesPointer(pointerGesture, event, { requirePointerId: true }) ||
         !PointerGesture.isButtonReleased(pointerGesture, event)) return;
     completeGesture(event);
   };
@@ -370,7 +370,7 @@ function startSensDrag(e) {
   };
 
   const onCancel = event => {
-    if (!PointerGesture.matchesPointer(pointerGesture, event)) return;
+    if (!PointerGesture.matchesPointer(pointerGesture, event, { requirePointerId: true })) return;
     cancelGesture();
   };
 

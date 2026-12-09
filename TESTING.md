@@ -79,3 +79,7 @@ The check verifies test-file references, browser-case modules, scenario names, a
 [Paint CI](.github/workflows/rectangle-tests.yml) runs static/unit checks on Linux and Windows with Node 22, 24, and 26. The required gate also includes the full Chromium integration/browser suite and V8 coverage on Linux/Node 26, Chrome Stable interaction smoke, and a real Chromium `file://` smoke test on Windows/Node 26. Chrome's actual version is recorded in each browser job.
 
 Actions are pinned to full commit SHAs. Dependabot checks for action updates weekly.
+
+## Resource policy
+
+Resource bounds are registered in [RESOURCE-CONSTRAINT-INVENTORY.md](RESOURCE-CONSTRAINT-INVENTORY.md) and [tests/resource-constraint-policy.json](tests/resource-constraint-policy.json); [tests/unit/resource-constraint-audit.test.js](tests/unit/resource-constraint-audit.test.js) guards the register against unreviewed changes.

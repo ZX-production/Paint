@@ -256,8 +256,8 @@ function handleTFHandleKeydown(tf, name, event) {
   event.preventDefault();
   event.stopPropagation();
   const step = isGridSnapActive()
-    ? state.gridSize * (event.ctrlKey || event.metaKey ? 10 : 1)
-    : event.ctrlKey || event.metaKey ? 10 : 1;
+    ? state.gridSize * (event.ctrlKey ? 10 : 1)
+    : event.ctrlKey ? 10 : 1;
   const direction = {
     ArrowUp: [0, -1],
     ArrowRight: [1, 0],
@@ -295,7 +295,7 @@ function createTFHandles(tf) {
     el.setAttribute('role', 'button');
     el.setAttribute('aria-label', TF_HANDLE_LABELS[name]);
     el.setAttribute('aria-description', TF_HANDLE_KEYBOARD_HELP);
-    el.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowRight ArrowDown ArrowLeft Shift+ArrowUp Shift+ArrowRight Shift+ArrowDown Shift+ArrowLeft Alt+ArrowUp Alt+ArrowRight Alt+ArrowDown Alt+ArrowLeft Shift+Alt+ArrowUp Shift+Alt+ArrowRight Shift+Alt+ArrowDown Shift+Alt+ArrowLeft Control+ArrowUp Control+ArrowRight Control+ArrowDown Control+ArrowLeft Control+Shift+ArrowUp Control+Shift+ArrowRight Control+Shift+ArrowDown Control+Shift+ArrowLeft Meta+ArrowUp Meta+ArrowRight Meta+ArrowDown Meta+ArrowLeft Meta+Shift+ArrowUp Meta+Shift+ArrowRight Meta+Shift+ArrowDown Meta+Shift+ArrowLeft Enter Space');
+    el.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowRight ArrowDown ArrowLeft Shift+ArrowUp Shift+ArrowRight Shift+ArrowDown Shift+ArrowLeft Alt+ArrowUp Alt+ArrowRight Alt+ArrowDown Alt+ArrowLeft Shift+Alt+ArrowUp Shift+Alt+ArrowRight Shift+Alt+ArrowDown Shift+Alt+ArrowLeft Control+ArrowUp Control+ArrowRight Control+ArrowDown Control+ArrowLeft Control+Shift+ArrowUp Control+Shift+ArrowRight Control+Shift+ArrowDown Control+Shift+ArrowLeft Enter Space');
     el.title = `${TF_HANDLE_LABELS[name]}. ${TF_HANDLE_KEYBOARD_HELP}`;
     el.style.cursor = name === 'nw' || name === 'se' ? 'nwse-resize'
                     : name === 'ne' || name === 'sw' ? 'nesw-resize'

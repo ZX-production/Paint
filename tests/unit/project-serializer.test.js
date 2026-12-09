@@ -578,7 +578,7 @@ test('PNG chunk framing and CRC are byte-identical in synchronous and cooperativ
   );
   assert.notEqual(instrumented, block[0], 'The test hook must attach to the intended encoder closure.');
   const sandbox = vm.createContext({ DataView, TextEncoder, Uint8Array, Uint32Array });
-  vm.runInContext(instrumented + '\\nglobalThis.pngChunkTestHooks = PngStreamExport.testHooks;', sandbox);
+  vm.runInContext(instrumented + String.fromCharCode(10) + 'globalThis.pngChunkTestHooks = PngStreamExport.testHooks;', sandbox);
   const codec = sandbox.pngChunkTestHooks;
 
   function referenceCrc32(bytes) {

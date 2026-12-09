@@ -25,6 +25,117 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  windows-11-x64-native:
+    name: Windows 11 x64 / current Stable Blink (native)
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAINT_NATIVE_WINDOWS_11_X64 == 'true'
+    runs-on: [self-hosted, windows, x64, paint-windows-11]
+    timeout-minutes: 180
+    env:
+      PAINT_TEST_ORDER: shuffle
+      PAINT_TEST_SEED: ci-\${{ github.sha }}-\${{ github.run_id }}-\${{ github.run_attempt }}-native-x64
+      PAINT_TEST_SHARD_CONCURRENCY: '1'
+      PAINT_TEST_SHARD_TIMEOUT_MS: '720000'
+      PAINT_TEST_REQUIRE_FILE_PROTOCOL: '1'
+      PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS: '720000'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+          package-manager-cache: false
+
+      - name: Verify native Windows 11 x64 runner
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          if ($os.Caption -notmatch 'Windows 11' -or [Environment]::OSVersion.Version.Build -lt 22000) {
+            throw "Paint native CI requires Windows 11. Detected: $($os.Caption), build $([Environment]::OSVersion.Version.Build)."
+          }
+          if ('\${{ runner.arch }}' -ne 'X64' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -or $os.OSArchitecture -notmatch '64') {
+            throw "Paint native CI requires a native x64 process and OS. runner.arch=\${{ runner.arch }}, process=$env:PROCESSOR_ARCHITECTURE, OS=$($os.OSArchitecture)."
+          }
+          Write-Host "Verified native \${{ runner.os }} / \${{ runner.arch }}: $($os.Caption), build $([Environment]::OSVersion.Version.Build), $($os.OSArchitecture)"
+          node --version
+
+      - name: Download the latest Stable Windows x64 Chrome and ChromeDriver
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod 'https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json'
+          $stable = $release.channels.Stable
+          $chromeAsset = $stable.downloads.chrome | Where-Object { $_.platform -eq 'win64' } | Select-Object -First 1
+          $driverAsset = $stable.downloads.chromedriver | Where-Object { $_.platform -eq 'win64' } | Select-Object -First 1
+          if (-not $chromeAsset -or -not $driverAsset) {
+            throw "Stable Chrome $($stable.version) does not publish both Windows x64 browser and driver assets."
+          }
+
+          $chromeArchive = Join-Path $env:RUNNER_TEMP 'paint-native-chrome-win64.zip'
+          $driverArchive = Join-Path $env:RUNNER_TEMP 'paint-native-chromedriver-win64.zip'
+          $chromeDirectory = Join-Path $env:RUNNER_TEMP 'paint-native-chrome'
+          $driverDirectory = Join-Path $env:RUNNER_TEMP 'paint-native-chromedriver'
+          Invoke-WebRequest -Uri $chromeAsset.url -OutFile $chromeArchive
+          Invoke-WebRequest -Uri $driverAsset.url -OutFile $driverArchive
+          Expand-Archive -Path $chromeArchive -DestinationPath $chromeDirectory -Force
+          Expand-Archive -Path $driverArchive -DestinationPath $driverDirectory -Force
+
+          $chromePath = Join-Path $chromeDirectory 'chrome-win64\chrome.exe'
+          $driverPath = Join-Path $driverDirectory 'chromedriver-win64\chromedriver.exe'
+          if (-not (Test-Path $chromePath) -or -not (Test-Path $driverPath)) {
+            throw 'The downloaded Chrome for Testing archives did not contain the expected Windows x64 executables.'
+          }
+
+          "CHROMIUM_BIN=$chromePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CHROME_BIN=$chromePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CHROMEDRIVER_BIN=$driverPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Resolved Stable Chrome $($stable.version) on native Windows 11 x64."
+
+      - name: Verify the installed Stable browser and driver
+        shell: pwsh
+        run: |
+          & "$env:CHROME_BIN" --version
+          if (-not $?) { throw 'Unable to start the installed Stable Chrome binary.' }
+          & "$env:CHROMEDRIVER_BIN" --version
+          if (-not $?) { throw 'Unable to start the matching ChromeDriver binary.' }
+
+      - name: Install the pinned Selenium test dependency
+        run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+
+      - name: Run syntax, static analysis and feature-map checks
+        run: npm run test:checks
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Run Canvas, file protocol, OPFS and resource integration tests
+        run: npm run test:integration
+
+      - name: Run all Chromium browser scenarios
+        run: npm run test:browser
+
+      - name: Run trusted desktop mouse and keyboard smoke scenarios
+        run: npm run test:blink-smoke
+
+      - name: Collect V8 statement coverage
+        run: npm run test:coverage
+
+      - name: Check the reviewed coverage baseline
+        run: npm run test:coverage:check
+
+      - name: Capture Stage 1 performance and control-scenario results
+        run: npm run test:performance-baseline
+
+      - name: Upload native Windows 11 x64 diagnostics and coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paint-native-windows-11-x64-results
+          path: |
+            test-results/
+            tests/coverage-baseline.json
+          if-no-files-found: ignore
+          retention-days: 30
   windows-11-blink:
     name: Windows 11 / current Stable Blink
     runs-on: windows-11-arm

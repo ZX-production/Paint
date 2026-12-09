@@ -77,3 +77,29 @@ npm run test:performance-baseline
 ```
 
 The benchmark is descriptive, not gating. Its purpose is to make subsequent optimizations measurable and comparable without changing application behavior.
+
+## Stage 1 — parity-preserving core refactor
+
+**Implementation commit:** [bc8aeb4](https://github.com/ZX-production/Paint/commit/bc8aeb4a3e9a5ba8eea35c3b90610ddfc0ac2b37)
+
+The Stage 0 operation harness produced the following ARM64/emulated-x64 medians in [CI run #276](https://github.com/ZX-production/Paint/actions/runs/48346361830). These are the before-refactor reference values, not native x64 results:
+
+| Operation | Median |
+|---|---:|
+| Canvas initialization, 512 × 384 | 1.8 ms |
+| Viewport redraw, 512 × 384 | 2.3 ms |
+| 48-point brush stroke, 512 × 384 | 4.6 ms |
+| Rectangle drawing, 512 × 384 | 29.2 ms |
+| Flood fill, 512 × 384 | 1.1 ms |
+| Async text layout, ~30k characters | 63.4 ms |
+| PNG export, 512 × 384 | 219.4 ms |
+| Project serialization, 2048 × 2048 / 64 solid tiles | 2.9 ms |
+
+Stage 1 makes two parity-preserving structural changes:
+
+- `PixelCore.applyMask` and `PixelCore.applyMaskAsync` now share one pixel-span compositor. Their clipping, alpha blending, opaque-word fill/no-op behavior, and change reporting stay in one place; the asynchronous wrapper retains its chunking, cooperative yields, and cancellation checkpoints.
+- PNG sync/async chunk creation now shares the framing and CRC table/byte-update helpers. CRC is computed over the chunk type and payload without allocating a separate concatenated `type + data` buffer. The asynchronous path still yields every 8192 CRC bytes.
+
+Regression coverage now compares synchronous and cooperative mask output across source alpha 0/1/128/255, cropped document coordinates, a nonzero mask origin, and a deliberately unaligned RGBA view. PNG tests compare exact sync/async bytes, verify chunk length/type/data and an independent CRC implementation, cover sizes around the 8192-byte yield boundary, and assert that input payloads are not mutated.
+
+The resource-bound inventory has been re-audited against the implementation commit above. No logical canvas, layer-count, history-step, text-length, or project-size cap was added. The native Windows 11 x64 CI job is now defined but remains opt-in until a dedicated self-hosted Windows 11 x64 runner is registered and the repository variable is enabled. Its artifact name is `paint-native-windows-11-x64-results`.

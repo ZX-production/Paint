@@ -87,9 +87,17 @@ The check verifies test-file references, browser-case modules, scenario names, a
 
 Paint CI (.github/workflows/rectangle-tests.yml) has one target: Windows 11 and the latest Stable Blink/Chromium release. It verifies the runner OS build, resolves the Stable Chrome for Testing revision at run time, installs the matching browser driver, and runs all static, unit, integration, trusted-input, browser, performance-baseline, and coverage checks on that runner. Node 26 is the only CI runtime; other Node versions and operating systems are not part of the support contract.
 
-The GitHub-hosted Windows 11 runner is ARM64. The Chrome for Testing Windows x64 binary runs through Windows x64 emulation there; this avoids a separate operating-system matrix while exercising Blink on Windows 11. The application itself does not contain architecture-specific code.
+The default GitHub-hosted runner is Windows 11 ARM64; the Windows x64 Chrome for Testing binary runs there under x64 emulation. This validates the supported Blink application on Windows 11, but it is not a native x64 run.
+
+An additional `windows-11-x64-native` job runs the same syntax, unit, integration, browser, trusted-input, coverage, and performance suites on an actual Windows 11 x64 machine. It is intentionally opt-in and is skipped until the repository variable `PAINT_NATIVE_WINDOWS_11_X64` is set to `true` and a dedicated self-hosted runner is online with labels `self-hosted`, `windows`, `x64`, and `paint-windows-11`.
+
+To enable it, register a dedicated Windows 11 64-bit runner in **Settings → Actions → Runners**, add the custom label `paint-windows-11`, then add the repository Actions variable under **Settings → Secrets and variables → Actions → Variables**. The job verifies both the Windows 11 OS and native x64 process/OS architecture before running Chrome x64. It only runs against `main` on trusted non-PR events; do not make a persistent self-hosted runner available to pull-request or other untrusted workloads. Remove or set the variable to `false` to disable the job. See [GitHub's self-hosted runner guidance](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/use-in-a-workflow).
+
+The application does not contain architecture-specific code. The native runner closes the measurement gap, rather than adding another supported runtime.
 
 Actions are pinned to full commit SHAs. Dependabot checks for action updates weekly.
+
+The Stage 0 ARM64/emulation timing report is a reference only; use the optional native job's artifact for Windows 11 x64 comparisons. Match browser build, host architecture, viewport, and workload before comparing medians.
 
 ## Resource policy
 

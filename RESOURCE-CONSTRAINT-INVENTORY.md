@@ -1,7 +1,7 @@
 # Resource-constraint inventory
 
 **Repository:** ZX-production/Paint  
-**Audited application-source commit:** `4f6db9d2c0d37924f704d4757ef1b7cf596a8f9f`  
+**Audited application-source commit:** `bc8aeb4a3e9a5ba8eea35c3b90610ddfc0ac2b37`  
 **Audit date:** 2026-12-09  
 **Scope:** application JavaScript and HTML, document/layer/history storage, raster import, project I/O, rendering caches, and the resource-policy tests.
 
@@ -14,6 +14,8 @@ The commit identifies the application source revision audited; later documentati
 Accept a numeric bound only when it represents a data format, platform/API boundary, domain constraint, or temporary/rebuildable data budget with a safe fallback. Cache and scratch-buffer limits must change the implementation strategy, not discard user data.
 
 Do not add arbitrary upper bounds to logical canvas dimensions, zoom, brush size, outline thickness, font size, layer count, Undo/Redo action count, or user-authored text/project size. Device-memory estimates may guide streaming, allocation strategy, chunking, cache eviction, and warnings; they must not silently reject otherwise valid user data.
+
+The Stage 1 refactor in the audited source revision consolidates synchronous/cooperative mask compositing and synchronous/cooperative PNG chunk CRC handling. It preserves the same resource budgets and introduces no new user-data ceiling. Regression tests compare both paths across alpha, crop/origin, byte-alignment, chunk-size, and CRC boundaries.
 
 ## A. User-visible limits and input boundaries
 

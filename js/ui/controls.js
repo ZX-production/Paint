@@ -544,7 +544,7 @@ window.addEventListener('keydown', e => {
   // Project backup remains available when the document requires recovery.
   // PNG is disabled in that state, but the shortcut is still consumed so the
   // browser does not open its own Save Page dialog.
-  const ctrl = e.ctrlKey || e.metaKey;
+  const ctrl = e.ctrlKey;
   const code = e.code || '', ch = (e.key || '').toLowerCase();
   const hit = (c, k) => code === c || ch === k;
   if (ctrl && hit('KeyS', 's')) {
@@ -553,7 +553,7 @@ window.addEventListener('keydown', e => {
     else if (!documentRecoveryRequired) saveCanvas();
     else {
       const status = document.getElementById('saveStatus');
-      if (status) status.textContent = 'Сохранение PNG недоступно: документ требует восстановления. Используйте Ctrl/Cmd+Shift+S, чтобы сохранить проект.';
+      if (status) status.textContent = 'Сохранение PNG недоступно: документ требует восстановления. Используйте Ctrl+Shift+S, чтобы сохранить проект.';
     }
     return;
   }

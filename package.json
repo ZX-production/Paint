@@ -5,7 +5,7 @@
   "description": "Paint application test and Blink browser-integration tooling.",
   "type": "commonjs",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "scripts": {
     "test": "npm run test:checks && npm run test:unit && npm run test:integration && npm run test:browser",
@@ -23,7 +23,6 @@
     "test:coverage:baseline": "node tests/coverage-baseline.mjs --write",
     "test:coverage:baseline:print": "node tests/coverage-baseline.mjs --print",
     "test:coverage:check": "node tests/coverage-baseline.mjs --check",
-    "test:windows-browser": "node --test --test-concurrency=1 tests/integration/file-open.test.js",
     "test:blink-smoke": "node tests/blink-smoke.cjs"
   },
   "devDependencies": {

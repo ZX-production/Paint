@@ -5206,6 +5206,7 @@ module.exports = [
         const removed = surface.removeTile(1, 2);
         const removeInvalidated = surface._tileEntriesCache === null;
         const afterRemove = await collectProjectTileEntries(surface, signal);
+        const afterRemoveCached = surface._tileEntriesCache === afterRemove;
         const baseColorChanged = surface.setBaseColor([12, 34, 56, 255], false);
         const baseColorInvalidated = surface._tileEntriesCache === null;
         const afterBaseColor = await collectProjectTileEntries(surface, signal);
@@ -5217,7 +5218,7 @@ module.exports = [
           afterAddCount: afterAdd.length, afterAddCached,
           removeSucceeded: removed, removeInvalidatedCache: removeInvalidated,
           afterRemoveOrder: afterRemove.map(tile => tile.ty + ':' + tile.tx),
-          afterRemoveCached: surface._tileEntriesCache === afterRemove,
+          afterRemoveCached,
           baseColorChanged, baseColorInvalidated,
           afterBaseColorCount: afterBaseColor.length,
           afterBaseColorCached: surface._tileEntriesCache === afterBaseColor,

@@ -855,6 +855,10 @@
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "aborting a Blob-download sink releases queued chunks without creating a download"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "project tile ordering is cached between saves and invalidated by tile structure changes"
         }
       ]
     },

@@ -5185,4 +5185,52 @@ module.exports = [
       assert.equal(result.probeReadCount, 1);
     },
   },
+  {
+    freshPage: true,
+    name: 'project tile ordering is cached between saves and invalidated by tile structure changes',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const surface = createLayerSurface(1024, 1024);
+        const coordinates = [[2, 1], [0, 2], [1, 0], [0, 1], [2, 0], [1, 2]];
+        for (const [tx, ty] of coordinates) surface.setSolidTile(tx, ty, [40 + tx, 90 + ty, 150, 255], false);
+        const signal = new AbortController().signal;
+        const first = await collectProjectTileEntries(surface, signal);
+        const firstCache = surface._tileEntriesCache;
+        const repeatedProgress = [];
+        const repeated = await collectProjectTileEntries(surface, signal, update => repeatedProgress.push(update));
+        const firstOrder = first.map(tile => `${tile.ty}:${tile.tx}`);
+        const addTile = surface.setSolidTile(3, 3, [200, 30, 50, 255], false);
+        const addInvalidated = surface._tileEntriesCache === null;
+        const afterAdd = await collectProjectTileEntries(surface, signal);
+        const afterAddCached = surface._tileEntriesCache === afterAdd;
+        const removed = surface.removeTile(1, 2);
+        const removeInvalidated = surface._tileEntriesCache === null;
+        const afterRemove = await collectProjectTileEntries(surface, signal);
+        return {
+          firstOrder, firstCount: first.length, cacheWasStored: firstCache === first,
+          cacheWasFrozen: Object.isFrozen(first), repeatedCallReusedArray: repeated === first,
+          repeatedCallDidNotReportWork: repeatedProgress.length === 0,
+          addSucceeded: !!addTile, addInvalidatedCache: addInvalidated,
+          afterAddCount: afterAdd.length, afterAddCached,
+          removeSucceeded: removed, removeInvalidatedCache: removeInvalidated,
+          afterRemoveOrder: afterRemove.map(tile => `${tile.ty}:${tile.tx}`),
+          afterRemoveCached: surface._tileEntriesCache === afterRemove,
+        };
+      })()`);
+      assert.deepEqual(result.firstOrder, ['0:1', '0:2', '1:0', '1:2', '2:0', '2:1']);
+      assert.equal(result.firstCount, 6);
+      assert.equal(result.cacheWasStored, true);
+      assert.equal(result.cacheWasFrozen, true);
+      assert.equal(result.repeatedCallReusedArray, true);
+      assert.equal(result.repeatedCallDidNotReportWork, true);
+      assert.equal(result.addSucceeded, true);
+      assert.equal(result.addInvalidatedCache, true);
+      assert.equal(result.afterAddCount, 7);
+      assert.equal(result.afterAddCached, true);
+      assert.equal(result.removeSucceeded, true);
+      assert.equal(result.removeInvalidatedCache, true);
+      assert.deepEqual(result.afterRemoveOrder, ['0:1', '0:2', '1:0', '2:0', '2:1', '3:3']);
+      assert.equal(result.afterRemoveCached, true);
+    },
+  },
 ];

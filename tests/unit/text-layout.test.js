@@ -78,6 +78,12 @@ test('sync and cooperative text layout preserve identical wrapping across whites
   }
 });
 
+test('synchronous and cooperative wrapping drain the same generator-backed worker', () => {
+  const { sandbox } = loadTextModule();
+  assert.match(sandbox.wrapText.toString(), /drainTextLayoutWork\\(wrapTextLayoutWork/);
+  assert.match(sandbox.wrapTextAsync.toString(), /drainTextLayoutWorkAsync\\(wrapTextLayoutWork/);
+});
+
 test('grapheme boundaries use UTF-16 offsets and never split joined emoji or combining sequences', () => {
   const { sandbox } = loadTextModule();
   const clusters = ['👨‍👩‍👧‍👦', '🇳🇱', '👍🏽', 'e\u0301', '1️⃣'];

@@ -115,3 +115,22 @@ Stage 2 consolidates the synchronous and cooperative wrapping algorithms into on
 Regression tests compare sync and cooperative output for whitespace, NBSP/NNBSP, combining marks, flags, modifiers, joined emoji, CJK text and an 8,193-character unbroken token. They verify UTF-16 boundary reconstruction and that cancellation never publishes or caches a partial layout. The performance harness retains the ~30k ordinary-text case and adds a 12,000-grapheme unbroken-token case.
 
 No new document, text-length or cache ceiling was introduced. The existing cooperative slice budget, layout-cache limits and measurement-cache limits are unchanged. Stage 2 performance conclusions will use the completed CI report and remain qualified by the ARM64/emulated-x64 host; native x64 data still requires the dedicated runner described in [TESTING.md](../TESTING.md).
+
+## Stage 3 — project-save tile-order cache
+
+**Application source commit:** [e523d5e](https://github.com/ZX-production/Paint/commit/e523d5ee6c24078d699e24939fc6a5f6f88703c7)  
+**Regression tests and benchmark commit:** [4fcc838](https://github.com/ZX-production/Paint/commit/4fcc8380b6a3f912f1277331612b4e98238cb842)
+
+Project save already collected sparse layer tiles and performed a cooperative row-major merge sort. It did not retain the resulting frozen list in the existing `LayerSurface._tileEntriesCache`, so a later save of an unchanged layer repeated the collection and sort.
+
+Stage 3 now stores the sorted list in that existing derived cache only after verifying that the surface still owns the same tile map, the map size is unchanged, and every collected tile is still the exact object mapped by its key. The regular `LayerSurface` structural mutators invalidate this cache when a tile is created, removed, or the base-color representation clears tiles. Repeated project saves can reuse the same immutable row-major array instead of sorting unchanged tiles again. Non-`LayerSurface` inputs retain their original behavior. Serialized tile ordering, metadata, and file bytes are unchanged.
+
+Regression coverage checks deterministic row-major output, frozen cache storage, identity reuse on a repeated lookup, and invalidation/rebuild after both tile addition and removal. The performance harness measures first-time ordering and a warm cached lookup for 4,096 sparse solid tiles arranged in reverse row-major insertion order.
+
+### Stage 2 follow-up correction
+
+A post-implementation review found that a remaining legacy `async function wrapTextAsync` declaration appeared later in `js/tools/text.js` and shadowed the new generator-backed wrapper. As a result, the asynchronous editor path still used the older independent wrapping implementation even though the synchronous path used the shared worker. The Stage 3 source commit removes the duplicate legacy asynchronous functions. A dedicated unit guard now verifies that both wrappers drain `wrapTextLayoutWork`; existing Unicode parity, checkpoint, and cancellation tests exercise the runtime behavior.
+
+The first Stage 2 push run [#48355955385](https://github.com/ZX-production/Paint/actions/runs/48355955385) passed static checks, unit tests, and integration tests, and five of six browser shards passed. The remaining shard reported one 60 ms long task in the large-text preview responsiveness scenario, whose assertion threshold is 50 ms. The Stage 3 CI run re-executes that scenario after the asynchronous-worker correction; its outcome is recorded separately below when available.
+
+No new canvas, tile-count, text-length, project-size, or cache-size limit was introduced. The tile-order array is immutable derived metadata, and the existing structural invalidation rules are retained. The CI benchmark runs on hosted Windows 11 ARM64 with the Windows x64 Chrome binary under emulation; native Windows 11 x64 measurement still requires the dedicated self-hosted runner described in [TESTING.md](../TESTING.md).

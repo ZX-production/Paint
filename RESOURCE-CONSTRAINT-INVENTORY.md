@@ -1,7 +1,7 @@
 # Resource-constraint inventory
 
 **Repository:** ZX-production/Paint  
-**Audited application-source commit:** `14b81ae0167e4ba49f2b866d836de032a8b2d82c`  
+**Audited application-source commit:** `e523d5ee6c24078d699e24939fc6a5f6f88703c7`  
 **Audit date:** 2026-12-09  
 **Scope:** application JavaScript and HTML, document/layer/history storage, raster import, project I/O, rendering caches, and the resource-policy tests.
 
@@ -15,7 +15,7 @@ Accept a numeric bound only when it represents a data format, platform/API bound
 
 Do not add arbitrary upper bounds to logical canvas dimensions, zoom, brush size, outline thickness, font size, layer count, Undo/Redo action count, or user-authored text/project size. Device-memory estimates may guide streaming, allocation strategy, chunking, cache eviction, and warnings; they must not silently reject otherwise valid user data.
 
-The Stage 1 refactor in the audited source revision consolidates synchronous/cooperative mask compositing and synchronous/cooperative PNG chunk CRC handling. It preserves the same resource budgets and introduces no new user-data ceiling. Regression tests compare both paths across alpha, crop/origin, byte-alignment, chunk-size, and CRC boundaries.
+The audited source revision includes the Stage 1 shared mask compositor and PNG CRC helpers, the corrected shared synchronous/cooperative text-layout worker, and the Stage 3 reuse of row-major project-tile ordering. The project tile list is a derived cache invalidated by structural tile changes; it retains no additional pixel payload and does not change file contents. No resource budget or user-data ceiling was added.
 
 ## A. User-visible limits and input boundaries
 

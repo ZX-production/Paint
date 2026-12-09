@@ -162,12 +162,19 @@ function renderMarkdown(manifest, stats) {
   const formatFiles = files => files.length
     ? files.map(file => code + file + code).join(', ')
     : '—';
+  const scenarioWord = count => {
+    const lastTwo = count % 100;
+    const last = count % 10;
+    if (last === 1 && lastTwo !== 11) return 'сценарий';
+    if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return 'сценария';
+    return 'сценариев';
+  };
   const lines = [
     '# Карта покрытия функциональности Paint',
     '',
     'Краткая карта связывает продуктовые области с тестовыми модулями. Полный перечень сценариев и точные связи хранятся в [машинно-читаемом манифесте](feature-map.json).',
     '',
-    '**Областей:** ' + stats.featureCount + '. **Уникальных браузерных сценариев:** ' + stats.mappedScenarioCount + '. **Browser case-модулей:** ' + stats.browserCaseFileCount + '. **Файлов тестов:** ' + stats.testFileCount + '.',
+    '**Областей:** ' + stats.featureCount + '. **Браузерных сценариев:** ' + stats.mappedScenarioCount + '. **Модулей браузерных сценариев:** ' + stats.browserCaseFileCount + '. **Файлов тестов:** ' + stats.testFileCount + '.',
     '',
   ];
   for (const feature of manifest.features) {
@@ -177,9 +184,9 @@ function renderMarkdown(manifest, stats) {
       '',
       feature.purpose,
       '',
-      '- **Unit:** ' + formatFiles(feature.unit),
-      '- **Integration:** ' + formatFiles(feature.integration),
-      '- **Browser:** ' + feature.scenarios.length + ' сценариев; ' + formatFiles(browserFiles),
+      '- **Модульные тесты:** ' + formatFiles(feature.unit),
+      '- **Интеграционные тесты:** ' + formatFiles(feature.integration),
+      '- **Браузерные тесты:** ' + feature.scenarios.length + ' ' + scenarioWord(feature.scenarios.length) + '; ' + formatFiles(browserFiles),
       '',
     );
   }

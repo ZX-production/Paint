@@ -112,31 +112,45 @@ function updateTextFieldCaretAlignment(tf) {
   tf.el.style.paddingTop = `${centeredPadding}px`;
 }
 
-function longestFittingGraphemePrefix(ctx, graphemes, start, maxWidth) {
+function getTextGraphemeBoundaries(text) {
+  const boundaries = [];
+  for (const item of getTextGraphemeSegmenter().segment(text)) boundaries.push(item.index);
+  boundaries.push(text.length);
+  return boundaries;
+}
+
+function* longestFittingGraphemePrefixWork(ctx, text, boundaries, start, maxWidth) {
   let low = 1;
-  let high = graphemes.length - start;
+  let high = boundaries.length - 1 - start;
   let best = 0;
   while (low <= high) {
     const middle = (low + high) >>> 1;
-    const candidate = graphemes.slice(start, start + middle).join('');
+    const candidate = text.slice(boundaries[start], boundaries[start + middle]);
     if (measureTextWidth(ctx, candidate) <= maxWidth) {
       best = middle;
       low = middle + 1;
     } else {
       high = middle - 1;
     }
+    yield null;
   }
   if (best === 0) return 1;
-  while (best < graphemes.length - start) {
-    const candidate = graphemes.slice(start, start + best + 1).join('');
+  while (best < boundaries.length - 1 - start) {
+    const candidate = text.slice(boundaries[start], boundaries[start + best + 1]);
     if (measureTextWidth(ctx, candidate) > maxWidth) break;
     best++;
+    yield null;
   }
-  while (best > 1 && measureTextWidth(ctx, graphemes.slice(start, start + best).join('')) > maxWidth) best--;
+  while (best > 1) {
+    const candidate = text.slice(boundaries[start], boundaries[start + best]);
+    if (measureTextWidth(ctx, candidate) <= maxWidth) break;
+    best--;
+    yield null;
+  }
   return best;
 }
 
-function wrapText(ctx, text, maxWidth) {
+function* wrapTextLayoutWork(ctx, text, maxWidth) {
   const out = [];
   if (!text) return out;
   const width = Number.isFinite(maxWidth) && maxWidth > 0 ? maxWidth : 1;
@@ -149,11 +163,13 @@ function wrapText(ctx, text, maxWidth) {
     const candidate = current + word;
     if (measureTextWidth(ctx, candidate) <= width) {
       current = candidate;
+      yield null;
       continue;
     }
     if (/^[^\S\u00A0\u202F]+$/u.test(word)) {
       if (current) out.push(current);
       current = '';
+      yield null;
       continue;
     }
     if (current) {
@@ -162,23 +178,49 @@ function wrapText(ctx, text, maxWidth) {
     }
     if (measureTextWidth(ctx, word) <= width) {
       current = word;
+      yield null;
       continue;
     }
     // NBSP characters are part of this word segment, so normal wrapping
-    // cannot break at them. If the entire segment itself exceeds the field,
-    // retain the editor's existing emergency grapheme wrapping behavior.
-    const graphemes = splitTextGraphemes(word);
+    // cannot break at them. An oversized segment retains emergency
+    // grapheme wrapping without splitting a Unicode grapheme cluster.
+    const boundaries = getTextGraphemeBoundaries(word);
     let offset = 0;
-    while (offset < graphemes.length) {
-      const count = longestFittingGraphemePrefix(ctx, graphemes, offset, width);
-      const line = graphemes.slice(offset, offset + count).join('');
+    const graphemeCount = boundaries.length - 1;
+    while (offset < graphemeCount) {
+      const count = yield* longestFittingGraphemePrefixWork(ctx, word, boundaries, offset, width);
+      const line = word.slice(boundaries[offset], boundaries[offset + count]);
       offset += count;
-      if (offset < graphemes.length) out.push(line);
+      if (offset < graphemeCount) out.push(line);
       else current = line;
+      yield null;
     }
   }
   if (current) out.push(current);
   return out;
+}
+
+function drainTextLayoutWork(work) {
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+async function drainTextLayoutWorkAsync(work, checkpoint) {
+  let step = work.next();
+  while (!step.done) {
+    await checkpoint();
+    step = work.next();
+  }
+  return step.value;
+}
+
+function wrapText(ctx, text, maxWidth) {
+  return drainTextLayoutWork(wrapTextLayoutWork(ctx, text, maxWidth));
+}
+
+async function wrapTextAsync(ctx, text, maxWidth, checkpoint) {
+  return drainTextLayoutWorkAsync(wrapTextLayoutWork(ctx, text, maxWidth), checkpoint);
 }
 
 const TF_HANDLE_LABELS = {

@@ -388,7 +388,8 @@
       "title": "Текстовый инструмент",
       "purpose": "Создание и редактирование текстовых полей, перенос строк, сегментация Unicode, перемещение и растеризация.",
       "unit": [
-        "tests/unit/font-catalog.test.js"
+        "tests/unit/font-catalog.test.js",
+        "tests/unit/text-layout.test.js"
       ],
       "integration": [
         "tests/integration/browser.test.js"

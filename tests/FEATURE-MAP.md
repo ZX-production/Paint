@@ -98,7 +98,7 @@ Flood fill, выбор связных областей, отмена длите�
 
 - **Модульные тесты:** `tests/unit/project-serializer.test.js`, `tests/unit/project-writer.test.js`, `tests/unit/resource-limits.test.js`
 - **Интеграционные тесты:** `tests/integration/browser.test.js`, `tests/integration/opfs-exclusive.test.js`
-- **Браузерные тесты:** 24 сценария; `tests/integration/browser/project-io.cases.js`
+- **Браузерные тесты:** 24 сценария; `tests/integration/browser/interface-rendering.cases.js`, `tests/integration/browser/project-io.cases.js`
 
 ## Импорт изображений и PNG-экспорт
 

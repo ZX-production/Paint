@@ -392,7 +392,7 @@ function ensureLayerListEvents(list) {
     const row = event.target.closest('.layerItem');
     if (!row || !list.contains(row) || event.target !== row) return;
     const index = Number(row.dataset.layerIndex);
-    if (event.ctrlKey && !event.altKey && !event.metaKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    if (event.ctrlKey && !event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
       moveLayerByKeyboard(index, event.key === 'ArrowUp' ? index + 1 : index - 1);
     } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {

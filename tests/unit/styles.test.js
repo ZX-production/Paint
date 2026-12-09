@@ -10,6 +10,12 @@ const css = fs.readFileSync(path.join(projectRoot, 'styles.css'), 'utf8');
 const core = fs.readFileSync(path.join(projectRoot, 'js/core.js'), 'utf8');
 const html = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
 
+function cssRule(selector) {
+  const start = css.indexOf(`${selector}{`);
+  assert.notEqual(start, -1, `Missing CSS rule: ${selector}`);
+  return css.slice(start + selector.length + 1, css.indexOf('}', start));
+}
+
 function relativeLuminance(hex) {
   const value = hex.replace(/^#/, '').slice(0, 6);
   const channels = [0, 2, 4].map(offset => parseInt(value.slice(offset, offset + 2), 16) / 255);
@@ -35,7 +41,7 @@ test('all dynamic viewport CSS sizes are initialized by the shared viewport sizi
 test('document-load cancel hover preserves readable contrast for its white label', () => {
   assert.match(css, /#documentLoadCancel\s*\{[^}]*color:\s*var\(--fg\)/);
   const foreground = css.match(/--fg:\s*(#[\da-f]{6,8})/i)?.[1];
-  const background = css.match(/#documentLoadCancel:hover:not\(:disabled\)\s*\{\s*background:\s*(#[\da-f]{6})\s*\}/i)?.[1];
+  const background = css.match(/#saveProgressCancel:hover:not\(:disabled\),#documentLoadCancel:hover:not\(:disabled\)\s*\{\s*background:\s*(#[\da-f]{6})\s*\}/i)?.[1];
   assert.ok(foreground, 'The foreground color must be available from the root theme.');
   assert.ok(background, 'The enabled hover state must define an explicit background color.');
   const foregroundLuminance = relativeLuminance(foreground);
@@ -72,18 +78,39 @@ test('number controls use standard appearance without engine-specific spinner ov
   }
 });
 
-test('custom progress indicators retain Blink styling without Gecko-only rules', () => {
-  for (const id of ['saveProgressValue', 'documentLoadProgress']) {
-    const blinkBarStart = css.indexOf(`#${id}::-webkit-progress-bar{`);
-    const blinkValueStart = css.indexOf(`#${id}::-webkit-progress-value{`);
-    assert.notEqual(blinkBarStart, -1, `Missing Blink progress track for ${id}.`);
-    assert.notEqual(blinkValueStart, -1, `Missing Blink progress fill for ${id}.`);
-    const blinkValueRule = css.slice(blinkValueStart, css.indexOf('}', blinkValueStart));
-    assert.equal(blinkValueRule.includes('background:var(--hov)'), true);
-    assert.equal(css.includes(`#${id}::-moz-progress-bar{`), false, `Unexpected Gecko progress fill for ${id}.`);
-    assert.equal(css.includes(`@media(prefers-reduced-motion:reduce){#${id}::-webkit-progress-value{transition:none}}`), true);
-  }
+test('save and document-load progress panels share identical structure and Blink progress styling', () => {
+  assert.ok(css.includes('#saveProgressOverlay,#documentLoadOverlay{'));
+  assert.ok(css.includes('#saveProgressOverlay.open,#documentLoadOverlay.open{display:flex}'));
+  assert.ok(css.includes('#saveProgressPanel,#documentLoadPanel{'));
+  assert.ok(css.includes('#saveProgressMessage,#documentLoadMessage{'));
+  assert.ok(css.includes('#saveProgressValue,#documentLoadProgress{'));
+  assert.ok(css.includes('#saveProgressValue::-webkit-progress-bar,#documentLoadProgress::-webkit-progress-bar{'));
+  assert.ok(css.includes('#saveProgressValue::-webkit-progress-value,#documentLoadProgress::-webkit-progress-value{'));
+  assert.ok(css.includes('@media(prefers-reduced-motion:reduce){#saveProgressValue::-webkit-progress-value,#documentLoadProgress::-webkit-progress-value{transition:none}}'));
+
+  assert.equal(cssRule('#saveProgressOverlay').includes('z-index:2100'), true);
+  assert.equal(cssRule('#documentLoadOverlay').includes('z-index:2000'), true);
+  const fillSelector = '#saveProgressValue::-webkit-progress-value,#documentLoadProgress::-webkit-progress-value';
+  const fillStart = css.indexOf(`${fillSelector}{`);
+  assert.notEqual(fillStart, -1);
+  const fillRule = css.slice(fillStart + fillSelector.length + 1, css.indexOf('}', fillStart));
+  assert.match(fillRule, /background:var\(--hov\)/);
+  assert.match(fillRule, /transition:width \.12s linear/);
+  assert.equal(css.includes('#saveProgressValue{'), false);
+  assert.equal(css.includes('#documentLoadProgress{'), false);
+  assert.equal(css.includes('#saveProgressPanel{'), false);
+  assert.equal(css.includes('#documentLoadPanel{'), false);
   assert.equal(css.includes('::-moz-progress-bar'), false);
+
+  const saveCancel = cssRule('#saveProgressCancel');
+  const loadCancel = cssRule('#documentLoadCancel');
+  assert.match(saveCancel, /min-width:6rem/);
+  assert.match(saveCancel, /padding:\.55em 1\.1em/);
+  assert.match(loadCancel, /min-width:7rem/);
+  assert.match(loadCancel, /padding:\.55rem 1rem/);
+  assert.match(loadCancel, /border-radius:var\(--radius,6px\)/);
+  assert.ok(css.includes('#saveProgressCancel:disabled{cursor:progress}'));
+  assert.ok(css.includes('#documentLoadCancel:disabled{cursor:wait}'));
 });
 
 test('custom scrollbars use standardized properties supported by the Blink target', () => {

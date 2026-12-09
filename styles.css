@@ -97,30 +97,23 @@ input[type=number]{appearance:textfield}
 .sensitivitySlider{display:flex;align-items:center;justify-content:center;position:relative;min-width:var(--dvh-15,15dvh);cursor:ew-resize;user-select:none;font-variant-numeric:tabular-nums;font-weight:600}
 .sensitivitySlider:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
-#saveProgressOverlay{position:fixed;inset:0;z-index:2100;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.36);backdrop-filter:blur(4px);cursor:progress}
-#saveProgressOverlay.open{display:flex}
-#saveProgressPanel{display:flex;flex-direction:column;gap:var(--dvh-2,2dvh);width:min(28rem,calc(100vw - 2rem));padding:var(--dvh-2,2dvh);background:var(--panel);border:1px solid var(--line);box-shadow:0 1rem 3rem rgba(0,0,0,.35);color:var(--fg);font-size:var(--dvh-1-5,1.5dvh)}
-#saveProgressMessage{line-height:1.4;overflow-wrap:anywhere}
-#saveProgressValue{appearance:none;display:block;width:100%;height:var(--dvh-1,1dvh);min-height:5px;border:0;border-radius:999px;overflow:hidden;background:var(--line);accent-color:var(--fg)}
-/* Blink progress-fill styling keeps the loading indicators consistent with the desktop UI. */
-#saveProgressValue::-webkit-progress-bar{background:var(--line);border-radius:999px}
-#saveProgressValue::-webkit-progress-value{background:var(--hov);border-radius:999px;transition:width .12s linear}
+#saveProgressOverlay,#documentLoadOverlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.36);backdrop-filter:blur(4px);cursor:progress}
+#saveProgressOverlay{z-index:2100}
+#documentLoadOverlay{z-index:2000}
+#saveProgressOverlay.open,#documentLoadOverlay.open{display:flex}
+#saveProgressPanel,#documentLoadPanel{display:flex;flex-direction:column;gap:var(--dvh-2,2dvh);width:min(28rem,calc(100vw - 2rem));padding:var(--dvh-2,2dvh);background:var(--panel);border:1px solid var(--line);box-shadow:0 1rem 3rem rgba(0,0,0,.35);color:var(--fg);font-size:var(--dvh-1-5,1.5dvh)}
+#saveProgressMessage,#documentLoadMessage{line-height:1.4;overflow-wrap:anywhere}
+#saveProgressValue,#documentLoadProgress{appearance:none;display:block;width:100%;height:var(--dvh-1,1dvh);min-height:5px;border:0;border-radius:999px;overflow:hidden;background:var(--line);accent-color:var(--fg)}
+/* Blink progress-fill styling keeps both indicators consistent with the desktop UI. */
+#saveProgressValue::-webkit-progress-bar,#documentLoadProgress::-webkit-progress-bar{background:var(--line);border-radius:999px}
+#saveProgressValue::-webkit-progress-value,#documentLoadProgress::-webkit-progress-value{background:var(--hov);border-radius:999px;transition:width .12s linear}
 #saveProgressCancel{align-self:flex-end;min-width:6rem;padding:.55em 1.1em;border:1px solid var(--line);background:var(--line);color:var(--fg);font:inherit;cursor:pointer}
-#saveProgressCancel:hover:not(:disabled){background:#5F5F5F}
-#saveProgressCancel:disabled{opacity:.55;cursor:progress}
-@media(prefers-reduced-motion:reduce){#saveProgressValue::-webkit-progress-value{transition:none}}
-
-#documentLoadOverlay{position:fixed;inset:0;z-index:2000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.36);backdrop-filter:blur(4px);cursor:progress}
-#documentLoadOverlay.open{display:flex}
-#documentLoadPanel{display:flex;flex-direction:column;gap:var(--dvh-2,2dvh);width:min(28rem,calc(100vw - 2rem));padding:var(--dvh-2,2dvh);background:var(--panel);border:1px solid var(--line);box-shadow:0 1rem 3rem rgba(0,0,0,.35);color:var(--fg);font-size:var(--dvh-1-5,1.5dvh)}
-#documentLoadMessage{line-height:1.4;overflow-wrap:anywhere}
-#documentLoadProgress{appearance:none;display:block;width:100%;height:var(--dvh-1,1dvh);min-height:5px;border:0;border-radius:999px;overflow:hidden;background:var(--line);accent-color:var(--fg)}
-#documentLoadProgress::-webkit-progress-bar{background:var(--line);border-radius:999px}
-#documentLoadProgress::-webkit-progress-value{background:var(--hov);border-radius:999px;transition:width .12s linear}
 #documentLoadCancel{align-self:flex-end;min-width:7rem;padding:.55rem 1rem;border:1px solid var(--line);border-radius:var(--radius,6px);background:var(--panel);color:var(--fg);font:inherit;cursor:pointer}
-#documentLoadCancel:hover:not(:disabled){background:#5F5F5F}
-#documentLoadCancel:disabled{opacity:.55;cursor:wait}
-@media(prefers-reduced-motion:reduce){#documentLoadProgress::-webkit-progress-value{transition:none}}
+#saveProgressCancel:hover:not(:disabled),#documentLoadCancel:hover:not(:disabled){background:#5F5F5F}
+#saveProgressCancel:disabled,#documentLoadCancel:disabled{opacity:.55}
+#saveProgressCancel:disabled{cursor:progress}
+#documentLoadCancel:disabled{cursor:wait}
+@media(prefers-reduced-motion:reduce){#saveProgressValue::-webkit-progress-value,#documentLoadProgress::-webkit-progress-value{transition:none}}
 
 /* Save progress is visible without adding extra toolbar controls. */
 .btn.save-busy{position:relative;cursor:progress!important}

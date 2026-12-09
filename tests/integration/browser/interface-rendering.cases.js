@@ -3947,4 +3947,63 @@ module.exports = [
     },
   },
 
+  {
+    freshPage: true,
+    name: 'save and document-load progress panels share visual geometry while preserving their z-order and cancel behavior',
+    run: async browser => {
+      const result = await browser.evaluate(`() => {
+        const ids = {
+          saveOverlay: 'saveProgressOverlay',
+          loadOverlay: 'documentLoadOverlay',
+          savePanel: 'saveProgressPanel',
+          loadPanel: 'documentLoadPanel',
+          saveMessage: 'saveProgressMessage',
+          loadMessage: 'documentLoadMessage',
+          saveProgress: 'saveProgressValue',
+          loadProgress: 'documentLoadProgress',
+          saveCancel: 'saveProgressCancel',
+          loadCancel: 'documentLoadCancel',
+        };
+        const elements = Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, document.getElementById(id)]));
+        for (const key of Object.keys(elements)) if (!elements[key]) throw new Error('Missing progress element: ' + ids[key]);
+        elements.saveOverlay.classList.add('open');
+        elements.loadOverlay.classList.add('open');
+        elements.saveCancel.disabled = true;
+        elements.loadCancel.disabled = true;
+        const style = (element, pseudo = null) => getComputedStyle(element, pseudo);
+        const pick = (computed, properties) => Object.fromEntries(properties.map(property => [property, computed.getPropertyValue(property)]));
+        const overlayProperties = ['position', 'inset', 'display', 'align-items', 'justify-content', 'background-color', 'backdrop-filter', 'cursor'];
+        const panelProperties = ['display', 'flex-direction', 'gap', 'width', 'padding', 'background-color', 'border-top-width', 'border-top-style', 'border-top-color', 'box-shadow', 'color', 'font-size'];
+        const messageProperties = ['line-height', 'overflow-wrap'];
+        const progressProperties = ['appearance', 'display', 'width', 'height', 'min-height', 'border-top-width', 'border-top-style', 'border-radius', 'overflow', 'background-color', 'accent-color'];
+        const pseudoProperties = ['background-color', 'border-radius', 'transition-duration'];
+        const buttonProperties = ['min-width', 'padding', 'border-top-width', 'border-top-style', 'border-top-color', 'border-radius', 'background-color', 'color', 'cursor', 'opacity'];
+        return {
+          overlaysMatch: JSON.stringify(pick(style(elements.saveOverlay), overlayProperties)) === JSON.stringify(pick(style(elements.loadOverlay), overlayProperties)),
+          panelsMatch: JSON.stringify(pick(style(elements.savePanel), panelProperties)) === JSON.stringify(pick(style(elements.loadPanel), panelProperties)),
+          messagesMatch: JSON.stringify(pick(style(elements.saveMessage), messageProperties)) === JSON.stringify(pick(style(elements.loadMessage), messageProperties)),
+          progressMatch: JSON.stringify(pick(style(elements.saveProgress), progressProperties)) === JSON.stringify(pick(style(elements.loadProgress), progressProperties)),
+          progressBarsMatch: JSON.stringify(pick(style(elements.saveProgress, '::-webkit-progress-bar'), pseudoProperties)) === JSON.stringify(pick(style(elements.loadProgress, '::-webkit-progress-bar'), pseudoProperties)),
+          progressValuesMatch: JSON.stringify(pick(style(elements.saveProgress, '::-webkit-progress-value'), pseudoProperties)) === JSON.stringify(pick(style(elements.loadProgress, '::-webkit-progress-value'), pseudoProperties)),
+          openDisplays: [style(elements.saveOverlay).display, style(elements.loadOverlay).display],
+          zIndices: [style(elements.saveOverlay).zIndex, style(elements.loadOverlay).zIndex],
+          saveCancel: pick(style(elements.saveCancel), buttonProperties),
+          loadCancel: pick(style(elements.loadCancel), buttonProperties),
+        };
+      }`);
+      assert.equal(result.overlaysMatch, true);
+      assert.equal(result.panelsMatch, true);
+      assert.equal(result.messagesMatch, true);
+      assert.equal(result.progressMatch, true);
+      assert.equal(result.progressBarsMatch, true);
+      assert.equal(result.progressValuesMatch, true);
+      assert.deepEqual(result.openDisplays, ['flex', 'flex']);
+      assert.deepEqual(result.zIndices, ['2100', '2000']);
+      assert.equal(result.saveCancel['min-width'], '96px');
+      assert.equal(result.loadCancel['min-width'], '112px');
+      assert.equal(result.saveCancel.cursor, 'progress');
+      assert.equal(result.loadCancel.cursor, 'wait');
+      assert.notEqual(result.saveCancel['background-color'], result.loadCancel['background-color']);
+    },
+  },
 ];

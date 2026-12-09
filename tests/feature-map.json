@@ -859,6 +859,10 @@
         {
           "file": "tests/integration/browser/project-io.cases.js",
           "name": "project tile ordering is cached between saves and invalidated by tile structure changes"
+        },
+        {
+          "file": "tests/integration/browser/interface-rendering.cases.js",
+          "name": "save and document-load progress panels share visual geometry while preserving their z-order and cancel behavior"
         }
       ]
     },

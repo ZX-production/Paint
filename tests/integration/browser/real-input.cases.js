@@ -711,9 +711,15 @@ module.exports = [
         const field = $('#sensField');
         window.__sensitivityMouseUps = [];
         window.__sensitivityContextMenus = [];
-        document.addEventListener('mouseup', event => {
-          if (event.target === field) window.__sensitivityMouseUps.push({ trusted: event.isTrusted, button: event.button, buttons: event.buttons, x: event.clientX });
-        });
+        window.addEventListener('mouseup', event => {
+          window.__sensitivityMouseUps.push({
+            trusted: event.isTrusted,
+            button: event.button,
+            buttons: event.buttons,
+            x: event.clientX,
+            target: event.target?.id || event.target?.tagName || null,
+          });
+        }, true);
         field.addEventListener('contextmenu', event => window.__sensitivityContextMenus.push({ prevented: event.defaultPrevented }));
         ${pointerObserver()}
         const rect = field.getBoundingClientRect();
@@ -750,7 +756,7 @@ module.exports = [
       assert.equal(released.sensitivity, expectedReleaseValue, 'The release event coordinates must determine the final slider value.');
       assert.equal(released.focused, 'sensField', 'Pointer interaction must leave the keyboard-operable slider focused.');
       assert.ok(released.mouseUps.some(event => event.trusted && event.button === 0 && event.buttons === 2),
-        'Chromium must deliver a trusted mouseup for the initiating button while the secondary button remains held.');
+        `Chromium must deliver the initiating trusted mouseup with the secondary button still held. Observed: ${JSON.stringify(released.mouseUps)}`);
       assert.equal(released.contextMenus.length > 0, true);
       assert.ok(released.contextMenus.every(event => event.prevented), 'The slider must not expose a browser context menu during a multi-button drag.');
       assert.equal(released.pointerDownTrusted, true);

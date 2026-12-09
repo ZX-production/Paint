@@ -3978,6 +3978,7 @@ module.exports = [
         const progressProperties = ['appearance', 'display', 'width', 'height', 'min-height', 'border-top-width', 'border-top-style', 'border-radius', 'overflow', 'background-color', 'accent-color'];
         const pseudoProperties = ['background-color', 'border-radius', 'transition-duration'];
         const buttonProperties = ['min-width', 'padding', 'border-top-width', 'border-top-style', 'border-top-color', 'border-radius', 'background-color', 'color', 'cursor', 'opacity'];
+        const rootFontSizePx = parseFloat(getComputedStyle(document.documentElement).fontSize);
         return {
           overlaysMatch: JSON.stringify(pick(style(elements.saveOverlay), overlayProperties)) === JSON.stringify(pick(style(elements.loadOverlay), overlayProperties)),
           panelsMatch: JSON.stringify(pick(style(elements.savePanel), panelProperties)) === JSON.stringify(pick(style(elements.loadPanel), panelProperties)),
@@ -3987,6 +3988,7 @@ module.exports = [
           progressValuesMatch: JSON.stringify(pick(style(elements.saveProgress, '::-webkit-progress-value'), pseudoProperties)) === JSON.stringify(pick(style(elements.loadProgress, '::-webkit-progress-value'), pseudoProperties)),
           openDisplays: [style(elements.saveOverlay).display, style(elements.loadOverlay).display],
           zIndices: [style(elements.saveOverlay).zIndex, style(elements.loadOverlay).zIndex],
+          rootFontSizePx,
           saveCancel: pick(style(elements.saveCancel), buttonProperties),
           loadCancel: pick(style(elements.loadCancel), buttonProperties),
         };
@@ -3999,8 +4001,8 @@ module.exports = [
       assert.equal(result.progressValuesMatch, true);
       assert.deepEqual(result.openDisplays, ['flex', 'flex']);
       assert.deepEqual(result.zIndices, ['2100', '2000']);
-      assert.equal(result.saveCancel['min-width'], '96px');
-      assert.equal(result.loadCancel['min-width'], '112px');
+      assert.ok(Math.abs(parseFloat(result.saveCancel['min-width']) - result.rootFontSizePx * 6) < 0.2);
+      assert.ok(Math.abs(parseFloat(result.loadCancel['min-width']) - result.rootFontSizePx * 7) < 0.2);
       assert.equal(result.saveCancel.cursor, 'progress');
       assert.equal(result.loadCancel.cursor, 'wait');
       assert.notEqual(result.saveCancel['background-color'], result.loadCancel['background-color']);

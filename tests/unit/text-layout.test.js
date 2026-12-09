@@ -94,7 +94,6 @@ test('grapheme boundaries use UTF-16 offsets and never split joined emoji or com
   const reconstructed = boundaries.slice(0, -1).map((start, index) =>
     text.slice(start, boundaries[index + 1]));
   assert.deepEqual(reconstructed, clusters);
-  assert.deepEqual(Array.from(sandbox.splitTextGraphemes(text)), clusters);
 });
 
 test('cancelled cooperative text layout does not publish or cache a partial result', async () => {

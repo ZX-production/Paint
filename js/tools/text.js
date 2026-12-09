@@ -76,10 +76,6 @@ function getTextGraphemeSegmenter() {
   return textGraphemeSegmenter;
 }
 
-function splitTextGraphemes(text) {
-  return Array.from(getTextGraphemeSegmenter().segment(text), item => item.segment);
-}
-
 function getTextFieldText(tf) {
   if (!tf?.el) return '';
   const el = tf.el;

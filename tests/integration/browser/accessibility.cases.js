@@ -187,13 +187,13 @@ module.exports = [
       assert.match(result.tools.arrow.title, /Перемещение и трансформация.*маркеры.*ПКМ/i);
       assert.match(result.tools.select.title, /Прямоугольное выделение/i);
       assert.doesNotMatch(result.tools.select.title, /свободн/i);
-      assert.match(result.tools.select.title, /Ctrl\/Cmd\+ЛКМ.*добавить/i);
-      assert.match(result.tools.select.title, /Ctrl\/Cmd\+ПКМ.*инвертировать/i);
-      assert.match(result.tools.select.title, /перетаскивание маркера без Ctrl\/Cmd и Alt.*изменяет размер существующего выделения/i);
-      assert.match(result.tools.select.title, /Ctrl\/Cmd или Alt.*начинают соответствующее новое выделение/i);
+      assert.match(result.tools.select.title, /Ctrl\+ЛКМ.*добавить/i);
+      assert.match(result.tools.select.title, /Ctrl\+ПКМ.*инвертировать/i);
+      assert.match(result.tools.select.title, /перетаскивание маркера без Ctrl и Alt.*изменяет размер существующего выделения/i);
+      assert.match(result.tools.select.title, /Ctrl или Alt.*начинают соответствующее новое выделение/i);
       assert.match(result.tools.select.description, /Shift ограничивает форму квадратом.*перетаскивание маркера/i);
       assert.match(result.tools.wand.title, /активного слоя/i);
-      assert.match(result.tools.colors.title, /Ctrl\/Cmd\+ЛКМ\/ПКМ.*видимого изображения/i);
+      assert.match(result.tools.colors.title, /Ctrl\+ЛКМ\/ПКМ.*видимого изображения/i);
       assert.match(result.tools.stylus.title, /основной цвет.*вторичный/i);
       assert.match(result.tools.rectangle.title, /Прямоугольник/i);
       assert.match(result.tools.text.title, /Shift\+Enter.*новая строка/i);
@@ -202,14 +202,14 @@ module.exports = [
         assert.ok(item.label.trim());
         assert.equal(item.shortcuts, String({ arrow: 1, select: 2, wand: 3, colors: 4, stylus: 5, rectangle: 6, text: 7 }[name]));
       }
-      assert.match(result.saveTitle, /PNG.*Ctrl\/Cmd\+S/);
-      assert.match(result.saveProjectTitle, /проект.*Ctrl\/Cmd\+Shift\+S/i);
+      assert.match(result.saveTitle, /PNG.*Ctrl\+S/);
+      assert.match(result.saveProjectTitle, /проект.*Ctrl\+Shift\+S/i);
       assert.equal(result.undoLabel, 'Отменить последнее действие');
       assert.equal(result.undoShortcuts, 'Control+Z');
       assert.match(result.pasteTransformTitle, /Расширить холст.*не уменьшается/i);
       assert.match(result.pasteTransformLabel, /Расширить холст/i);
       assert.match(result.viewDescription, /Колесо мыши.*Средняя кнопка мыши/i);
-      assert.match(result.viewDescription, /Ctrl\/Cmd\+A.*Ctrl\/Cmd\+Shift\+X/i);
+      assert.match(result.viewDescription, /Ctrl\+A.*Ctrl\+Shift\+X/i);
     },
   },
   {
@@ -858,11 +858,11 @@ module.exports = [
         };
       })()`);
 
-      assert.match(result.wandTooltip, /Shift.*добавить.*Alt.*вычесть.*Ctrl\/Cmd.*пересечь/i);
+      assert.match(result.wandTooltip, /Shift.*добавить.*Alt.*вычесть.*Ctrl.*пересечь/i);
       assert.match(result.wandTooltip, /активного слоя/i);
       assert.match(result.wandDescription, /R, G, B и Alpha.*отдельно/i);
       assert.match(result.wandDescription, /полностью прозрачные пиксели/i);
-      assert.match(result.wandDescription, /Ctrl\/Cmd.*пересечь/i);
+      assert.match(result.wandDescription, /Ctrl.*пересечь/i);
       assert.match(result.wandTitle, /Стрелки.*изменение на 1.*PageUp\/PageDown.*Home\/End/i);
       assert.match(result.fillDescription, /R, G, B и Alpha.*отдельно/i);
       assert.doesNotMatch(result.fillDescription, /волшебная палочка/i);

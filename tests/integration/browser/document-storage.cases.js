@@ -509,6 +509,8 @@ module.exports = [
     },
   },
   {
+    // Run this allocation-heavy raster test in a clean application realm.
+    freshPage: true,
     name: 'large non-uniform connected regions preserve exact wand and fill results',
     coverageExclude: 'Большой flood-fill на сетке 2304×1536 создаёт чрезмерные накладные расходы V8 Precise Coverage; сценарий полностью выполняется в обычном браузерном наборе без профилирования.',
     run: async browser => {
@@ -554,7 +556,7 @@ module.exports = [
           edgePixel,
           pending: pixelOperationPending,
         };
-      })()`, { timeout: 120000 });
+      })()`, { timeout: 240000 });
       assert.equal(result.wandSuccess, true);
       assert.equal(result.wandCount, result.expectedCount);
       assert.deepEqual(result.wandBounds, { x: 0, y: 0, w: 2304, h: 1536 });

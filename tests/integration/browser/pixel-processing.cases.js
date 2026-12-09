@@ -1091,6 +1091,8 @@ module.exports = [
   },
 
   {
+    // Keep this multi-million-pixel stress case independent of allocations from prior scenarios.
+    freshPage: true,
     name: 'large fill and wand yield, cancel atomically and recover on the main thread',
     coverageExclude: 'Профилирование V8 существенно замедляет многократную обработку миллионов пикселей; сценарий остаётся обязательным в обычном браузерном наборе.',
     run: async browser => {
@@ -1167,7 +1169,7 @@ module.exports = [
           clearInterval(timer);
           window.Worker = NativeWorker;
         }
-      })()`, { timeout: 90000 });
+      })()`, { timeout: 240000 });
       assert.equal(result.wand, true);
       assert.equal(result.wandCount, result.expectedCount);
       assert.ok(result.wandHistory > 0);

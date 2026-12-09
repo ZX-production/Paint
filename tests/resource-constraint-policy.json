@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "auditedCommit": "b3cdf6cb5d97a637d64d54610450ec5f3b28b5be",
-  "auditedAt": "2026-12-08",
+  "auditedCommit": "4f6db9d2c0d37924f704d4757ef1b7cf596a8f9f",
+  "auditedAt": "2026-12-09",
   "resourceConstants": [
     {
       "path": "js/core.js",

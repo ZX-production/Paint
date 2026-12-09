@@ -2,11 +2,11 @@
 
 **Repository:** ZX-production/Paint  
 **Branch:** main  
-**Audited application revision:** 58e59178b680abee9af077c2bf29e9708137d2b4  
-**Audit date:** 2026-12-08  
+**Audited application revision:** 4f6db9d2c0d37924f704d4757ef1b7cf596a8f9f  
+**Audit date:** 2026-12-09  
 **Scope:** application JavaScript, HTML controls, document model, layer and history storage, raster import, project I/O, rendering caches, and automated tests.
 
-This inventory describes the application code at the audited revision above. The desktop browser and input contract is defined in BROWSER-SUPPORT.md. The machine-readable resource policy is in tests/resource-constraint-policy.json and is enforced by tests/unit/resource-constraint-audit.test.js. The revision is the code baseline immediately before this documentation-only update.
+This inventory describes the application code at the audited revision above. The desktop browser and input contract is defined in BROWSER-SUPPORT.md. The machine-readable resource policy is in tests/resource-constraint-policy.json and is enforced by tests/unit/resource-constraint-audit.test.js. The Stage 6 update synchronizes audit metadata and operational documentation; it does not change application runtime code.
 
 ## Supported product baseline
 
@@ -30,7 +30,7 @@ The core document model is sparse and tile-based. The current source does not sh
 
 The resource-limit work already implemented in phases 2–4 removed application-level raster and project import budgets, the palette multiplier ceiling, fixed JPEG/SVG prefix ceilings, the arbitrary font-family length check, and the 32-bit selection-outline index ceiling. The current save path streams directly to the native picker when available and uses a Blob-download fallback when it is not.
 
-The current checked-in statement-coverage baseline is 18,314 of 21,162 statements (86.5%) across 29 application modules, collected with Chromium/V8. CI checks syntax, static analysis, feature maps, unit/integration behavior, Chrome Stable/Blink interaction scenarios, Windows Chromium `file://` behavior, and Chromium/V8 statement coverage. Non-Blink engines are not release-validation targets.
+The checked-in Chromium/V8 statement-coverage ratchet baseline remains 18,314 of 21,162 statements (86.5%) across 29 application modules (generated 2026-12-07). This is the comparison baseline, not the most recent measured result. The latest successful post-Stage-5 CI run, for commit `4f6db9d2c0d37924f704d4757ef1b7cf596a8f9f`, measured 18,850 of 21,813 statements (86.4%) across 29 application modules. All 29 baseline modules were compared, with zero new and zero missing modules; the 0.1 percentage-point aggregate difference remained within the configured ratchet. CI also checks syntax, static analysis, feature maps, unit/integration behavior, Chrome Stable/Blink interaction scenarios, Windows Chromium `file://` behavior, and Chromium/V8 statement coverage. Non-Blink engines are not release-validation targets.
 
 ## A. User-visible limits or input boundaries
 
@@ -171,3 +171,15 @@ Completed a source-level audit of runtime feature checks and fallback paths:
 
 The project import/export format, internal clipboard, PNG streaming encoder, OPFS session locks, memory-history retention, allocation retry after cache release, save cancellation, atomic replacement, and rollback paths remain in place.
 
+
+
+## Stage 6: final documentation and audit synchronization (2026-12-09)
+
+Completed against the Stage 5 `main` revision recorded above:
+
+- Aligned the inventory and machine-readable resource policy with the same audited application commit; this prevents the audit metadata from implying that the older pre-cleanup code is still current.
+- Distinguished the checked-in coverage ratchet baseline from the latest successful CI measurement. The baseline remains unchanged; the latest measurement and the successful 29/29 module comparison are recorded separately.
+- Reconciled the operational resource guide with the actual current Blink optional-capability paths: native save picker versus Blob-download fallback, system clipboard versus the in-app clipboard, optional Local Font Access, and OPFS spill versus memory-backed history.
+- Rechecked that the audit policy continues to classify only representation, domain, temporary-buffer, cache, scheduling, and virtual-scroll bounds; it does not introduce new user-data ceilings.
+
+No application runtime code, project format, user-visible editing behavior, or CI acceptance threshold was changed in this documentation stage.

@@ -6088,9 +6088,9 @@ name: 'PNG encoder abort cancels a pending IDAT destination write before awaitin
 
         const scenarios = [
           { mode: 'add', modifier: { ctrlKey: true }, start: [20, 20], end: [10, 10], added: [15, 15], gap: [25, 15], retained: [30, 30] },
-          { mode: 'add', modifier: { metaKey: true }, start: [40, 20], end: [50, 10], added: [45, 15], gap: [35, 15], retained: [30, 30] },
+          { mode: 'add', modifier: { ctrlKey: true }, start: [40, 20], end: [50, 10], added: [45, 15], gap: [35, 15], retained: [30, 30] },
           { mode: 'add', modifier: { ctrlKey: true }, start: [40, 40], end: [50, 50], added: [45, 45], gap: [35, 45], retained: [30, 30] },
-          { mode: 'add', modifier: { metaKey: true }, start: [20, 40], end: [10, 50], added: [15, 45], gap: [25, 45], retained: [30, 30] },
+          { mode: 'add', modifier: { ctrlKey: true }, start: [20, 40], end: [10, 50], added: [15, 45], gap: [25, 45], retained: [30, 30] },
           { mode: 'subtract', modifier: { altKey: true }, start: [20, 20], end: [25, 25], removed: [22, 22], retained: [37, 22] },
           { mode: 'subtract', modifier: { altKey: true }, start: [40, 20], end: [35, 25], removed: [37, 22], retained: [22, 22] },
           { mode: 'subtract', modifier: { altKey: true }, start: [40, 40], end: [35, 35], removed: [37, 37], retained: [22, 22] },

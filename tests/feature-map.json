@@ -863,6 +863,14 @@
         {
           "file": "tests/integration/browser/interface-rendering.cases.js",
           "name": "save and document-load progress panels share visual geometry while preserving their z-order and cancel behavior"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "project tile ordering uses the validated row index for reverse row and column insertion"
+        },
+        {
+          "file": "tests/integration/browser/project-io.cases.js",
+          "name": "project tile ordering remains cancellable while collecting indexed rows"
         }
       ]
     },

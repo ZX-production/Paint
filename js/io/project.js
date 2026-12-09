@@ -157,6 +157,127 @@ function retainOrderedProjectTileEntries(surface, tileMap, total, entries) {
   return ordered;
 }
 
+function estimateProjectTileSortOperations(length) {
+  return length < 2 ? 0 : length * Math.ceil(Math.log2(length));
+}
+
+function reportProjectTileSortProgress(progress, onProgress) {
+  onProgress?.({
+    stage: 'sort',
+    completed: progress.completed,
+    total: progress.total,
+    value: progress.total ? progress.completed / progress.total : 1,
+  });
+}
+
+async function mergeSortProjectTileEntriesAsync(entries, compare, progress, signal, onProgress) {
+  if (entries.length < 2) return entries;
+  let source = entries;
+  let target = new Array(entries.length);
+  for (let width = 1; width < source.length; width *= 2) {
+    for (let start = 0; start < source.length; start += width * 2) {
+      const middle = Math.min(start + width, source.length);
+      const end = Math.min(start + width * 2, source.length);
+      let left = start;
+      let right = middle;
+      let output = start;
+      while (left < middle && right < end) {
+        if (compare(source[left], source[right]) <= 0) target[output++] = source[left++];
+        else target[output++] = source[right++];
+        progress.completed++;
+        if (progress.completed % 8192 === 0) {
+          reportProjectTileSortProgress(progress, onProgress);
+          await new Promise(resolve => setTimeout(resolve, 0));
+          throwIfDocumentSaveCancelled(signal);
+        }
+      }
+      while (left < middle) {
+        target[output++] = source[left++];
+        progress.completed++;
+        if (progress.completed % 8192 === 0) {
+          reportProjectTileSortProgress(progress, onProgress);
+          await new Promise(resolve => setTimeout(resolve, 0));
+          throwIfDocumentSaveCancelled(signal);
+        }
+      }
+      while (right < end) {
+        target[output++] = source[right++];
+        progress.completed++;
+        if (progress.completed % 8192 === 0) {
+          reportProjectTileSortProgress(progress, onProgress);
+          await new Promise(resolve => setTimeout(resolve, 0));
+          throwIfDocumentSaveCancelled(signal);
+        }
+      }
+    }
+    [source, target] = [target, source];
+  }
+  return source;
+}
+
+async function collectProjectTileRows(surface, tileMap, total, signal, onProgress) {
+  const rowMap = surface?.tilesByRow;
+  if (!(rowMap instanceof Map)) return null;
+
+  const rows = [];
+  let collected = 0;
+  let previousTy = -1;
+  let rowsNeedSort = false;
+
+  for (const [ty, row] of rowMap) {
+    if (!Number.isSafeInteger(ty) || ty < 0 || !(row instanceof Map) || row.size === 0) return null;
+    if (ty <= previousTy) rowsNeedSort = true;
+    previousTy = ty;
+
+    const cachedEntries = row._orderedTiles;
+    const useCachedEntries = Array.isArray(cachedEntries) && cachedEntries.length === row.size;
+    const entries = useCachedEntries ? cachedEntries : [];
+    let previousTx = -1;
+    let entriesNeedSort = false;
+
+    const inspectTile = (tx, tile) => {
+      if (!Number.isSafeInteger(tx) || tx < 0 || !tile ||
+          tile.tx !== tx || tile.ty !== ty ||
+          tileMap.get(layerTileKey(tx, ty)) !== tile) {
+        return false;
+      }
+      if (tx <= previousTx) entriesNeedSort = true;
+      previousTx = tx;
+      collected++;
+      return true;
+    };
+
+    if (useCachedEntries) {
+      for (const tile of entries) {
+        throwIfDocumentSaveCancelled(signal);
+        if (!tile || !inspectTile(tile.tx, tile) || entriesNeedSort) return null;
+        if (row.get(tile.tx) !== tile) return null;
+        if (collected % 512 === 0) {
+          onProgress?.({ stage: 'collect', completed: collected, total });
+          await new Promise(resolve => setTimeout(resolve, 0));
+          throwIfDocumentSaveCancelled(signal);
+        }
+      }
+    } else {
+      for (const [tx, tile] of row) {
+        throwIfDocumentSaveCancelled(signal);
+        if (!inspectTile(tx, tile)) return null;
+        entries.push(tile);
+        if (collected % 512 === 0) {
+          onProgress?.({ stage: 'collect', completed: collected, total });
+          await new Promise(resolve => setTimeout(resolve, 0));
+          throwIfDocumentSaveCancelled(signal);
+        }
+      }
+    }
+
+    rows.push({ ty, row, entries, needsSort: !useCachedEntries && entriesNeedSort });
+  }
+
+  if (collected !== total || tileMap.size !== total) return null;
+  return { rows, rowMap, rowsNeedSort };
+}
+
 async function collectProjectTileEntries(surface, signal, onProgress = null) {
   const cached = surface?._tileEntriesCache;
   if (Array.isArray(cached)) return cached;
@@ -164,6 +285,84 @@ async function collectProjectTileEntries(surface, signal, onProgress = null) {
   if (!(tileMap instanceof Map)) return surface.tileEntries();
 
   const total = tileMap.size;
+  const rowIndex = await collectProjectTileRows(surface, tileMap, total, signal, onProgress);
+  if (rowIndex) {
+    let estimatedSortOperations = rowIndex.rowsNeedSort
+      ? estimateProjectTileSortOperations(rowIndex.rows.length)
+      : 0;
+    for (const row of rowIndex.rows) {
+      if (row.needsSort) estimatedSortOperations += estimateProjectTileSortOperations(row.entries.length);
+    }
+
+    const progress = { completed: 0, total: estimatedSortOperations };
+    if (estimatedSortOperations) {
+      reportProjectTileSortProgress(progress, onProgress);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      throwIfDocumentSaveCancelled(signal);
+    }
+
+    let orderedRows = rowIndex.rows;
+    if (rowIndex.rowsNeedSort) {
+      orderedRows = await mergeSortProjectTileEntriesAsync(
+        orderedRows,
+        (first, second) => first.ty - second.ty,
+        progress,
+        signal,
+        onProgress,
+      );
+    }
+
+    const entries = new Array(total);
+    let output = 0;
+    let previousTy = -1;
+    let previousTx = -1;
+    for (const row of orderedRows) {
+      if (row.needsSort) {
+        row.entries = await mergeSortProjectTileEntriesAsync(
+          row.entries,
+          (first, second) => first.tx - second.tx,
+          progress,
+          signal,
+          onProgress,
+        );
+      }
+      for (const tile of row.entries) {
+        throwIfDocumentSaveCancelled(signal);
+        if (tileMap.get(layerTileKey(tile.tx, tile.ty)) !== tile ||
+            tile.ty !== row.ty || row.row.get(tile.tx) !== tile ||
+            tile.ty < previousTy || (tile.ty === previousTy && tile.tx <= previousTx)) {
+          throw createSaveOperationError('DOCUMENT_CHANGED_DURING_SAVE', 'Список тайлов изменился во время подготовки проекта.');
+        }
+        entries[output++] = tile;
+        previousTy = tile.ty;
+        previousTx = tile.tx;
+        if (output % 8192 === 0) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          throwIfDocumentSaveCancelled(signal);
+        }
+      }
+    }
+
+    // Publish row caches only after all cooperative yields and consistency checks.
+    if (output !== total || tileMap.size !== total || surface.tilesByRow !== rowIndex.rowMap) {
+      throw createSaveOperationError('DOCUMENT_CHANGED_DURING_SAVE', 'Список тайлов изменился во время подготовки проекта.');
+    }
+    for (const row of orderedRows) {
+      if (rowIndex.rowMap.get(row.ty) !== row.row || row.row.size !== row.entries.length) {
+        throw createSaveOperationError('DOCUMENT_CHANGED_DURING_SAVE', 'Список тайлов изменился во время подготовки проекта.');
+      }
+      for (const tile of row.entries) {
+        if (row.row.get(tile.tx) !== tile || tileMap.get(layerTileKey(tile.tx, tile.ty)) !== tile) {
+          throw createSaveOperationError('DOCUMENT_CHANGED_DURING_SAVE', 'Список тайлов изменился во время подготовки проекта.');
+        }
+      }
+      row.row._orderedTiles = row.entries;
+    }
+    return retainOrderedProjectTileEntries(surface, tileMap, total, entries);
+  }
+
+  // Compatibility path for surfaces without a trustworthy row index, and for
+  // callers/tests that construct a sparse tile map directly.
   const entries = [];
   let collected = 0;
   for (const tile of tileMap.values()) {
@@ -181,80 +380,23 @@ async function collectProjectTileEntries(surface, signal, onProgress = null) {
   }
   if (entries.length < 2) return retainOrderedProjectTileEntries(surface, tileMap, total, entries);
 
-  const estimatedSortOperations = entries.length * Math.ceil(Math.log2(entries.length));
-  let completedSortOperations = 0;
-  let source = entries;
-  let target = new Array(entries.length);
-  onProgress?.({ stage: 'sort', completed: 0, total, value: 0 });
+  const estimatedSortOperations = estimateProjectTileSortOperations(entries.length);
+  const progress = { completed: 0, total: estimatedSortOperations };
+  reportProjectTileSortProgress(progress, onProgress);
   await new Promise(resolve => setTimeout(resolve, 0));
   throwIfDocumentSaveCancelled(signal);
-
-  for (let width = 1; width < source.length; width *= 2) {
-    for (let start = 0; start < source.length; start += width * 2) {
-      const middle = Math.min(start + width, source.length);
-      const end = Math.min(start + width * 2, source.length);
-      let left = start;
-      let right = middle;
-      let output = start;
-      while (left < middle && right < end) {
-        const first = source[left];
-        const second = source[right];
-        if (first.ty < second.ty || (first.ty === second.ty && first.tx <= second.tx)) {
-          target[output++] = first;
-          left++;
-        } else {
-          target[output++] = second;
-          right++;
-        }
-        completedSortOperations++;
-        if (completedSortOperations % 8192 === 0) {
-          onProgress?.({
-            stage: 'sort',
-            completed: completedSortOperations,
-            total: estimatedSortOperations,
-            value: estimatedSortOperations ? completedSortOperations / estimatedSortOperations : 1,
-          });
-          await new Promise(resolve => setTimeout(resolve, 0));
-          throwIfDocumentSaveCancelled(signal);
-        }
-      }
-      while (left < middle) {
-        target[output++] = source[left++];
-        completedSortOperations++;
-        if (completedSortOperations % 8192 === 0) {
-          onProgress?.({
-            stage: 'sort',
-            completed: completedSortOperations,
-            total: estimatedSortOperations,
-            value: estimatedSortOperations ? completedSortOperations / estimatedSortOperations : 1,
-          });
-          await new Promise(resolve => setTimeout(resolve, 0));
-          throwIfDocumentSaveCancelled(signal);
-        }
-      }
-      while (right < end) {
-        target[output++] = source[right++];
-        completedSortOperations++;
-        if (completedSortOperations % 8192 === 0) {
-          onProgress?.({
-            stage: 'sort',
-            completed: completedSortOperations,
-            total: estimatedSortOperations,
-            value: estimatedSortOperations ? completedSortOperations / estimatedSortOperations : 1,
-          });
-          await new Promise(resolve => setTimeout(resolve, 0));
-          throwIfDocumentSaveCancelled(signal);
-        }
-      }
-    }
-    [source, target] = [target, source];
-  }
-
+  const ordered = await mergeSortProjectTileEntriesAsync(
+    entries,
+    (first, second) => first.ty - second.ty || first.tx - second.tx,
+    progress,
+    signal,
+    onProgress,
+  );
   throwIfDocumentSaveCancelled(signal);
   if (tileMap.size !== total) {
     throw createSaveOperationError('DOCUMENT_CHANGED_DURING_SAVE', 'Список тайлов изменился во время подготовки проекта.');
   }
-  return retainOrderedProjectTileEntries(surface, tileMap, total, source);
+  return retainOrderedProjectTileEntries(surface, tileMap, total, ordered);
 }
 
 function createDownloadSaveSink(filename, mimeType) {

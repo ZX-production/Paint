@@ -5233,4 +5233,88 @@ module.exports = [
       assert.equal(result.afterRemoveCached, true);
     },
   },
+  {
+    freshPage: true,
+    name: 'project tile ordering uses the validated row index for reverse row and column insertion',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const surface = createLayerSurface(9 * LAYER_TILE_SIZE, 7 * LAYER_TILE_SIZE);
+        for (let ty = 6; ty >= 0; ty--) {
+          for (let tx = 8; tx >= 0; tx--) {
+            surface.setSolidTile(tx, ty, [40 + tx, 90 + ty, 150, 255], false);
+          }
+        }
+        const entries = await collectProjectTileEntries(surface, new AbortController().signal);
+        const rowOrders = [...surface.tilesByRow].map(([ty, row]) => ({
+          ty,
+          values: row._orderedTiles?.map(tile => tile.tx) || null,
+        }));
+        const fallback = createLayerSurface(4 * LAYER_TILE_SIZE, 2 * LAYER_TILE_SIZE);
+        fallback.setSolidTile(3, 1, [1, 2, 3, 255], false);
+        fallback.setSolidTile(0, 0, [4, 5, 6, 255], false);
+        fallback.setSolidTile(2, 0, [7, 8, 9, 255], false);
+        fallback.tilesByRow.clear();
+        const fallbackEntries = await collectProjectTileEntries(fallback, new AbortController().signal);
+        return {
+          coordinates: entries.map(tile => [tile.ty, tile.tx]),
+          cacheStored: surface._tileEntriesCache === entries,
+          cacheFrozen: Object.isFrozen(entries),
+          rowOrders,
+          fallbackCoordinates: fallbackEntries.map(tile => [tile.ty, tile.tx]),
+          fallbackCacheStored: fallback._tileEntriesCache === fallbackEntries,
+        };
+      })()`);
+      const expected = Array.from({ length: 63 }, (_, index) => [Math.floor(index / 9), index % 9]);
+      assert.deepEqual(result.coordinates, expected);
+      assert.equal(result.cacheStored, true);
+      assert.equal(result.cacheFrozen, true);
+      assert.equal(result.rowOrders.length, 7);
+      assert.ok(result.rowOrders.every(row =>
+        row.values && row.values.length === 9 &&
+        row.values.every((tx, index) => tx === index)
+      ));
+      assert.deepEqual(result.fallbackCoordinates, [[0, 0], [0, 2], [1, 3]]);
+      assert.equal(result.fallbackCacheStored, true);
+    },
+  },
+  {
+    freshPage: true,
+    name: 'project tile ordering remains cancellable while collecting indexed rows',
+    run: async browser => {
+      const result = await browser.evaluate(`(async () => {
+        const tileCount = 1200;
+        const surface = createLayerSurface(tileCount * LAYER_TILE_SIZE, LAYER_TILE_SIZE);
+        for (let tx = tileCount - 1; tx >= 0; tx--) {
+          surface.setSolidTile(tx, 0, [80 + tx % 80, 110, 150, 255], false);
+        }
+        const controller = new AbortController();
+        const progress = [];
+        let caught = null;
+        try {
+          await collectProjectTileEntries(surface, controller.signal, update => {
+            progress.push(update);
+            if (update.stage === 'collect' && update.completed === 512) {
+              controller.abort(Object.assign(new Error('cancelled during indexed tile collection'), {
+                name: 'AbortError',
+                code: 'SAVE_CANCELLED',
+              }));
+            }
+          });
+        } catch (error) {
+          caught = { name: error.name, code: error.code, message: error.message };
+        }
+        return {
+          caught,
+          collectionUpdates: progress.filter(update => update.stage === 'collect').map(update => update.completed),
+          globalCacheEmpty: surface._tileEntriesCache === null,
+          rowCacheEmpty: surface.tilesByRow.get(0)?._orderedTiles == null,
+        };
+      })()`);
+      assert.deepEqual(result.caught && [result.caught.name, result.caught.code], ['AbortError', 'SAVE_CANCELLED']);
+      assert.deepEqual(result.collectionUpdates, [512]);
+      assert.equal(result.globalCacheEmpty, true);
+      assert.equal(result.rowCacheEmpty, true);
+    },
+  }
+
 ];

@@ -720,7 +720,12 @@ module.exports = [
             target: event.target?.id || event.target?.tagName || null,
           });
         }, true);
-        field.addEventListener('contextmenu', event => window.__sensitivityContextMenus.push({ prevented: event.defaultPrevented }));
+        window.addEventListener('contextmenu', event => {
+          window.__sensitivityContextMenus.push({
+            prevented: event.defaultPrevented,
+            target: event.target?.id || event.target?.tagName || null,
+          });
+        });
         ${pointerObserver()}
         const rect = field.getBoundingClientRect();
         const y = rect.top + rect.height / 2;
@@ -750,6 +755,7 @@ module.exports = [
       await browser.mouseMove(points.after.x, points.after.y, { steps: 4, intervalMs: 2 });
       const afterSecondaryMovement = await browser.evaluate('({ active: sensitivityDragActive, sensitivity: state.sensitivity })');
       await browser.mouseUp(points.after.x, points.after.y, { button: 'right' });
+      const contextMenus = await browser.evaluate('window.__sensitivityContextMenus');
 
       const expectedReleaseValue = Math.round(((points.release.x - points.fieldRect.left) / points.fieldRect.width) * 255);
       assert.equal(released.active, false, 'The slider drag must finish on mouseup of the initiating button.');
@@ -757,8 +763,10 @@ module.exports = [
       assert.equal(released.focused, 'sensField', 'Pointer interaction must leave the keyboard-operable slider focused.');
       assert.ok(released.mouseUps.some(event => event.trusted && event.button === 0 && event.buttons === 2),
         `Chromium must deliver the initiating trusted mouseup with the secondary button still held. Observed: ${JSON.stringify(released.mouseUps)}`);
-      assert.equal(released.contextMenus.length > 0, true);
-      assert.ok(released.contextMenus.every(event => event.prevented), 'The slider must not expose a browser context menu during a multi-button drag.');
+      assert.equal(contextMenus.length > 0, true,
+        `Releasing the secondary button must deliver a contextmenu event. Observed: ${JSON.stringify(contextMenus)}`);
+      assert.ok(contextMenus.every(event => event.prevented),
+        `The slider must cancel its context menu. Observed: ${JSON.stringify(contextMenus)}`);
       assert.equal(released.pointerDownTrusted, true);
       assert.deepEqual(afterSecondaryMovement, { active: false, sensitivity: expectedReleaseValue },
         'Movement with only the secondary button held must not continue changing sensitivity.');

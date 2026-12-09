@@ -1047,6 +1047,48 @@ var PixelCore = (() => {
     if (runStart >= 0) callback(runStart, end);
   }
 
+  function applyMaskPixelSpan(data, words, startPixel, pixelCount, color, sourceAlpha, opaqueWord) {
+    const endPixel = startPixel + pixelCount;
+    if (sourceAlpha >= 1 && words) {
+      let spanChanged = false;
+      for (let index = startPixel; index < endPixel; index++) {
+        if (words[index] !== opaqueWord) { spanChanged = true; break; }
+      }
+      if (spanChanged) words.fill(opaqueWord, startPixel, endPixel);
+      return spanChanged;
+    }
+
+    let changed = false;
+    for (let index = startPixel; index < endPixel; index++) {
+      const pixelIndex = index * 4;
+      const oldR = data[pixelIndex];
+      const oldG = data[pixelIndex + 1];
+      const oldB = data[pixelIndex + 2];
+      const oldA = data[pixelIndex + 3];
+      let nextR = oldR, nextG = oldG, nextB = oldB, nextA = oldA;
+      if (sourceAlpha >= 1) {
+        nextR = color[0]; nextG = color[1]; nextB = color[2]; nextA = 255;
+      } else {
+        const destinationAlpha = oldA / 255;
+        const outputAlpha = sourceAlpha + destinationAlpha * (1 - sourceAlpha);
+        if (outputAlpha > 0) {
+          nextR = Math.round((color[0] * sourceAlpha + oldR * destinationAlpha * (1 - sourceAlpha)) / outputAlpha);
+          nextG = Math.round((color[1] * sourceAlpha + oldG * destinationAlpha * (1 - sourceAlpha)) / outputAlpha);
+          nextB = Math.round((color[2] * sourceAlpha + oldB * destinationAlpha * (1 - sourceAlpha)) / outputAlpha);
+          nextA = Math.round(outputAlpha * 255);
+        }
+      }
+      if (nextR !== oldR || nextG !== oldG || nextB !== oldB || nextA !== oldA) {
+        changed = true;
+        data[pixelIndex] = nextR;
+        data[pixelIndex + 1] = nextG;
+        data[pixelIndex + 2] = nextB;
+        data[pixelIndex + 3] = nextA;
+      }
+    }
+    return changed;
+  }
+
   function applyMask(image, mask, color, bounds = null, originX = 0, originY = 0, fullWidth = image.width, maskOriginX = originX, maskOriginY = originY) {
     const data = image.data;
     const width = image.width;
@@ -1067,48 +1109,8 @@ var PixelCore = (() => {
       const maskY = y - maskOriginY;
       forEachSelectedMaskSpan(mask, maskX, maskY, x1 - x0, (runStart, runEnd) => {
         const start = x0 + runStart;
-        const end = x0 + runEnd;
         const localStart = localY * width + (start - originX);
-        const localEnd = localStart + end - start;
-        if (sourceAlpha >= 1 && words) {
-          let spanChanged = false;
-          for (let index = localStart; index < localEnd; index++) {
-            if (words[index] !== opaqueWord) { spanChanged = true; break; }
-          }
-          if (spanChanged) {
-            changed = true;
-            words.fill(opaqueWord, localStart, localEnd);
-          }
-          return;
-        }
-        for (let x = start; x < end; x++) {
-          const localIndex = localY * width + (x - originX);
-          const pixelIndex = localIndex * 4;
-          const oldR = data[pixelIndex];
-          const oldG = data[pixelIndex + 1];
-          const oldB = data[pixelIndex + 2];
-          const oldA = data[pixelIndex + 3];
-          let nextR = oldR, nextG = oldG, nextB = oldB, nextA = oldA;
-          if (sourceAlpha >= 1) {
-            nextR = color[0]; nextG = color[1]; nextB = color[2]; nextA = 255;
-          } else {
-            const destinationAlpha = oldA / 255;
-            const outputAlpha = sourceAlpha + destinationAlpha * (1 - sourceAlpha);
-            if (outputAlpha > 0) {
-              nextR = Math.round((color[0] * sourceAlpha + oldR * destinationAlpha * (1 - sourceAlpha)) / outputAlpha);
-              nextG = Math.round((color[1] * sourceAlpha + oldG * destinationAlpha * (1 - sourceAlpha)) / outputAlpha);
-              nextB = Math.round((color[2] * sourceAlpha + oldB * destinationAlpha * (1 - sourceAlpha)) / outputAlpha);
-              nextA = Math.round(outputAlpha * 255);
-            }
-          }
-          if (nextR !== oldR || nextG !== oldG || nextB !== oldB || nextA !== oldA) {
-            changed = true;
-            data[pixelIndex] = nextR;
-            data[pixelIndex + 1] = nextG;
-            data[pixelIndex + 2] = nextB;
-            data[pixelIndex + 3] = nextA;
-          }
-        }
+        changed = applyMaskPixelSpan(data, words, localStart, runEnd - runStart, color, sourceAlpha, opaqueWord) || changed;
       }, maskWidth);
     }
     return changed;
@@ -1158,45 +1160,7 @@ var PixelCore = (() => {
         const maskY = y - maskOriginY;
         forEachSelectedMaskSpan(mask, maskX, maskY, currentWidth, (runStart, runEnd) => {
           const startPixel = localY * width + (chunkX + runStart - originX);
-          const endPixel = startPixel + runEnd - runStart;
-          if (sourceAlpha >= 1 && words) {
-            let spanChanged = false;
-            for (let index = startPixel; index < endPixel; index++) {
-              if (words[index] !== opaqueWord) { spanChanged = true; break; }
-            }
-            if (spanChanged) {
-              changed = true;
-              words.fill(opaqueWord, startPixel, endPixel);
-            }
-            return;
-          }
-          for (let x = chunkX + runStart; x < chunkX + runEnd; x++) {
-            const pixelIndex = (localY * width + (x - originX)) * 4;
-            const oldR = data[pixelIndex];
-            const oldG = data[pixelIndex + 1];
-            const oldB = data[pixelIndex + 2];
-            const oldA = data[pixelIndex + 3];
-            let nextR = oldR, nextG = oldG, nextB = oldB, nextA = oldA;
-            if (sourceAlpha >= 1) {
-              nextR = color[0]; nextG = color[1]; nextB = color[2]; nextA = 255;
-            } else {
-              const destinationAlpha = oldA / 255;
-              const outputAlpha = sourceAlpha + destinationAlpha * (1 - sourceAlpha);
-              if (outputAlpha > 0) {
-                nextR = Math.round((color[0] * sourceAlpha + oldR * destinationAlpha * (1 - sourceAlpha)) / outputAlpha);
-                nextG = Math.round((color[1] * sourceAlpha + oldG * destinationAlpha * (1 - sourceAlpha)) / outputAlpha);
-                nextB = Math.round((color[2] * sourceAlpha + oldB * destinationAlpha * (1 - sourceAlpha)) / outputAlpha);
-                nextA = Math.round(outputAlpha * 255);
-              }
-            }
-            if (nextR !== oldR || nextG !== oldG || nextB !== oldB || nextA !== oldA) {
-              changed = true;
-              data[pixelIndex] = nextR;
-              data[pixelIndex + 1] = nextG;
-              data[pixelIndex + 2] = nextB;
-              data[pixelIndex + 3] = nextA;
-            }
-          }
+          changed = applyMaskPixelSpan(data, words, startPixel, runEnd - runStart, color, sourceAlpha, opaqueWord) || changed;
         }, maskWidth);
         processed += currentWidth;
         if (processed >= slicePixels || now() - sliceStartedAt >= sliceBudgetMs) {
@@ -1209,7 +1173,6 @@ var PixelCore = (() => {
     }
     return changed;
   }
-
 
   return { packedMaskByteIndex, maskHas, maskHasAt, createPackedMask, isFullMask, maskSetRange, maskSetSpan, floodMask, floodMaskAsync, applyMask, applyMaskAsync };
 })();

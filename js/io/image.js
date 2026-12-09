@@ -26,62 +26,67 @@ const PngStreamExport = (() => {
     return error;
   }
 
-  function pngCrc32(bytes) {
+  function ensurePngCrcTable() {
     if (!pngCrcTable) {
       pngCrcTable = new Uint32Array(256);
       for (let n = 0; n < 256; n++) {
         let value = n;
-        for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+        for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : (value >>> 1);
         pngCrcTable[n] = value >>> 0;
       }
     }
-    let crc = 0xffffffff;
-    for (const byte of bytes) crc = pngCrcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
-    return (crc ^ 0xffffffff) >>> 0;
+    return pngCrcTable;
+  }
+
+  function updatePngCrcByte(crc, byte, table) {
+    return table[(crc ^ byte) & 255] ^ (crc >>> 8);
+  }
+
+  function updatePngCrc(crc, bytes, table) {
+    for (let index = 0; index < bytes.length; index++) {
+      crc = updatePngCrcByte(crc, bytes[index], table);
+    }
+    return crc;
+  }
+
+  function createPngChunkParts(type, data) {
+    const typeBytes = new TextEncoder().encode(type);
+    const output = new Uint8Array(data.length + 12);
+    const view = new DataView(output.buffer);
+    view.setUint32(0, data.length, false);
+    output.set(typeBytes, 4);
+    output.set(data, 8);
+    return { typeBytes, output, view };
+  }
+
+  function finishPngChunk(chunk, crc) {
+    chunk.view.setUint32(chunk.output.length - 4, (crc ^ 0xffffffff) >>> 0, false);
+    return chunk.output;
   }
 
   function pngChunk(type, data) {
-    const typeBytes = new TextEncoder().encode(type);
-    const output = new Uint8Array(data.length + 12);
-    const view = new DataView(output.buffer);
-    view.setUint32(0, data.length, false);
-    output.set(typeBytes, 4);
-    output.set(data, 8);
-    const crcInput = new Uint8Array(typeBytes.length + data.length);
-    crcInput.set(typeBytes, 0);
-    crcInput.set(data, typeBytes.length);
-    view.setUint32(output.length - 4, pngCrc32(crcInput), false);
-    return output;
+    const chunk = createPngChunkParts(type, data);
+    const table = ensurePngCrcTable();
+    let crc = updatePngCrc(0xffffffff, chunk.typeBytes, table);
+    crc = updatePngCrc(crc, data, table);
+    return finishPngChunk(chunk, crc);
   }
 
   async function pngChunkAsync(type, data, yieldController) {
-    const typeBytes = new TextEncoder().encode(type);
-    const output = new Uint8Array(data.length + 12);
-    const view = new DataView(output.buffer);
-    view.setUint32(0, data.length, false);
-    output.set(typeBytes, 4);
-    output.set(data, 8);
-    if (!pngCrcTable) {
-      pngCrcTable = new Uint32Array(256);
-      for (let n = 0; n < 256; n++) {
-        let value = n;
-        for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
-        pngCrcTable[n] = value >>> 0;
-      }
-    }
+    const chunk = createPngChunkParts(type, data);
+    const table = ensurePngCrcTable();
     let crc = 0xffffffff;
     let processed = 0;
-    for (const bytes of [typeBytes, data]) {
+    for (const bytes of [chunk.typeBytes, data]) {
       for (let index = 0; index < bytes.length; index++) {
-        crc = pngCrcTable[(crc ^ bytes[index]) & 255] ^ (crc >>> 8);
+        crc = updatePngCrcByte(crc, bytes[index], table);
         if (++processed % 8192 === 0) {
           const pause = yieldController?.checkpoint();
           if (pause) await pause;
         }
       }
     }
-    view.setUint32(output.length - 4, (crc ^ 0xffffffff) >>> 0, false);
-    return output;
+    return finishPngChunk(chunk, crc);
   }
 
   function validatePngDimensions(width, height) {

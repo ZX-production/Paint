@@ -563,3 +563,59 @@ test('serializer public entry points reject invalid writers, options and pre-abo
   assert.ok(prepared && typeof prepared === 'object');
   await writer.abort();
 });
+
+
+test('PNG chunk framing and CRC are byte-identical in synchronous and cooperative paths', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const imageSource = fs.readFileSync(path.resolve(__dirname, '../../js/io/image.js'), 'utf8');
+  const block = imageSource.match(/const PngStreamExport = \(\(\) => \{[\s\S]*?\n\}\)\(\);/);
+  assert.ok(block, 'PngStreamExport IIFE must be available for its isolated codec regression test.');
+  const instrumented = block[0].replace(
+    'return { createPngEncoder, prepareFlattenedPng, writeFlattenedPng };',
+    'return { createPngEncoder, prepareFlattenedPng, writeFlattenedPng, testHooks: { pngChunk, pngChunkAsync } };',
+  );
+  assert.notEqual(instrumented, block[0], 'The test hook must attach to the intended encoder closure.');
+  const sandbox = vm.createContext({ DataView, TextEncoder, Uint8Array, Uint32Array });
+  vm.runInContext(instrumented + '\\nglobalThis.pngChunkTestHooks = PngStreamExport.testHooks;', sandbox);
+  const codec = sandbox.pngChunkTestHooks;
+
+  function referenceCrc32(bytes) {
+    let crc = 0xffffffff;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  for (const length of [0, 1, 8187, 8188, 8189, 16380, 32769]) {
+    const backing = new Uint8Array(length + 5);
+    for (let index = 0; index < length; index++) backing[index + 3] = (index * 37 + 11) & 255;
+    const payload = backing.subarray(3, 3 + length);
+    const original = new Uint8Array(payload);
+    const synchronous = codec.pngChunk('IDAT', payload);
+    let checkpoints = 0;
+    const cooperative = await codec.pngChunkAsync('IDAT', payload, {
+      checkpoint() {
+        checkpoints++;
+        return Promise.resolve();
+      },
+    });
+
+    assert.deepEqual(Array.from(cooperative), Array.from(synchronous), 'all chunk bytes must match for payload length ' + length);
+    assert.equal(synchronous.length, length + 12);
+    const view = new DataView(synchronous.buffer, synchronous.byteOffset, synchronous.byteLength);
+    assert.equal(view.getUint32(0, false), length);
+    assert.equal(String.fromCharCode(...synchronous.subarray(4, 8)), 'IDAT');
+    assert.deepEqual(Array.from(synchronous.subarray(8, 8 + length)), Array.from(original));
+    assert.equal(
+      view.getUint32(synchronous.length - 4, false),
+      referenceCrc32(synchronous.subarray(4, 8 + length)),
+      'CRC must cover the chunk type and payload',
+    );
+    assert.equal(checkpoints, Math.floor((length + 4) / 8192), 'CRC work must yield once per 8192 bytes');
+    assert.deepEqual(Array.from(payload), Array.from(original), 'encoding must not mutate the source payload');
+  }
+});

@@ -1665,3 +1665,44 @@ test('synchronous and cooperative mask application report whether selected pixel
   assert.equal(await PixelCore.applyMaskAsync(asyncChanged, mask, [220, 10, 40, 255]), true);
   assert.deepEqual(asyncChanged.data, syncChanged.data);
 });
+
+
+test('synchronous and cooperative mask compositing share exact alpha and coordinate behavior', async () => {
+  const width = 17;
+  const height = 6;
+  const originX = 4;
+  const originY = 2;
+  const fullWidth = 25;
+  const maskOriginX = 1;
+  const maskOriginY = 1;
+  const mask = PixelCore.createPackedMask(24, 12);
+  for (let documentY = originY; documentY < originY + height; documentY++) {
+    const maskY = documentY - maskOriginY;
+    PixelCore.maskSetRange(mask, maskY * mask.w + (5 - maskOriginX), maskY * mask.w + (18 - maskOriginX));
+  }
+  const bounds = { x: 2, y: 1, w: 20, h: 9 };
+  const makeImage = () => {
+    const byteLength = width * height * 4;
+    const backing = new Uint8Array(byteLength + 3);
+    const data = new Uint8ClampedArray(backing.buffer, 1, byteLength);
+    for (let index = 0; index < width * height; index++) {
+      data.set([index * 13 % 256, index * 29 % 256, index * 47 % 256, index % 4 === 0 ? 0 : index % 3 === 0 ? 96 : 255], index * 4);
+    }
+    return { width, height, data };
+  };
+
+  for (const alpha of [0, 1, 128, 255]) {
+    const syncImage = makeImage();
+    const asyncImage = makeImage();
+    const color = [197, 43, 91, alpha];
+    const syncChanged = PixelCore.applyMask(
+      syncImage, mask, color, bounds, originX, originY, fullWidth, maskOriginX, maskOriginY,
+    );
+    const asyncChanged = await PixelCore.applyMaskAsync(
+      asyncImage, mask, color, bounds, originX, originY, fullWidth,
+      { maskOriginX, maskOriginY, chunkWidth: 256, slicePixels: 256 },
+    );
+    assert.equal(asyncChanged, syncChanged, 'changed result must match at source alpha ' + alpha);
+    assert.deepEqual(asyncImage.data, syncImage.data, 'RGBA output must match at source alpha ' + alpha);
+  }
+});

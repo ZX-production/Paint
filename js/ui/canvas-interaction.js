@@ -928,7 +928,7 @@ function finishLiftedSelectionTransform(pending, transaction) {
       fx: floating.x,
       fy: floating.y,
       pid: pending.pid,
-        button: pending.button,
+      button: pending.button,
       buttonMask: pending.buttonMask,
       transaction,
     };
@@ -1119,6 +1119,7 @@ viewCanvas.addEventListener('pointerdown', e => {
       selectionPoint.y = snapGridCoordinateToCanvasBoundary(selectionPoint.y, selectionRect?.docHeight ?? state.canvasH);
       selecting = {
         startX: selectionPoint.x, startY: selectionPoint.y, mode, pid: e.pointerId,
+        button: e.button, buttonMask: selectionPointerButtonMask(e.button),
         downClientX: e.clientX, downClientY: e.clientY, moved: false,
         base: state.selection,
         preview: { type: 'rect', x: Math.round(selectionPoint.x), y: Math.round(selectionPoint.y), w: 0, h: 0 },

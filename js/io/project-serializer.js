@@ -4,10 +4,7 @@
   const writerApi = typeof module === 'object' && module && module.exports
     ? require('./project-writer.js')
     : root.ProjectOutputWriter;
-  const resourceLimitsApi = typeof module === 'object' && module && module.exports
-    ? require('../document/resource-limits.js')
-    : root.DocumentResourceLimits;
-  const api = factory(writerApi, resourceLimitsApi);
+  const api = factory(writerApi);
   if (typeof module === 'object' && module && module.exports) module.exports = api;
   if (root) {
     Object.defineProperty(root, 'ProjectSerializer', {
@@ -17,7 +14,7 @@
       writable: false,
     });
   }
-})(globalThis, function createProjectSerializerApi(ProjectOutputWriter, DocumentResourceLimits) {
+})(globalThis, function createProjectSerializerApi(ProjectOutputWriter) {
   const METADATA_CHUNK_CODE_UNITS = 65536;
   const preparedProjects = new WeakMap();
 

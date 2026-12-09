@@ -127,6 +127,8 @@ test('the whole application remains aligned with the mouse-only Blink support co
   assert.match(workflow, /steps\.stable\.outputs\.revision/);
   assert.match(workflow, /test:blink-smoke/);
   assert.match(workflow, /test:coverage/);
+  assert.match(workflow, /CHROMEDRIVER_BIN/);
+  assert.match(read('tests/blink-smoke.cjs'), /setChromeService/);
 });
 
 test('the supported keyboard and CI contract is Windows 11 with Ctrl-only shortcuts', () => {

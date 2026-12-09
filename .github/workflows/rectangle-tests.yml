@@ -99,22 +99,6 @@ jobs:
           & "$env:CHROMEDRIVER_BIN" --version
           if (-not $?) { throw 'Unable to start the matching ChromeDriver binary.' }
 
-      - name: Generate the npm lockfile (one-time bootstrap)
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
-      - name: Print npm lockfile bootstrap payload
-        shell: pwsh
-        run: |
-          $path = Join-Path $PWD 'package-lock.json'
-          if (-not (Test-Path $path)) { throw 'npm package-lock.json was not generated.' }
-          $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
-          Write-Output 'PAINT_NPM_LOCKFILE_BASE64_BEGIN'
-          for ($offset = 0; $offset -lt $encoded.Length; $offset += 4000) {
-            $length = [Math]::Min(4000, $encoded.Length - $offset)
-            Write-Output $encoded.Substring($offset, $length)
-          }
-          Write-Output 'PAINT_NPM_LOCKFILE_BASE64_END'
-
       - name: Install pinned test dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
@@ -221,22 +205,6 @@ jobs:
           if (-not $?) { throw 'Unable to start the installed Stable Chrome binary.' }
           & "$env:CHROMEDRIVER_BIN" --version
           if (-not $?) { throw 'Unable to start the matching ChromeDriver binary.' }
-
-      - name: Generate the npm lockfile (one-time bootstrap)
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
-      - name: Print npm lockfile bootstrap payload
-        shell: pwsh
-        run: |
-          $path = Join-Path $PWD 'package-lock.json'
-          if (-not (Test-Path $path)) { throw 'npm package-lock.json was not generated.' }
-          $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
-          Write-Output 'PAINT_NPM_LOCKFILE_BASE64_BEGIN'
-          for ($offset = 0; $offset -lt $encoded.Length; $offset += 4000) {
-            $length = [Math]::Min(4000, $encoded.Length - $offset)
-            Write-Output $encoded.Substring($offset, $length)
-          }
-          Write-Output 'PAINT_NPM_LOCKFILE_BASE64_END'
 
       - name: Install pinned test dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund

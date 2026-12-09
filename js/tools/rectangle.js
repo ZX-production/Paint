@@ -794,7 +794,7 @@ document.addEventListener('pointerdown', event => {
 
   const point = rectanglePointFromEvent(event);
   if (!point || point.x < 0 || point.y < 0 || point.x >= state.canvasW || point.y >= state.canvasH) return;
-  if (event.ctrlKey || event.metaKey) {
+  if (event.ctrlKey) {
     pickColor(point.x, point.y, event.button === 2 ? 2 : 0);
     return;
   }

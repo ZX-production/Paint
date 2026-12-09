@@ -615,13 +615,50 @@ test('Windows Chromium cleanup terminates the complete process tree with taskkil
   assert.deepEqual(child.signals, [], 'Windows cleanup must not rely on child.kill(), which leaves descendants alive.');
 });
 
-test('Windows Chromium cleanup reports when the process tree could not be terminated', async () => {
+test('Windows Chromium cleanup is a no-op after the launcher has already exited', async () => {
   const child = new FakeChildProcess();
   child.pid = 81235;
+  child.exitCode = 0;
+  let taskkillCalls = 0;
+
+  await terminateProcess(child, {
+    platform: 'win32',
+    runTaskkill() {
+      taskkillCalls++;
+      return { status: 255, error: null };
+    },
+  });
+
+  assert.equal(taskkillCalls, 0, 'An already-exited Chromium launcher must not produce a spurious taskkill failure.');
+});
+
+test('Windows Chromium cleanup tolerates the launcher exiting while taskkill starts', async () => {
+  const child = new FakeChildProcess();
+  child.pid = 81236;
+
+  await terminateProcess(child, {
+    platform: 'win32',
+    runTaskkill() {
+      child.exitCode = 0;
+      child.emit('exit', 0, null);
+      return { status: 255, error: null, stderr: 'The process could not be found.' };
+    },
+  });
+
+  assert.equal(child.exitCode, 0);
+});
+
+test('Windows Chromium cleanup reports taskkill diagnostics if the process remains alive', async () => {
+  const child = new FakeChildProcess();
+  child.pid = 81237;
   await assert.rejects(terminateProcess(child, {
     platform: 'win32',
-    runTaskkill: () => ({ status: 128, error: null }),
-  }), /Unable to terminate the Chromium process tree on Windows/);
+    runTaskkill: () => ({ status: 128, error: null, stdout: 'ERROR: Access is denied.' }),
+  }), error => {
+    assert.match(error.message, /Unable to terminate the Chromium process tree on Windows/);
+    assert.match(error.message, /ERROR: Access is denied/);
+    return true;
+  });
   assert.deepEqual(child.signals, []);
 });
 

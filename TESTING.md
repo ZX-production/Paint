@@ -10,7 +10,7 @@ The application itself has no build step. Its supported runtime is Windows 11 wi
 
 ## Run tests
 
-The regular local suite is:
+Install the pinned development/test dependency tree once with `npm ci`; the checked-in `package-lock.json` keeps transitive versions reproducible. The application itself still has no build step. The regular local suite is:
 
 ```sh
 npm test
@@ -27,7 +27,7 @@ Useful focused commands:
 | npm run test:integration | Canvas, file://, OPFS, local-resource, and download-fallback checks |
 | npm run test:browser | Chromium browser scenarios in sequential shards |
 | npm run test:browser:isolated | Diagnostic mode: fresh application page per scenario |
-| npm run test:blink-smoke | Six trusted-input desktop scenarios through Selenium on Chrome Stable; run npm install first |
+| npm run test:blink-smoke | Six trusted-input desktop scenarios through Selenium on Chrome Stable; run `npm ci` first |
 | npm run test:performance-baseline | Warmed operation timings, project tile-order sort/cache workloads, and a full browser control-scenario catalogue |
 | npm run test:coverage | Collect V8 statement coverage and build the report |
 
@@ -85,11 +85,11 @@ The check verifies test-file references, browser-case modules, scenario names, a
 
 ## CI
 
-Paint CI (.github/workflows/rectangle-tests.yml) has one target: Windows 11 and the latest Stable Blink/Chromium release. It verifies the runner OS build, resolves the Stable Chrome for Testing revision at run time, installs the matching browser driver, and runs all static, unit, integration, trusted-input, browser, performance-baseline, and coverage checks on that runner. Node 26 is the only CI runtime; other Node versions and operating systems are not part of the support contract.
+Paint CI (.github/workflows/rectangle-tests.yml) has one target: Windows 11 and the latest Stable Blink/Chromium release. It verifies the runner OS build, resolves the Stable Chrome for Testing revision at run time, installs the matching browser driver, and runs all static, unit, integration, trusted-input, browser, performance-baseline, and coverage checks on that runner. Node.js 26.15.0 with npm 11.21.3 is pinned for reproducible CI installs; other Node versions and operating systems are not part of the test contract. other Node versions and operating systems are not part of the support contract.
 
-The default GitHub-hosted runner is Windows 11 ARM64; the Windows x64 Chrome for Testing binary runs there under x64 emulation. This validates the supported Blink application on Windows 11, but it is not a native x64 run.
+The auxiliary GitHub-hosted runner is Windows 11 ARM64; the Windows x64 Chrome for Testing binary runs there under x64 emulation. This is supplementary coverage only and is not accepted as a native x64 result. GitHub-hosted images currently offer Windows 11 ARM64 and Windows Server 2025 x64, but not a Windows 11 x64 label ([runner image matrix](https://github.com/actions/runner-images#available-images), [GitHub-hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)).
 
-An additional `windows-11-x64-native` job runs the same syntax, unit, integration, browser, trusted-input, coverage, and performance suites on an actual Windows 11 x64 machine. It is intentionally opt-in and is skipped until the repository variable `PAINT_NATIVE_WINDOWS_11_X64` is set to `true` and a dedicated self-hosted runner is online with labels `self-hosted`, `windows`, `x64`, and `paint-windows-11`.
+The `windows-11-x64-native` job runs the same syntax, unit, integration, browser, trusted-input, coverage, and performance suites on an actual Windows 11 x64 machine. It remains intentionally gated: it runs only after a dedicated self-hosted runner is online with labels `self-hosted`, `windows`, `x64`, and `paint-windows-11`, and the repository variable `PAINT_NATIVE_WINDOWS_11_X64` is set to `true`. This gate prevents a push from silently falling back to emulation or leaving a native job queued indefinitely when the machine has not been provisioned.
 
 To enable it, register a dedicated Windows 11 64-bit runner in **Settings → Actions → Runners**, add the custom label `paint-windows-11`, then add the repository Actions variable under **Settings → Secrets and variables → Actions → Variables**. The job verifies both the Windows 11 OS and native x64 process/OS architecture before running Chrome x64. It only runs against `main` on trusted non-PR events; do not make a persistent self-hosted runner available to pull-request or other untrusted workloads. Remove or set the variable to `false` to disable the job. See [GitHub's self-hosted runner guidance](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/use-in-a-workflow).
 
@@ -97,7 +97,7 @@ The application does not contain architecture-specific code. The native runner c
 
 Actions are pinned to full commit SHAs. Dependabot checks for action updates weekly.
 
-The Stage 0 ARM64/emulation timing report is a reference only; use the optional native job's artifact for Windows 11 x64 comparisons. Match browser build, host architecture, viewport, and workload before comparing medians.
+The ARM64/emulation timing report is a reference only; only the native job's artifact is valid as a Windows 11 x64 performance baseline. The native runner and repository variable are infrastructure prerequisites and cannot be provisioned by a repository commit. Match browser build, host architecture, viewport, and workload before comparing medians.
 
 ## Resource policy
 

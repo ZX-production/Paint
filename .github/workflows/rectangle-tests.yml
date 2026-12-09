@@ -41,10 +41,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Node.js 26
+      - name: Set up Node.js 26.15.0
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '26'
+          node-version: '26.15.0'
           package-manager-cache: false
 
       - name: Verify native Windows 11 x64 runner
@@ -99,8 +99,24 @@ jobs:
           & "$env:CHROMEDRIVER_BIN" --version
           if (-not $?) { throw 'Unable to start the matching ChromeDriver binary.' }
 
-      - name: Install the pinned Selenium test dependency
-        run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Generate the npm lockfile (one-time bootstrap)
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Print npm lockfile bootstrap payload
+        shell: pwsh
+        run: |
+          $path = Join-Path $PWD 'package-lock.json'
+          if (-not (Test-Path $path)) { throw 'npm package-lock.json was not generated.' }
+          $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
+          Write-Output 'PAINT_NPM_LOCKFILE_BASE64_BEGIN'
+          for ($offset = 0; $offset -lt $encoded.Length; $offset += 4000) {
+            $length = [Math]::Min(4000, $encoded.Length - $offset)
+            Write-Output $encoded.Substring($offset, $length)
+          }
+          Write-Output 'PAINT_NPM_LOCKFILE_BASE64_END'
+
+      - name: Install pinned test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Run syntax, static analysis and feature-map checks
         run: npm run test:checks
@@ -123,7 +139,7 @@ jobs:
       - name: Check the reviewed coverage baseline
         run: npm run test:coverage:check
 
-      - name: Capture Stage 1 performance and control-scenario results
+      - name: Capture native Windows 11 x64 performance baseline
         run: npm run test:performance-baseline
 
       - name: Upload native Windows 11 x64 diagnostics and coverage
@@ -151,10 +167,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Node.js 26
+      - name: Set up Node.js 26.15.0
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '26'
+          node-version: '26.15.0'
           package-manager-cache: false
 
       - name: Verify the Windows 11 runner
@@ -206,8 +222,24 @@ jobs:
           & "$env:CHROMEDRIVER_BIN" --version
           if (-not $?) { throw 'Unable to start the matching ChromeDriver binary.' }
 
-      - name: Install the pinned Selenium test dependency
-        run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - name: Generate the npm lockfile (one-time bootstrap)
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Print npm lockfile bootstrap payload
+        shell: pwsh
+        run: |
+          $path = Join-Path $PWD 'package-lock.json'
+          if (-not (Test-Path $path)) { throw 'npm package-lock.json was not generated.' }
+          $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
+          Write-Output 'PAINT_NPM_LOCKFILE_BASE64_BEGIN'
+          for ($offset = 0; $offset -lt $encoded.Length; $offset += 4000) {
+            $length = [Math]::Min(4000, $encoded.Length - $offset)
+            Write-Output $encoded.Substring($offset, $length)
+          }
+          Write-Output 'PAINT_NPM_LOCKFILE_BASE64_END'
+
+      - name: Install pinned test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Run syntax, static analysis and feature-map checks
         run: npm run test:checks

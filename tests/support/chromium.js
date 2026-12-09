@@ -166,17 +166,30 @@ async function terminateProcess(child, {
   if (platform === 'win32' && Number.isInteger(child.pid)) {
     // child.kill() only targets the Chromium launcher on Windows. taskkill /T
     // is required to terminate renderer, GPU and utility descendants as well.
+    // Chromium may have shut down normally before its test cleanup runs.
+    if (hasProcessExited(child)) return;
+
     const result = runTaskkill('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
       encoding: 'utf8',
-      stdio: 'ignore',
+      stdio: 'pipe',
       timeout: 7000,
       windowsHide: true,
     });
     if (result?.error || result?.status !== 0) {
-      const detail = result?.error?.message || `taskkill exited with status ${result?.status ?? 'unknown'}`;
+      // The process can exit between the check above and taskkill starting.
+      // Treat that race as successful cleanup instead of masking the test result.
+      if (hasProcessExited(child)) return;
+      const output = [result?.stdout, result?.stderr]
+        .map(value => String(value ?? '').trim())
+        .filter(Boolean)
+        .join('\n')
+        .slice(-2000);
+      const detail = result?.error?.message ||
+        `taskkill exited with status ${result?.status ?? 'unknown'}${output ? `:\\n${output}` : ''}`;
       throw new Error(`Unable to terminate the Chromium process tree on Windows: ${detail}.`);
     }
     if (!await waitForProcessExit(child, 5000)) {
+      if (hasProcessExited(child)) return;
       throw new Error(`taskkill reported success but Chromium process ${child.pid} did not exit.`);
     }
     return;

@@ -738,10 +738,8 @@ function releaseSelectionLiftPending(pending, event) {
   pending.releaseClientY = event.clientY;
   pending.releaseShiftKey = !!event.shiftKey;
   pending.releaseCtrlKey = !!event.ctrlKey;
-  pending.releaseMetaKey = !!event.metaKey;
   pending.shiftKey = !!event.shiftKey;
   pending.ctrlKey = !!event.ctrlKey;
-  pending.metaKey = !!event.metaKey;
   pending.released = true;
   if (!pending.activated) {
     if (Math.hypot(event.clientX - pending.downClientX, event.clientY - pending.downClientY) >= 4) {
@@ -949,7 +947,6 @@ function finishLiftedSelectionTransform(pending, transaction) {
       clientY: pending.releaseClientY,
       shiftKey: pending.releaseShiftKey,
       ctrlKey: pending.releaseCtrlKey,
-      metaKey: pending.releaseMetaKey,
     }));
     try { viewCanvas.releasePointerCapture(pending.pid); } catch (_) {}
   }
@@ -1007,7 +1004,6 @@ function startAsyncMaskSelectionLift(event, point, handle = null) {
     activated: false,
     shiftKey: !!event.shiftKey,
     ctrlKey: !!event.ctrlKey,
-    metaKey: !!event.metaKey,
     releaseShiftKey: false,
     event,
   };
@@ -1028,7 +1024,7 @@ viewCanvas.addEventListener('pointerdown', e => {
     lastCursorCanvas = { x: pointerCanvasPoint.x, y: pointerCanvasPoint.y };
   }
 
-  const selectionModeModifier = state.tool === 'select' && e.button === 0 && (e.ctrlKey || e.metaKey || e.altKey);
+  const selectionModeModifier = state.tool === 'select' && e.button === 0 && (e.ctrlKey || e.altKey);
   if (e.button === 0 && state.tool === 'arrow') {
     const canvasHandle = hitCanvasHandle(mp.sx, mp.sy);
     const selectionHandle = shouldShowSelHandles() ? hitSelHandle(mp.sx, mp.sy) : null;
@@ -1051,7 +1047,7 @@ viewCanvas.addEventListener('pointerdown', e => {
     e.preventDefault();
     const point = snapGridPointToCanvas(c);
     if (![point.x, point.y].every(Number.isFinite)) return;
-    if (e.ctrlKey || e.metaKey) return pickColor(point.x, point.y, e.button === 2 ? 2 : 0);
+    if (e.ctrlKey) return pickColor(point.x, point.y, e.button === 2 ? 2 : 0);
     const layer = activeLayer();
     if (!layer || (state.selection && !selectionHasPixels(state.selection))) return;
     if (point.x < 0 || point.y < 0 || point.x >= state.canvasW || point.y >= state.canvasH) return;
@@ -1080,7 +1076,7 @@ viewCanvas.addEventListener('pointerdown', e => {
     e.preventDefault();
     const point = snapGridPointToCanvas(c);
     if (![point.x, point.y].every(Number.isFinite)) return;
-    if (e.ctrlKey || e.metaKey) return pickColor(point.x, point.y, e.button === 2 ? 2 : 0);
+    if (e.ctrlKey) return pickColor(point.x, point.y, e.button === 2 ? 2 : 0);
     const btn = e.button === 2 ? 2 : 0;
     const layer = activeLayer();
     if (!layer || !isInSelection(point.x, point.y)) return;
@@ -1093,12 +1089,12 @@ viewCanvas.addEventListener('pointerdown', e => {
     e.preventDefault();
     const point = snapGridPointToCanvas(c);
     if (![point.x, point.y].every(Number.isFinite)) return;
-    const mode = e.shiftKey ? 'add' : e.altKey ? 'subtract' : (e.ctrlKey || e.metaKey) ? 'intersect' : 'replace';
+    const mode = e.shiftKey ? 'add' : e.altKey ? 'subtract' : (e.ctrlKey) ? 'intersect' : 'replace';
     void doWandAsync(point.x, point.y, true, { mode });
   } else if (state.tool === 'select') {
     e.preventDefault();
     let mode;
-    const additiveModifier = e.ctrlKey || e.metaKey;
+    const additiveModifier = e.ctrlKey;
     if (e.button === 2) {
       if (additiveModifier) mode = 'invert';
       else if (e.altKey) mode = 'intersect';
@@ -1176,7 +1172,6 @@ document.addEventListener('pointermove', e => {
     }
     pending.shiftKey = !!e.shiftKey;
     pending.ctrlKey = !!e.ctrlKey;
-    pending.metaKey = !!e.metaKey;
     if (!pending.activated && Math.hypot(e.clientX - pending.downClientX, e.clientY - pending.downClientY) >= 4) {
       e.preventDefault();
       activateSelectionLiftPending(pending);

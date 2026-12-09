@@ -158,27 +158,28 @@ function validateManifest(manifest) {
 }
 
 function renderMarkdown(manifest, stats) {
+  const code = String.fromCharCode(96);
+  const formatFiles = files => files.length
+    ? files.map(file => code + file + code).join(', ')
+    : '—';
   const lines = [
     '# Карта покрытия функциональности Paint',
     '',
     'Краткая карта связывает продуктовые области с тестовыми модулями. Полный перечень сценариев и точные связи хранятся в [машинно-читаемом манифесте](feature-map.json).',
     '',
-    `**Областей:** ${stats.featureCount}. **Уникальных браузерных сценариев:** ${stats.mappedScenarioCount}. **Browser case-модулей:** ${stats.browserCaseFileCount}. **Файлов тестов:** ${stats.testFileCount}.`,
+    '**Областей:** ' + stats.featureCount + '. **Уникальных браузерных сценариев:** ' + stats.mappedScenarioCount + '. **Browser case-модулей:** ' + stats.browserCaseFileCount + '. **Файлов тестов:** ' + stats.testFileCount + '.',
     '',
   ];
   for (const feature of manifest.features) {
     const browserFiles = [...new Set(feature.scenarios.map(scenario => scenario.file))].sort();
-    const formatFiles = files => files.length
-      ? files.map(file => `\\u0060${file}\\u0060`).join(', ')
-      : '—';
     lines.push(
-      `## ${feature.title}`,
+      '## ' + feature.title,
       '',
       feature.purpose,
       '',
-      `- **Unit:** ${formatFiles(feature.unit)}`,
-      `- **Integration:** ${formatFiles(feature.integration)}`,
-      `- **Browser:** ${feature.scenarios.length} сценариев; ${formatFiles(browserFiles)}`,
+      '- **Unit:** ' + formatFiles(feature.unit),
+      '- **Integration:** ' + formatFiles(feature.integration),
+      '- **Browser:** ' + feature.scenarios.length + ' сценариев; ' + formatFiles(browserFiles),
       '',
     );
   }
@@ -192,7 +193,7 @@ function renderMarkdown(manifest, stats) {
     'Обновляйте tests/feature-map.json при добавлении, переименовании или удалении тестовых файлов и браузерных сценариев. Затем выполните npm run test:feature-map:write и npm run test:feature-map.',
     '',
   );
-  return lines.join('\\n');
+  return lines.join(String.fromCharCode(10));
 }
 try {
   verifyTestPathTraversalIsRejected();

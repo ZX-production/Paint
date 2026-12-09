@@ -85,7 +85,7 @@ The check verifies test-file references, browser-case modules, scenario names, a
 
 ## CI
 
-Paint CI (.github/workflows/rectangle-tests.yml) has one target: Windows 11 and the latest Stable Blink/Chromium release. It verifies the runner OS build, resolves the Stable Chrome for Testing revision at run time, installs the matching browser driver, and runs all static, unit, integration, trusted-input, browser, performance-baseline, and coverage checks on that runner. Node.js 26.15.0 with npm 11.21.3 is pinned for reproducible CI installs; other Node versions and operating systems are not part of the test contract. other Node versions and operating systems are not part of the support contract.
+Paint CI (.github/workflows/rectangle-tests.yml) resolves the latest Stable Chrome for Testing revision at run time, installs the matching browser driver, and runs the static, unit, integration, trusted-input, browser, performance-baseline, and coverage checks. The native Windows 11 x64 job is the only job that counts as target-platform verification; the ARM64/emulation job is supplementary. Node.js 26.15.0 with npm 11.21.3 is pinned for reproducible CI installs. Node.js is needed only for development and tests, not by the application at runtime.
 
 The auxiliary GitHub-hosted runner is Windows 11 ARM64; the Windows x64 Chrome for Testing binary runs there under x64 emulation. This is supplementary coverage only and is not accepted as a native x64 result. GitHub-hosted images currently offer Windows 11 ARM64 and Windows Server 2025 x64, but not a Windows 11 x64 label ([runner image matrix](https://github.com/actions/runner-images#available-images), [GitHub-hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)).
 

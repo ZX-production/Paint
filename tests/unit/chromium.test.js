@@ -612,6 +612,7 @@ test('Windows Chromium cleanup terminates the complete process tree with taskkil
   assert.equal(invocation.command, 'taskkill');
   assert.deepEqual(invocation.args, ['/PID', '81234', '/T', '/F']);
   assert.equal(invocation.options.windowsHide, true);
+  assert.equal(invocation.options.stdio, 'pipe', 'taskkill output must be captured for cleanup diagnostics.');
   assert.deepEqual(child.signals, [], 'Windows cleanup must not rely on child.kill(), which leaves descendants alive.');
 });
 

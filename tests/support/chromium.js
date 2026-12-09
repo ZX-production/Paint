@@ -185,7 +185,7 @@ async function terminateProcess(child, {
         .join('\n')
         .slice(-2000);
       const detail = result?.error?.message ||
-        `taskkill exited with status ${result?.status ?? 'unknown'}${output ? `:\\n${output}` : ''}`;
+        `taskkill exited with status ${result?.status ?? 'unknown'}${output ? `:\n${output}` : ''}`;
       throw new Error(`Unable to terminate the Chromium process tree on Windows: ${detail}.`);
     }
     if (!await waitForProcessExit(child, 5000)) {

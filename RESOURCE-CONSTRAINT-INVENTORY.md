@@ -157,3 +157,17 @@ Completed for the keyboard-and-ordinary-mouse product contract:
 - Retained `stylus` as the application-internal identifier for the brush tool; it does not represent a physical stylus input mode.
 
 No mouse interaction was replaced with legacy mouse-only handlers, and no document, rendering, storage, history, or keyboard behavior was changed.
+
+## Stage 5: required Blink APIs and genuine fallbacks (2026-12-09)
+
+Completed a source-level audit of runtime feature checks and fallback paths:
+
+- Removed the old-browser `globalThis` to implicit-`this` wrapper fallback from the resource-limits, project-writer, and project-serializer modules.
+- Removed the `queueMicrotask` to `Promise.resolve().then` scheduler fallback and the OPFS session-ID chain through `getRandomValues`/ `Math.random`; OPFS sessions now use `crypto.randomUUID()`, which is available in the secure Blink context required by OPFS.
+- Removed fallback branches for required Blink APIs: `performance.now`, `matchMedia`, `MediaQueryList.addEventListener`, `DOMException`, `Blob`, `ClipboardItem`, and the old `MediaQueryList.addListener` event API.
+- Removed feature-existence checks around application services whose scripts are loaded unconditionally before user input. Runtime errors from those services are still caught and reported where resource recovery calls them.
+- Removed the unsupported-download capability probe from the Blob sink. The Blob sink remains as a real fallback when the native save picker is unavailable or inaccessible.
+- Retained optional/permission-sensitive paths: system clipboard write, Local Font Access, File System Access save picker, OPFS directory/estimate access, and memory-backed Undo/Redo when storage cannot be used. The history memory budget continues to use `navigator.deviceMemory` where exposed and a conservative default otherwise.
+
+The project import/export format, internal clipboard, PNG streaming encoder, OPFS session locks, memory-history retention, allocation retry after cache release, save cancellation, atomic replacement, and rollback paths remain in place.
+

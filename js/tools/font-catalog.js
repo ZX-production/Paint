@@ -60,11 +60,7 @@ function initializeLocalFontPermission() {
     try {
       const status = await navigator.permissions.query({ name: 'local-fonts' });
       setLocalFontPermissionState(status.state);
-      if (typeof status.addEventListener === 'function') {
-        status.addEventListener('change', () => setLocalFontPermissionState(status.state));
-      } else {
-        status.onchange = () => setLocalFontPermissionState(status.state);
-      }
+      status.addEventListener('change', () => setLocalFontPermissionState(status.state));
     } catch (_) {}
     return localFontPermissionState;
   })();

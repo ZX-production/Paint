@@ -2,7 +2,7 @@
 
 function setClipboardImage(e, surface) {
   try { e.preventDefault(); } catch (_) {}
-  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+  if (!navigator.clipboard?.write) {
     showOperationError('Изображение доступно во внутреннем буфере Paint, но этот браузер не предоставляет системный буфер изображений.');
     return;
   }

@@ -30,10 +30,7 @@ function toDocumentCoordinate(value) {
 }
 
 function createLayerSurfaceException(message, name) {
-  if (typeof DOMException === 'function') return new DOMException(message, name);
-  const error = new Error(message);
-  error.name = name;
-  return error;
+  return new DOMException(message, name);
 }
 
 function createLayerTile(tx, ty, x, y, width, height, solidColor = null) {
@@ -851,7 +848,7 @@ class LayerSurface {
 
   touch() {
     this.revision++;
-    if (typeof noteProjectSaveSurfaceMutation === 'function') noteProjectSaveSurfaceMutation(this);
+    noteProjectSaveSurfaceMutation(this);
   }
 
   setBaseColor(color, touch = true, preserveTiles = false) {
@@ -874,9 +871,9 @@ class LayerSurface {
       this._tileEntriesCache = null;
     }
     this.baseColor = next;
-    if (!unchanged && typeof invalidateHistoryBaseColorCache === 'function') invalidateHistoryBaseColorCache();
+    if (!unchanged) invalidateHistoryBaseColorCache();
     if (touch) this.touch();
-    else if (typeof noteProjectSaveSurfaceMutation === 'function') noteProjectSaveSurfaceMutation(this);
+    else noteProjectSaveSurfaceMutation(this);
     return true;
   }
 
@@ -1002,7 +999,7 @@ class LayerSurface {
     }
     this.tiles.delete(tile.key);
     this._tileEntriesCache = null;
-    if (typeof invalidateHistoryTileRecipientCache === 'function') invalidateHistoryTileRecipientCache(this, tile.key);
+    invalidateHistoryTileRecipientCache(this, tile.key);
     const row = this.tilesByRow.get(ty);
     row?.delete(tx);
     if (row) row._orderedTiles = null;

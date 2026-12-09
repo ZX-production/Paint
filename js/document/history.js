@@ -20,7 +20,7 @@ const EMPTY_HISTORY_TILE_DATA = new WeakSet();
 const EMPTY_HISTORY_TILE_STATE = Object.freeze({ kind: 'empty' });
 
 function historyLayerHasSparseTiles(canvas) {
-  return typeof layerSurfaceIs === 'function' && layerSurfaceIs(canvas);
+  return layerSurfaceIs(canvas);
 }
 
 function getEmptyHistoryTileImage(width, height) {
@@ -75,14 +75,7 @@ const historyCoverageStores = new WeakMap();
 const historyCoverageStoreRetentions = new WeakMap();
 
 function createHistoryStorageSessionId() {
-  const source = typeof crypto !== 'undefined' ? crypto : null;
-  if (typeof source?.randomUUID === 'function') return source.randomUUID();
-  if (typeof source?.getRandomValues === 'function') {
-    const bytes = new Uint8Array(16);
-    source.getRandomValues(bytes);
-    return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
-  }
-  return Date.now().toString(36) + '-' + Math.floor(Math.random() * 0x7fffffff).toString(36);
+  return crypto.randomUUID();
 }
 
 function historyStorageSessionIdFromMarkerName(name) {
@@ -789,7 +782,7 @@ function setLayerVisibility(layer, visible) {
   if (layer.canvas && (typeof layer.canvas === 'object' || typeof layer.canvas === 'function')) {
     layerVisibilityByCanvas.set(layer.canvas, next);
   }
-  if (changed && typeof markDocumentRevision === 'function') markDocumentRevision();
+  if (changed) markDocumentRevision();
   return next;
 }
 
@@ -1195,7 +1188,7 @@ function deleteHistoryEntryTileValue(entry, canvas, tileKey, expectedValue) {
 }
 
 function historyMemoryBudgetBytes() {
-  const deviceMemory = typeof navigator !== 'undefined' ? Number(navigator.deviceMemory) : NaN;
+  const deviceMemory = Number(navigator.deviceMemory);
   if (!Number.isFinite(deviceMemory) || deviceMemory <= 0) return HISTORY_DEFAULT_MEMORY_BUDGET_BYTES;
   const mebibytes = Math.max(32, Math.min(256, Math.round(deviceMemory * 16)));
   return mebibytes * 1024 * 1024;
@@ -1204,7 +1197,7 @@ function historyMemoryBudgetBytes() {
 async function getHistoryStorageDirectory() {
   if (historyStorageDirectoryPromise) return historyStorageDirectoryPromise;
   if (historyStorageUnavailable || Date.now() < historyStorageRetryAfter) return null;
-  const storage = typeof navigator !== 'undefined' ? navigator.storage : null;
+  const storage = navigator.storage;
   if (!storage || typeof storage.getDirectory !== 'function') {
     historyStorageUnavailable = true;
     historyStorageStatus = 'memory-only';
@@ -1243,7 +1236,7 @@ async function writeHistoryPayloadBatch(records) {
   const directory = await getHistoryStorageDirectory();
   if (!directory || !historyStorageSessionId) return null;
   const totalBytes = records.reduce((sum, record) => sum + record.byteLength, 0);
-  const storage = typeof navigator !== 'undefined' ? navigator.storage : null;
+  const storage = navigator.storage;
   if (typeof storage?.estimate === 'function') {
     try {
       const estimate = await storage.estimate();
@@ -1255,9 +1248,7 @@ async function writeHistoryPayloadBatch(records) {
       }
     } catch (_) {}
   }
-  const randomPart = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : String(Math.floor(Math.random() * 0x7fffffff));
+  const randomPart = crypto.randomUUID();
   const fileName = HISTORY_STORED_FILE_PREFIX + historyStorageSessionId + '-' +
     Date.now() + '-' + historySpillSequence++ + '-' + randomPart + '.bin';
   let writer = null;
@@ -1355,8 +1346,7 @@ function scheduleHistoryStorageMaintenance() {
     pruneHistoryStorageReferences();
     scheduleHistorySpill();
   };
-  if (typeof queueMicrotask === 'function') queueMicrotask(run);
-  else Promise.resolve().then(run);
+  queueMicrotask(run);
 }
 
 function replaceMemoryHistoryPayloadWithStored(record, stored) {
@@ -1457,8 +1447,7 @@ function scheduleHistorySpill() {
     historySpillScheduled = false;
     void spillHistoryTilePayloads(false);
   };
-  if (typeof queueMicrotask === 'function') queueMicrotask(run);
-  else Promise.resolve().then(run);
+  queueMicrotask(run);
 }
 
 function historySnapshotHasStoredPayloads(snapshot) {
@@ -1989,12 +1978,12 @@ function beginDocumentMutation() {
       const gridButton = $('[data-act="toggleGrid"]');
       if (gridButton) gridButton.classList.toggle('active', state.gridEnabled);
       $$('#toolsGroup .btn').forEach(button => button.classList.toggle('active', button.dataset.tool === state.tool));
-      if (typeof syncPressedAccessibility === 'function') syncPressedAccessibility(document);
+      syncPressedAccessibility(document);
       const fontSelect = $('#fontSelect');
       if (fontSelect) {
-        const family = typeof resolveFontFamily === 'function' ? resolveFontFamily(state.fontFamily) : state.fontFamily;
+        const family = resolveFontFamily(state.fontFamily);
         fontSelect.textContent = family;
-        if (typeof fontFamilyCss === 'function') fontSelect.style.fontFamily = fontFamilyCss(family);
+        fontSelect.style.fontFamily = fontFamilyCss(family);
       }
       if (state.textField) applyTextFieldDOM(state.textField);
       updateInfo();
@@ -2071,7 +2060,7 @@ function beginDocumentMutation() {
     },
     commit(options = {}) {
       if (settled) return;
-      if (options.markRevision !== false && typeof markDocumentRevision === 'function') markDocumentRevision();
+      if (options.markRevision !== false) markDocumentRevision();
       pruneHistoryCoverageStoresForCanvases(historyCoverageStoreCleanupCanvases);
       settled = true;
       if (pendingDocumentMutationCount > 0) pendingDocumentMutationCount--;
@@ -2207,7 +2196,7 @@ function markLayerDirty(layer, rect = null, options = {}) {
     }
     for (const item of pending) invalidateHistoryTileRebaseCache(canvas, item.index);
     historyTileRebaseRecipientCache = new WeakMap();
-    if (options.invalidate !== false && typeof invalidateCompositeRect === 'function') invalidateCompositeRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    if (options.invalidate !== false) invalidateCompositeRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     return journal;
   }
 
@@ -2265,7 +2254,7 @@ function markLayerDirty(layer, rect = null, options = {}) {
     item.cache.scannedThrough = state.historyIndex;
     invalidateHistoryTileRebaseCache(canvas, item.idx);
   }
-  if (options.invalidate !== false && typeof invalidateCompositeRect === 'function') invalidateCompositeRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+  if (options.invalidate !== false) invalidateCompositeRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
   return journal;
 }
 
@@ -2625,7 +2614,7 @@ function pushPreparedHistory(nextSnapshot) {
   }
   historyTileRebaseRecipientCache = new WeakMap();
   syncHistoryLayerLayoutCache();
-  if (typeof markDocumentRevision === 'function') markDocumentRevision();
+  markDocumentRevision();
   invalidateFill();
   scheduleHistoryStorageMaintenance();
   try { updateHistoryButtons(); } catch (err) { console.error('Не удалось обновить кнопки истории:', err); }
@@ -2695,7 +2684,7 @@ function replaceTopHistory(options = {}) {
   historyTileRecipientCache = new WeakMap();
   historyTileRebaseRecipientCache = new WeakMap();
   syncHistoryLayerLayoutCache();
-  if (typeof markDocumentRevision === 'function') markDocumentRevision();
+  markDocumentRevision();
   scheduleHistoryStorageMaintenance();
   try { updateHistoryButtons(); } catch (err) { console.error('Не удалось обновить кнопки истории:', err); }
 }
@@ -2753,7 +2742,7 @@ function restoreSnapshot(s, targetHistoryIndex = null) {
     return false;
   }
   historyTileRecipientCache = new WeakMap();
-  if (typeof markDocumentRevision === 'function') markDocumentRevision();
+  markDocumentRevision();
   try { invalidateMaskCaches(); } catch (err) { console.error('Не удалось очистить кэш масок после восстановления истории:', err); }
   try { invalidateComposite(); } catch (err) { console.error('Не удалось очистить кэш композиции после восстановления истории:', err); }
   refreshHistoryRestoreUI();

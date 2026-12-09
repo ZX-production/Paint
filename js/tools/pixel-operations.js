@@ -19,9 +19,7 @@ function yieldPixelTask() {
 const PIXEL_TASK_SLICE_BUDGET_MS = 8;
 
 function pixelTaskNow() {
-  return typeof performance !== 'undefined' && typeof performance.now === 'function'
-    ? performance.now()
-    : Date.now();
+  return performance.now();
 }
 
 function createPixelTaskSlicer(operation) {

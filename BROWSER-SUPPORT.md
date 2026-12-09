@@ -139,3 +139,17 @@ The runtime gesture state is now mouse-specific and no longer stores or branches
 Pointer Events remain the single event path for mouse gestures. Keep pointer capture, pointer release, `pointercancel`, `lostpointercapture`, additional-button handling, and the window-level `mouseup` fallback: these are required for reliable mouse drag completion and cancellation outside the initiating element. The generated synthetic pointer-up events and test helpers continue to identify themselves as mouse events; trusted browser tests continue to verify that actual input is real mouse input.
 
 The application tool identifier `stylus` continues to mean the ordinary brush tool. No physical pen, touch, pressure, tilt, or alternative input support is added.
+
+## Stage 5 fallback and API simplification
+
+Completed for the current stable Blink target:
+
+- Removed compatibility branches for implicit `this` when `globalThis` is missing, Promise scheduling when `queueMicrotask` is missing, `Math.random`/Web Crypto alternatives for OPFS session identifiers, and `Date.now` when `performance.now` is unavailable.
+- Use Blink's native `matchMedia` and `MediaQueryList.addEventListener` directly; removed the legacy `addListener` event path.
+- Removed type-presence fallbacks for required Blink APIs (`Blob`, `DOMException`, `ClipboardItem`) and fixed-script-order application services that are guaranteed to be loaded before user actions.
+- Removed the old-browser download capability probe from the Blob sink. The Blob download route itself remains available when `showSaveFilePicker` is unavailable in the current context.
+- Kept genuine optional-capability handling: Clipboard API permissions, Local Font Access, File System Access picker availability, storage quota/OPFS access, and the OPFS-to-memory history path. Canvas allocation recovery and atomic project/document rollback also remain unchanged.
+- The adaptive memory budget still uses `navigator.deviceMemory` as an optional hint with a conservative default. Changing that heuristic requires measurements on representative desktop systems; this stage does not alter it.
+
+The supported input/browser policy is unchanged. No file format, import compatibility, undo history, memory recovery, save/cancel, or data-integrity behavior was intentionally removed.
+

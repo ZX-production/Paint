@@ -11,7 +11,7 @@
       writable: false,
     });
   }
-})(typeof globalThis === 'object' ? globalThis : this, function createProjectOutputWriterApi() {
+})(globalThis, function createProjectOutputWriterApi() {
   const PROJECT_FORMAT_VERSION = 6;
   const PROJECT_TILE_SIZE = 256;
   const PROJECT_HEADER_BYTES = Object.freeze([0x53, 0x46, 0x50, 0x36]);
@@ -32,7 +32,7 @@
   }
 
   function normalizeChunk(chunk) {
-    if (typeof Blob !== 'undefined' && chunk instanceof Blob) return chunk;
+    if (chunk instanceof Blob) return chunk;
     if (chunk instanceof Uint8Array) return chunk.slice();
     throw new TypeError('Поток проекта принимает только Blob и Uint8Array.');
   }
@@ -127,7 +127,7 @@
       await sink.write(chunk);
       return;
     }
-    if (!(typeof Blob !== 'undefined' && chunk instanceof Blob)) {
+    if (!(chunk instanceof Blob)) {
       throw new TypeError('Не удалось вычислить контрольную сумму блока проекта.');
     }
 

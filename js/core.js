@@ -120,7 +120,7 @@ function documentLoadSettingsChanged(previous) {
 }
 
 function beginDocumentLoadToken(options = {}) {
-  if (typeof closePasteConfirm === 'function' && typeof pendingPaste !== 'undefined' && pendingPaste) closePasteConfirm();
+  if (pendingPaste) closePasteConfirm();
   const textField = state.textField;
   const controller = new AbortController();
   return {
@@ -305,13 +305,13 @@ document.addEventListener('pointerdown', blockDocumentLoadingInput, true);
 document.addEventListener('wheel', blockDocumentLoadingInput, { capture: true, passive: false });
 
 function releaseTransientCanvasCaches() {
-  try { if (typeof invalidateCompositeCache === 'function') invalidateCompositeCache(); } catch (err) { console.error('Не удалось освободить кэш композиции:', err); }
-  try { if (typeof invalidateMaskCaches === 'function') invalidateMaskCaches(); } catch (err) { console.error('Не удалось освободить кэш масок:', err); }
-  try { if (typeof releaseFloatingPreviewScratch === 'function') releaseFloatingPreviewScratch(); } catch (err) { console.error('Не удалось освободить буфер предпросмотра:', err); }
-  try { if (typeof releaseFloatingMaskEdgeScratch === 'function') releaseFloatingMaskEdgeScratch(); } catch (err) { console.error('Не удалось освободить буферы границ выделения:', err); }
-  try { if (typeof releaseTextPreviewCaches === 'function') releaseTextPreviewCaches(); } catch (err) { console.error('Не удалось освободить кэш текстового предпросмотра:', err); }
-  try { if (typeof releaseLayerSurfaceScratchCaches === 'function') releaseLayerSurfaceScratchCaches(); } catch (err) { console.error('Не удалось освободить служебные буферы слоёв:', err); }
-  try { if (typeof releaseRectangleScratch === 'function') releaseRectangleScratch(); } catch (err) { console.error('Не удалось освободить временные буферы прямоугольника:', err); }
+  try { invalidateCompositeCache(); } catch (err) { console.error('Не удалось освободить кэш композиции:', err); }
+  try { invalidateMaskCaches(); } catch (err) { console.error('Не удалось освободить кэш масок:', err); }
+  try { releaseFloatingPreviewScratch(); } catch (err) { console.error('Не удалось освободить буфер предпросмотра:', err); }
+  try { releaseFloatingMaskEdgeScratch(); } catch (err) { console.error('Не удалось освободить буферы границ выделения:', err); }
+  try { releaseTextPreviewCaches(); } catch (err) { console.error('Не удалось освободить кэш текстового предпросмотра:', err); }
+  try { releaseLayerSurfaceScratchCaches(); } catch (err) { console.error('Не удалось освободить служебные буферы слоёв:', err); }
+  try { releaseRectangleScratch(); } catch (err) { console.error('Не удалось освободить временные буферы прямоугольника:', err); }
   try { checkerPattern = null; checkerPatternSize = 0; } catch (_) {}
 }
 
@@ -570,15 +570,9 @@ document.getElementById('saveProgressCancel')?.addEventListener('click', cancelA
 function setDocumentSaving(isSaving, kind = null, announcement = '') {
   savingProject = Boolean(isSaving);
   activeSaveKind = savingProject ? (kind === 'saveProject' ? 'saveProject' : 'save') : null;
-  if (typeof syncSaveControls === 'function') {
-    try { syncSaveControls(); } catch (error) { console.error('Не удалось обновить состояние кнопок сохранения:', error); }
-  }
-  if (typeof syncLayerActionAvailability === 'function') {
-    try { syncLayerActionAvailability(); } catch (error) { console.error('Не удалось обновить доступность операций со слоями:', error); }
-  }
-  if (typeof updateHistoryButtons === 'function') {
-    try { updateHistoryButtons(); } catch (error) { console.error('Не удалось обновить доступность истории:', error); }
-  }
+  try { syncSaveControls(); } catch (error) { console.error('Не удалось обновить состояние кнопок сохранения:', error); }
+  try { syncLayerActionAvailability(); } catch (error) { console.error('Не удалось обновить доступность операций со слоями:', error); }
+  try { updateHistoryButtons(); } catch (error) { console.error('Не удалось обновить доступность истории:', error); }
   const status = document.getElementById('saveStatus');
   if (status) {
     status.textContent = announcement || (savingProject
@@ -589,15 +583,9 @@ function setDocumentSaving(isSaving, kind = null, announcement = '') {
 
 function setDocumentRecoveryRequired(required) {
   documentRecoveryRequired = Boolean(required);
-  if (typeof syncSaveControls === 'function') {
-    try { syncSaveControls(); } catch (error) { console.error('Не удалось обновить доступность сохранения:', error); }
-  }
-  if (typeof syncLayerActionAvailability === 'function') {
-    try { syncLayerActionAvailability(); } catch (error) { console.error('Не удалось обновить доступность операций со слоями:', error); }
-  }
-  if (typeof updateHistoryButtons === 'function') {
-    try { updateHistoryButtons(); } catch (error) { console.error('Не удалось обновить доступность истории:', error); }
-  }
+  try { syncSaveControls(); } catch (error) { console.error('Не удалось обновить доступность сохранения:', error); }
+  try { syncLayerActionAvailability(); } catch (error) { console.error('Не удалось обновить доступность операций со слоями:', error); }
+  try { updateHistoryButtons(); } catch (error) { console.error('Не удалось обновить доступность истории:', error); }
   if (!documentRecoveryRequired) {
     const status = document.getElementById('saveStatus');
     if (status?.textContent.startsWith('Сохранение PNG недоступно')) status.textContent = '';
@@ -684,7 +672,7 @@ const fieldFocused = () => {
 const activeLayer = () => state.layers[state.activeLayerIndex];
 
 const scheduleRender = () => {
-  if (typeof cancelAntsAnimationTimer === 'function') cancelAntsAnimationTimer();
+  cancelAntsAnimationTimer();
   if (!renderFrameId) renderFrameId = requestAnimationFrame(loop);
 };
 
@@ -715,7 +703,7 @@ const renderBaseRect = rect => {
 
 const renderOverlay = () => { overlayDirty = true; antsDirty = true; scheduleRender(); };
 
-const invalidateMaskCaches = () => { maskFillCache = new WeakMap(); if (maskFillCompositeCache?.canvas) { maskFillCompositeCache.canvas.width = 1; maskFillCompositeCache.canvas.height = 1; } maskFillCompositeCache = null; if (typeof maskMarchingAntsCache !== 'undefined') maskMarchingAntsCache = null; if (typeof resizedFloatingMaskCache !== 'undefined') resizedFloatingMaskCache = null; if (typeof floatingMaskOutlineCache !== 'undefined') floatingMaskOutlineCache = null; };
+const invalidateMaskCaches = () => { maskFillCache = new WeakMap(); if (maskFillCompositeCache?.canvas) { maskFillCompositeCache.canvas.width = 1; maskFillCompositeCache.canvas.height = 1; } maskFillCompositeCache = null; maskMarchingAntsCache = null; resizedFloatingMaskCache = null; floatingMaskOutlineCache = null; };
 
 const invalidateComposite = () => { invalidateCompositeCache(); renderBase(); };
 

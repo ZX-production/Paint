@@ -59,10 +59,8 @@ const ANTS_DASH_SIZE = 2;
 const ANTS_PERIOD = ANTS_DASH_SIZE * 2;
 const ANTS_SPEED_PX_PER_SECOND = 22;
 const ANTS_FRAME_INTERVAL_MS = 1000 / 30;
-const prefersReducedMotionQuery = typeof window.matchMedia === 'function'
-  ? window.matchMedia('(prefers-reduced-motion: reduce)')
-  : null;
-let prefersReducedMotion = prefersReducedMotionQuery?.matches === true;
+const prefersReducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+let prefersReducedMotion = prefersReducedMotionQuery.matches === true;
 let antsAnimationTimestamp = null;
 let nextAntsAnimationAt = 0;
 let antsAnimationTimerId = 0;
@@ -77,13 +75,7 @@ function handleReducedMotionPreferenceChange(event) {
   scheduleRender();
 }
 
-if (prefersReducedMotionQuery) {
-  if (typeof prefersReducedMotionQuery.addEventListener === 'function') {
-    prefersReducedMotionQuery.addEventListener('change', handleReducedMotionPreferenceChange);
-  } else if (typeof prefersReducedMotionQuery.addListener === 'function') {
-    prefersReducedMotionQuery.addListener(handleReducedMotionPreferenceChange);
-  }
-}
+prefersReducedMotionQuery.addEventListener('change', handleReducedMotionPreferenceChange);
 let previousStaticOverlayRects = [];
 let antsOverlayVisible = false;
 let staticOverlayNeedsFullClear = true;

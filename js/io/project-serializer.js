@@ -3,10 +3,10 @@
 (function attachProjectSerializer(root, factory) {
   const writerApi = typeof module === 'object' && module && module.exports
     ? require('./project-writer.js')
-    : root?.ProjectOutputWriter;
+    : root.ProjectOutputWriter;
   const resourceLimitsApi = typeof module === 'object' && module && module.exports
     ? require('../document/resource-limits.js')
-    : root?.DocumentResourceLimits;
+    : root.DocumentResourceLimits;
   const api = factory(writerApi, resourceLimitsApi);
   if (typeof module === 'object' && module && module.exports) module.exports = api;
   if (root) {
@@ -17,7 +17,7 @@
       writable: false,
     });
   }
-})(typeof globalThis === 'object' ? globalThis : this, function createProjectSerializerApi(ProjectOutputWriter, DocumentResourceLimits) {
+})(globalThis, function createProjectSerializerApi(ProjectOutputWriter, DocumentResourceLimits) {
   const METADATA_CHUNK_CODE_UNITS = 65536;
   const preparedProjects = new WeakMap();
 
@@ -256,7 +256,7 @@
             wrapped.cause = error;
             throw wrapped;
           }
-          if (!(typeof Blob !== 'undefined' && blob instanceof Blob)) {
+          if (!(blob instanceof Blob)) {
             const error = new TypeError('Кодирование тайла должно возвращать Blob.');
             error.code = 'SAVE_TILE_ENCODE_FAILED';
             throw error;

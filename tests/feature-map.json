@@ -990,7 +990,8 @@
         "tests/unit/child-process.test.js",
         "tests/unit/failure-artifacts.test.js",
         "tests/unit/pointer-events.test.js",
-        "tests/unit/resource-constraint-audit.test.js"
+        "tests/unit/resource-constraint-audit.test.js",
+        "tests/unit/api-support.test.js"
       ],
       "integration": [
         "tests/integration/browser.test.js",

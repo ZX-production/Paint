@@ -8,7 +8,7 @@
       configurable: true, enumerable: true, value: api, writable: false,
     });
   }
-})(typeof globalThis === 'object' ? globalThis : this, function createDocumentResourceLimits() {
+})(globalThis, function createDocumentResourceLimits() {
   function assertDocumentDimensions(width, height) {
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
       throw new RangeError('Размеры холста должны быть положительными безопасными целыми числами.');

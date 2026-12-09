@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { webcrypto } = require('node:crypto');
 
 const root = path.resolve(__dirname, '../..');
 const historySource = fs.readFileSync(path.join(root, 'js/document/history.js'), 'utf8');
@@ -151,6 +152,9 @@ function makeHistoryHarness(width = 300, height = 280, suppliedCanvas = null) {
   };
   const sandbox = {
     state,
+    crypto: webcrypto,
+    navigator: { storage: null },
+    queueMicrotask,
     console: { error() {}, warn() {} },
     Map,
     WeakMap,
@@ -204,6 +208,12 @@ function makeHistoryHarness(width = 300, height = 280, suppliedCanvas = null) {
   `, sandbox);
   return { sandbox, state, canvas, width, height };
 }
+
+test('OPFS session identifiers use the secure-context UUID API', () => {
+  const { sandbox } = makeHistoryHarness();
+  const id = vm.runInContext('createHistoryStorageSessionId()', sandbox);
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+});
 
 function getPixel(canvas, x, y) {
   return Array.from(canvas.pixels.subarray((y * canvas.width + x) * 4, (y * canvas.width + x) * 4 + 4));

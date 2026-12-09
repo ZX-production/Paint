@@ -3,7 +3,7 @@
 let projectSaveSurfaceGuard = null;
 
 function noteProjectSaveSurfaceMutation(surface) {
-  if (projectSaveSurfaceGuard?.has(surface) && typeof markDocumentRevision === 'function') markDocumentRevision();
+  if (projectSaveSurfaceGuard?.has(surface)) markDocumentRevision();
 }
 
 function showOperationError(message) {
@@ -246,19 +246,6 @@ async function collectProjectTileEntries(surface, signal, onProgress = null) {
 }
 
 function createDownloadSaveSink(filename, mimeType) {
-  const probe = document.createElement('a');
-  const supportsDownload = typeof Blob === 'function' &&
-    typeof URL !== 'undefined' &&
-    typeof URL.createObjectURL === 'function' &&
-    typeof URL.revokeObjectURL === 'function' &&
-    'download' in probe &&
-    !!document.body;
-  if (!supportsDownload) {
-    throw createSaveOperationError(
-      'SAVE_DOWNLOAD_UNAVAILABLE',
-      'Браузер не поддерживает резервное скачивание файлов.',
-    );
-  }
   if (typeof filename !== 'string' || !filename.trim() ||
       typeof mimeType !== 'string' || !mimeType.trim()) {
     throw new TypeError('Для скачивания требуется имя файла и MIME-тип.');
@@ -438,10 +425,6 @@ function nativeFileSaveErrorMessage(error, format, stage) {
     return `Невозможно сохранить ${fileLabel}: имя выбранного файла должно оканчиваться на ${extension}. Сохранение отменено; выберите имя с правильным расширением.`;
   }
 
-  if (errorCode === 'SAVE_DOWNLOAD_UNAVAILABLE') {
-    return 'Браузер не поддерживает ни системное сохранение файла, ни резервное скачивание по ссылке. Откройте Paint в браузере с поддержкой загрузки файлов.';
-  }
-
   if (errorCode === 'SAVE_TILE_ENCODE_FAILED') {
     return 'Не удалось закодировать один из тайлов проекта в PNG. Файл проекта не завершён и не считается сохранённым. Повторите сохранение; при повторной ошибке проверьте состояние браузера и доступную память.';
   }
@@ -590,9 +573,7 @@ async function saveProject() {
     let assertDocumentStable;
     try {
       throwIfDocumentSaveCancelled(saveSignal);
-      const pendingLayerRename = typeof getLayerRenameSnapshotForProjectSave === 'function'
-        ? getLayerRenameSnapshotForProjectSave()
-        : null;
+      const pendingLayerRename = getLayerRenameSnapshotForProjectSave();
       projectState = {
         width: state.canvasW,
         height: state.canvasH,
@@ -701,9 +682,8 @@ async function saveProject() {
           startingFloating.angle === saved.angle && startingFloating.layerIndex === saved.layerIndex;
       };
       const renameStillMatches = () => {
-        if (!startingRename) return typeof getLayerRenameSnapshotForProjectSave !== 'function' ||
-          getLayerRenameSnapshotForProjectSave() === null;
-        const current = getLayerRenameSnapshotForProjectSave?.();
+        if (!startingRename) return getLayerRenameSnapshotForProjectSave() === null;
+        const current = getLayerRenameSnapshotForProjectSave();
         return current?.layer === startingRename.layer && current?.input === startingRename.input &&
           current?.name === startingRename.name && current?.value === startingRename.value;
       };

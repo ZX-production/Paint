@@ -5198,7 +5198,7 @@ module.exports = [
         const firstCache = surface._tileEntriesCache;
         const repeatedProgress = [];
         const repeated = await collectProjectTileEntries(surface, signal, update => repeatedProgress.push(update));
-        const firstOrder = first.map(tile => `${tile.ty}:${tile.tx}`);
+        const firstOrder = first.map(tile => tile.ty + ':' + tile.tx);
         const addTile = surface.setSolidTile(3, 3, [200, 30, 50, 255], false);
         const addInvalidated = surface._tileEntriesCache === null;
         const afterAdd = await collectProjectTileEntries(surface, signal);
@@ -5213,7 +5213,7 @@ module.exports = [
           addSucceeded: !!addTile, addInvalidatedCache: addInvalidated,
           afterAddCount: afterAdd.length, afterAddCached,
           removeSucceeded: removed, removeInvalidatedCache: removeInvalidated,
-          afterRemoveOrder: afterRemove.map(tile => `${tile.ty}:${tile.tx}`),
+          afterRemoveOrder: afterRemove.map(tile => tile.ty + ':' + tile.tx),
           afterRemoveCached: surface._tileEntriesCache === afterRemove,
         };
       })()`);

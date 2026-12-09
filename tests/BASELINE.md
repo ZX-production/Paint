@@ -103,3 +103,15 @@ Stage 1 makes two parity-preserving structural changes:
 Regression coverage now compares synchronous and cooperative mask output across source alpha 0/1/128/255, cropped document coordinates, a nonzero mask origin, and a deliberately unaligned RGBA view. PNG tests compare exact sync/async bytes, verify chunk length/type/data and an independent CRC implementation, cover sizes around the 8192-byte yield boundary, and assert that input payloads are not mutated.
 
 The resource-bound inventory has been re-audited against the implementation commit above. No logical canvas, layer-count, history-step, text-length, or project-size cap was added. The native Windows 11 x64 CI job is now defined but remains opt-in until a dedicated self-hosted Windows 11 x64 runner is registered and the repository variable is enabled. Its artifact name is `paint-native-windows-11-x64-results`.
+
+## Stage 2 — text layout and Unicode wrapping
+
+**Application source commit:** [14b81ae](https://github.com/ZX-production/Paint/commit/14b81ae0167e4ba49f2b866d836de032a8b2d82c)
+
+The successful Stage 1 CI run [#277](https://github.com/ZX-production/Paint/actions/runs/48352124611) measured the ordinary ~30k-character text-layout workload at **75.6 ms median / 92.8 ms p95** on the hosted Windows 11 ARM64 runner with the Windows x64 browser running under emulation. The original Stage 0 run measured 63.4 ms on a separate runner instance; those absolute values are retained as observations, not proof of a regression or speedup, because runner contention and CPU characteristics vary.
+
+Stage 2 consolidates the synchronous and cooperative wrapping algorithms into one generator-backed text-layout worker. The synchronous path drains it directly; the asynchronous path awaits the existing cooperative checkpoint at the same work boundaries, retaining cancellation and the configured time-slice budget. Long-word emergency wrapping now stores the `Intl.Segmenter` UTF-16 boundaries and uses `String.slice` for candidate measurement rather than repeatedly allocating grapheme subarrays and joining them. NBSP/NNBSP glue behavior, blank paragraphs, cache keys and cache limits remain unchanged.
+
+Regression tests compare sync and cooperative output for whitespace, NBSP/NNBSP, combining marks, flags, modifiers, joined emoji, CJK text and an 8,193-character unbroken token. They verify UTF-16 boundary reconstruction and that cancellation never publishes or caches a partial layout. The performance harness retains the ~30k ordinary-text case and adds a 12,000-grapheme unbroken-token case.
+
+No new document, text-length or cache ceiling was introduced. The existing cooperative slice budget, layout-cache limits and measurement-cache limits are unchanged. Stage 2 performance conclusions will use the completed CI report and remain qualified by the ARM64/emulated-x64 host; native x64 data still requires the dedicated runner described in [TESTING.md](../TESTING.md).

@@ -1,7 +1,7 @@
 # Resource-constraint inventory
 
 **Repository:** ZX-production/Paint  
-**Audited application-source commit:** `bc8aeb4a3e9a5ba8eea35c3b90610ddfc0ac2b37`  
+**Audited application-source commit:** `14b81ae0167e4ba49f2b866d836de032a8b2d82c`  
 **Audit date:** 2026-12-09  
 **Scope:** application JavaScript and HTML, document/layer/history storage, raster import, project I/O, rendering caches, and the resource-policy tests.
 

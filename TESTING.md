@@ -53,7 +53,7 @@ For PowerShell, set the same variables with $env:NAME = 'value' before running t
 
 ## Performance baseline
 
-npm run test:performance-baseline launches the same current Stable Blink executable used by the test environment and writes test-results/performance/baseline.json. It performs one warm-up and five measured samples for canvas initialization, viewport redraw, brush drawing, rectangle drawing, flood fill, text layout, PNG export, and project serialization.
+npm run test:performance-baseline launches the same current Stable Blink executable used by the test environment and writes test-results/performance/baseline.json. It performs one warm-up and five measured samples for canvas initialization, viewport redraw, brush drawing, rectangle drawing, flood fill, ordinary ~30k-character text layout, a 12,000-character unbroken token, PNG export, and project serialization.
 
 The report includes raw samples, median, range, p95, workload parameters, browser/host details, current CI coverage when available, and every exported browser regression case. It does not enforce performance thresholds: runner contention, CPU architecture, browser build, and the headless/GPU-disabled harness can change absolute timings. Compare reports only when those conditions and inputs match. In particular, check the actual host architecture; the current hosted runner executes the Windows x64 browser under x64 emulation on Windows 11 ARM64, so it is not a native x64 performance result.
 

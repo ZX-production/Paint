@@ -5252,6 +5252,8 @@ module.exports = [
           ty,
           values: row._orderedTiles?.map(tile => tile.tx) || null,
         }));
+        const cacheStored = snapshot._tileEntriesCache === entries;
+        const cacheFrozen = Object.isFrozen(entries);
         snapshotResult.dispose();
         const fallback = createLayerSurface(4 * LAYER_TILE_SIZE, 2 * LAYER_TILE_SIZE);
         fallback.setSolidTile(3, 1, [1, 2, 3, 255], false);
@@ -5261,8 +5263,8 @@ module.exports = [
         const fallbackEntries = await collectProjectTileEntries(fallback, new AbortController().signal);
         return {
           coordinates: entries.map(tile => [tile.ty, tile.tx]),
-          cacheStored: snapshot._tileEntriesCache === entries,
-          cacheFrozen: Object.isFrozen(entries),
+          cacheStored,
+          cacheFrozen,
           snapshotCacheInitiallyEmpty,
           sourceCacheRemainedEmpty: surface._tileEntriesCache === null,
           rowOrders,

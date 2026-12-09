@@ -8,7 +8,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "test": "npm run test:checks && npm run test:unit && npm run test:integration && npm run test:browser",
+    "test": "npm run test:checks && npm run test:unit && npm run test:integration && npm run test:browser && npm run test:performance-baseline",
     "test:checks": "npm run test:syntax && npm run test:static && npm run test:feature-map",
     "test:syntax": "node tests/check-syntax.js",
     "test:static": "node tests/static-analysis.mjs",
@@ -23,7 +23,8 @@
     "test:coverage:baseline": "node tests/coverage-baseline.mjs --write",
     "test:coverage:baseline:print": "node tests/coverage-baseline.mjs --print",
     "test:coverage:check": "node tests/coverage-baseline.mjs --check",
-    "test:blink-smoke": "node tests/blink-smoke.cjs"
+    "test:blink-smoke": "node tests/blink-smoke.cjs",
+    "test:performance-baseline": "node tests/performance-baseline.cjs"
   },
   "devDependencies": {
     "selenium-webdriver": "4.54.0"

@@ -161,36 +161,39 @@ function renderMarkdown(manifest, stats) {
   const lines = [
     '# Карта покрытия функциональности Paint',
     '',
-    'Карта связывает пользовательские возможности и внутренние подсистемы с существующими модульными и интеграционными проверками. В списке браузерных сценариев приведены репрезентативные проверки; полный набор выполняется через `npm test`.',
+    'Краткая карта связывает продуктовые области с тестовыми модулями. Полный перечень сценариев и точные связи хранятся в [машинно-читаемом манифесте](feature-map.json).',
     '',
-    `**Функциональных областей:** ${stats.featureCount}. **Привязанных браузерных сценариев:** ${stats.mappedScenarioCount}. **Модулей браузерных сценариев:** ${stats.browserCaseFileCount}. **Файлов тестов:** ${stats.testFileCount}.`,
+    `**Областей:** ${stats.featureCount}. **Уникальных браузерных сценариев:** ${stats.mappedScenarioCount}. **Browser case-модулей:** ${stats.browserCaseFileCount}. **Файлов тестов:** ${stats.testFileCount}.`,
     '',
   ];
   for (const feature of manifest.features) {
-    lines.push(`## ${feature.title}`, '', feature.purpose, '');
-    lines.push(`**Unit:** ${feature.unit.length ? feature.unit.map(file => `\`${file}\``).join(', ') : 'отдельные unit-тесты не выделены'}`);
-    lines.push(`**Integration:** ${feature.integration.length ? feature.integration.map(file => `\`${file}\``).join(', ') : 'нет отдельных интеграционных файлов'}`, '');
-    if (feature.scenarios.length) {
-      lines.push('**Проверяемые браузерные сценарии:**');
-      for (const scenario of feature.scenarios) lines.push(`- \`${scenario.file}\` — ${scenario.name}`);
-      lines.push('');
-    }
+    const browserFiles = [...new Set(feature.scenarios.map(scenario => scenario.file))].sort();
+    const formatFiles = files => files.length
+      ? files.map(file => `\\u0060${file}\\u0060`).join(', ')
+      : '—';
+    lines.push(
+      `## ${feature.title}`,
+      '',
+      feature.purpose,
+      '',
+      `- **Unit:** ${formatFiles(feature.unit)}`,
+      `- **Integration:** ${formatFiles(feature.integration)}`,
+      `- **Browser:** ${feature.scenarios.length} сценариев; ${formatFiles(browserFiles)}`,
+      '',
+    );
   }
   lines.push(
-    '## Измерение покрытия кода',
+    '## Покрытие кода',
     '',
-    'Команда `npm run test:coverage` запускает воспроизводимые браузерные шарды и Canvas-проверки с V8 Precise Coverage в актуальном Chromium. Отчёт по исполняемым операторам для каждого JS-модуля создаётся в `test-results/coverage/coverage-summary.md` и `coverage-summary.json`. Это statement coverage, а не branch coverage.',
+    'V8 Precise Coverage измеряет покрытие исполняемых JavaScript-операторов, а не ветвей. Сценарии, помеченные coverageExclude, продолжают выполняться в обычном браузерном наборе и исключаются только из профилирования; причины приведены в отчёте покрытия.',
     '',
-    'Два особо тяжёлых flood-fill stress-сценария исключены только из профилирования, поскольку точный V8-счётчик непропорционально замедляет обработку миллионов пикселей. Оба сценария продолжают выполняться в обычном `npm test`.',
+    '## Поддержка карты',
     '',
-    '## Как поддерживать карту',
-    '',
-    'При добавлении, переименовании или удалении unit-, integration- или browser-сценария обновите `tests/feature-map.json`. Команда `npm run test:feature-map` проверяет существование и привязку каждого исполняемого тестового файла, а также соответствие всех браузерных case-модулей реестру и карте.',
+    'Обновляйте tests/feature-map.json при добавлении, переименовании или удалении тестовых файлов и браузерных сценариев. Затем выполните npm run test:feature-map:write и npm run test:feature-map.',
     '',
   );
-  return lines.join('\n');
+  return lines.join('\\n');
 }
-
 try {
   verifyTestPathTraversalIsRejected();
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));

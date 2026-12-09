@@ -903,17 +903,21 @@ async function saveProject() {
   }
 }
 
-async function updateProjectChecksumFromBlob(checksum, blob, loadToken, signal = null) {
-  if (!checksum || typeof checksum.update !== 'function' || !blob || typeof blob.stream !== 'function') {
-    throw new Error('Некорректные данные проверки целостности проекта.');
-  }
-  const reader = blob.stream().getReader();
-  const cancelReader = () => {
+function createProjectReaderAbortHandler(reader, signal) {
+  return () => {
     try {
       const cancellation = reader.cancel(signal?.reason);
       cancellation?.catch?.(() => {});
     } catch (_) {}
   };
+}
+
+async function updateProjectChecksumFromBlob(checksum, blob, loadToken, signal = null) {
+  if (!checksum || typeof checksum.update !== 'function' || !blob || typeof blob.stream !== 'function') {
+    throw new Error('Некорректные данные проверки целостности проекта.');
+  }
+  const reader = blob.stream().getReader();
+  const cancelReader = createProjectReaderAbortHandler(reader, signal);
   signal?.addEventListener('abort', cancelReader, { once: true });
   try {
     while (true) {
@@ -1028,12 +1032,7 @@ async function parseProjectMetadata(blob, loadToken, layerHandlers = null, optio
   const mode = options.mode || 'full';
   const reader = blob.stream().getReader();
   const signal = loadToken?.signal;
-  const cancelReader = () => {
-    try {
-      const cancellation = reader.cancel(signal?.reason);
-      cancellation?.catch?.(() => {});
-    } catch (_) {}
-  };
+  const cancelReader = createProjectReaderAbortHandler(reader, signal);
   signal?.addEventListener('abort', cancelReader, { once: true });
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let decoded = '';
@@ -1386,7 +1385,6 @@ async function openProjectFile(file, loadToken = beginDocumentLoadToken(), optio
       (Object.hasOwn(meta, 'settings') && (!meta.settings || typeof meta.settings !== 'object' || Array.isArray(meta.settings)))) {
     throw new Error('Некорректные метаданные проекта.');
   }
-  DocumentResourceLimits.assertDocumentDimensions(meta.width, meta.height);
   const decodedLayers = [];
   const payloadStartOffset = offset;
   const payloadBytesTotal = Math.max(0, payloadEnd - payloadStartOffset);

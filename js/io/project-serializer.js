@@ -64,7 +64,6 @@
         project.activeLayerIndex < 0 || project.layers.length < 1 || project.activeLayerIndex >= project.layers.length) {
       throw new RangeError('Параметры документа содержат недопустимые значения.');
     }
-    DocumentResourceLimits.assertDocumentDimensions(project.width, project.height);
     if (!project.settings || typeof project.settings !== 'object' || Array.isArray(project.settings)) {
       throw new TypeError('Настройки документа должны быть объектом.');
     }

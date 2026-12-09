@@ -9,18 +9,21 @@
     });
   }
 })(globalThis, function createDocumentResourceLimits() {
-  function assertDocumentDimensions(width, height) {
+  function assertPositiveSafeDimensions(width, height, message) {
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
-      throw new RangeError('Размеры холста должны быть положительными безопасными целыми числами.');
+      throw new RangeError(message);
     }
     return true;
   }
 
+  function assertDocumentDimensions(width, height) {
+    return assertPositiveSafeDimensions(width, height,
+      'Размеры холста должны быть положительными безопасными целыми числами.');
+  }
+
   function assertRasterDimensions(width, height) {
-    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
-      throw new RangeError('Размеры изображения должны быть положительными безопасными целыми числами.');
-    }
-    return true;
+    return assertPositiveSafeDimensions(width, height,
+      'Размеры изображения должны быть положительными безопасными целыми числами.');
   }
 
   return Object.freeze({ assertDocumentDimensions, assertRasterDimensions });

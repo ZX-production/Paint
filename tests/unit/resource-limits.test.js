@@ -24,6 +24,17 @@ test('raster dimensions have no artificial side or total-pixel rejection budget'
   assert.throws(() => limits.assertRasterDimensions(Number.MAX_SAFE_INTEGER + 1, 1), RangeError);
 });
 
+test('document and raster assertions share dimension validation but preserve their error contexts', () => {
+  assert.throws(() => limits.assertDocumentDimensions(0, 1), {
+    name: 'RangeError',
+    message: 'Размеры холста должны быть положительными безопасными целыми числами.',
+  });
+  assert.throws(() => limits.assertRasterDimensions(0, 1), {
+    name: 'RangeError',
+    message: 'Размеры изображения должны быть положительными безопасными целыми числами.',
+  });
+});
+
 test('project import no longer exposes device-memory-derived tile or decoded-pixel rejection budgets', () => {
   assert.equal(Object.hasOwn(limits, 'getAdaptiveResourceLimits'), false);
   assert.equal(Object.hasOwn(limits, 'createProjectImportBudget'), false);

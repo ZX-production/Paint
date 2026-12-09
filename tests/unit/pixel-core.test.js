@@ -62,6 +62,20 @@ test('PixelCore shares mask storage code while preserving typed-array representa
   }
 });
 
+test('packed mask dimension checks share one predicate while retaining caller-specific behavior', () => {
+  assert.throws(() => PixelCore.createPackedMask(0, 1), {
+    name: 'RangeError',
+    message: 'Invalid mask dimensions.',
+  });
+  assert.equal(PixelCore.isFullMask({ w: 0, h: 1, count: 0 }, 0, 1), false);
+
+  const image = { width: 1, height: 1, data: new Uint8ClampedArray(4) };
+  assert.throws(() => PixelCore.floodMask(image, 0, 0, 0, null, 0, 1), {
+    name: 'RangeError',
+    message: 'Invalid flood dimensions.',
+  });
+});
+
 function pixelAt(image, x, y) {
   const offset = (y * image.width + x) * 4;
   return Array.from(image.data.subarray(offset, offset + 4));

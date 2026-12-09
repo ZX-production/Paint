@@ -15,6 +15,10 @@ function layerColorCss(color) {
   return `rgba(${color[0]},${color[1]},${color[2]},${color[3] / 255})`;
 }
 
+function hasValidLayerDimensions(width, height) {
+  return Number.isSafeInteger(width) && Number.isSafeInteger(height) && width >= 1 && height >= 1;
+}
+
 function toCanvasLong(value) {
   const integer = Math.trunc(+value);
   if (!Number.isFinite(integer) || integer < -0x80000000 || integer > 0x7fffffff) {
@@ -400,7 +404,7 @@ class LayerSurfaceContext {
   }
 
   createImageData(width, height) {
-    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) throw new RangeError('Некорректный размер ImageData.');
+    if (!hasValidLayerDimensions(width, height)) throw new RangeError('Некорректный размер ImageData.');
     return new ImageData(width, height);
   }
 
@@ -830,7 +834,7 @@ class LayerSurfaceContext {
 
 class LayerSurface {
   constructor(width, height) {
-    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) throw new RangeError('Размеры слоя должны быть положительными целыми числами.');
+    if (!hasValidLayerDimensions(width, height)) throw new RangeError('Размеры слоя должны быть положительными целыми числами.');
     this.width = width;
     this.height = height;
     this.tiles = new Map();

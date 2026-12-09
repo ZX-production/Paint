@@ -19,8 +19,12 @@ var PixelCore = (() => {
   const maskSetRange = (mask, start, end) => maskStorageSetRange(mask, start, end, true, true, false, 'Missing packed mask data.', true);
   const maskSetSpan = (mask, y, left, right) => maskStorageSetSpan(mask, y, left, right, true, true, false, 'Missing packed mask data.');
 
+  function hasPositiveSafeDimensions(width, height) {
+    return Number.isSafeInteger(width) && Number.isSafeInteger(height) && width >= 1 && height >= 1;
+  }
+
   function createPackedMask(width, height) {
-    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
+    if (!hasPositiveSafeDimensions(width, height)) {
       throw new RangeError('Invalid mask dimensions.');
     }
     const pixels = width * height;
@@ -32,7 +36,7 @@ var PixelCore = (() => {
 
   function isFullMask(mask, width = mask?.w, height = mask?.h) {
     if (!mask || mask.rect === true || mask.w !== width || mask.h !== height ||
-        !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) return false;
+        !hasPositiveSafeDimensions(width, height)) return false;
     if (mask.count !== undefined && mask.count !== null) {
       try {
         if (BigInt(mask.count) === BigInt(width) * BigInt(height)) return true;
@@ -59,10 +63,8 @@ var PixelCore = (() => {
     const regionPixels = Number.isSafeInteger(regionPixelsNumber)
       ? regionPixelsNumber
       : BigInt(sourceWidth) * BigInt(sourceHeight);
-    if (!Number.isSafeInteger(fullWidth) || !Number.isSafeInteger(fullHeight) ||
-        fullWidth < 1 || fullHeight < 1 ||
-        !Number.isSafeInteger(sourceWidth) || !Number.isSafeInteger(sourceHeight) ||
-        sourceWidth < 1 || sourceHeight < 1 ||
+    if (!hasPositiveSafeDimensions(fullWidth, fullHeight) ||
+        !hasPositiveSafeDimensions(sourceWidth, sourceHeight) ||
         !Number.isSafeInteger(originX) || !Number.isSafeInteger(originY)) {
       throw new RangeError('Invalid flood dimensions.');
     }

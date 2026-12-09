@@ -60,7 +60,7 @@ async function main() {
       height: 900,
       deviceScaleFactor: 1,
     });
-    const chromiumLaunchAndReadyMs = Date.now() - launchStartedAt;
+    const chromiumLaunchAndPaintReadyMs = Date.now() - launchStartedAt;
     const browserVersion = await browser.send('Browser.getVersion');
     const measurements = await browser.evaluate(BROWSER_BENCHMARK_SOURCE, { timeout: 300000 });
     browser.assertNoExternalRequests();

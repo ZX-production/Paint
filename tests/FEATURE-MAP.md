@@ -267,7 +267,7 @@ Flood fill, выбор связных областей, отмена длите�
 - `tests/integration/browser/project-io.cases.js` — legacy SFP1 and SFP2 projects are imported into sparse layer surfaces
 - `tests/integration/browser/project-io.cases.js` — a malformed project is rejected without replacing the current document
 - `tests/integration/browser/project-io.cases.js` — legacy project sensitivity percentages migrate to integer channel tolerance
-- `tests/integration/browser/project-io.cases.js` — project save reports a clear error when neither a native picker nor browser download support is available
+- `tests/integration/browser/project-io.cases.js` — project save uses Blob download when the native file picker is unavailable
 - `tests/integration/browser/project-io.cases.js` — project toolbar save opens the picker without committing an active layer rename
 - `tests/integration/browser/project-io.cases.js` — canceling the project picker leaves an active layer rename uncommitted
 - `tests/integration/browser/project-io.cases.js` — save picker security failures explain browser access restrictions for both formats

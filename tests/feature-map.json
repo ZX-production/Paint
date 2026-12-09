@@ -791,7 +791,7 @@
         },
         {
           "file": "tests/integration/browser/project-io.cases.js",
-          "name": "project save reports a clear error when neither a native picker nor browser download support is available"
+          "name": "project save uses Blob download when the native file picker is unavailable"
         },
         {
           "file": "tests/integration/browser/project-io.cases.js",

@@ -576,39 +576,38 @@ module.exports = [
   },
   {
     freshPage: true,
-    name: 'project save reports a clear error when neither a native picker nor browser download support is available',
+    name: 'project save uses Blob download when the native file picker is unavailable',
     run: async browser => {
       const result = await browser.evaluate(`(async () => {
         initCanvas(1024, 512, '00000000');
         const pickerDescriptor = Object.getOwnPropertyDescriptor(window, 'showSaveFilePicker');
-        const objectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+        const clickDescriptor = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'click');
         const originalError = showOperationError;
         const originalConsoleError = console.error;
         const errors = [];
-        let downloadClicks = 0;
-        const clickDescriptor = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'click');
+        const downloads = [];
         showOperationError = message => errors.push(message);
         console.error = () => {};
         window.showSaveFilePicker = undefined;
-        Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: undefined });
-        HTMLAnchorElement.prototype.click = function() { if (this.download) downloadClicks++; };
+        HTMLAnchorElement.prototype.click = function() {
+          if (this.download) downloads.push({ name: this.download, href: this.href });
+        };
         try { await saveProject(); }
         finally {
           showOperationError = originalError;
           console.error = originalConsoleError;
           if (pickerDescriptor) Object.defineProperty(window, 'showSaveFilePicker', pickerDescriptor);
           else delete window.showSaveFilePicker;
-          if (objectUrlDescriptor) Object.defineProperty(URL, 'createObjectURL', objectUrlDescriptor);
-          else delete URL.createObjectURL;
           if (clickDescriptor) Object.defineProperty(HTMLAnchorElement.prototype, 'click', clickDescriptor);
           else delete HTMLAnchorElement.prototype.click;
         }
-        return { errors, downloadClicks, saving: savingProject };
+        return { errors, downloads, saving: savingProject };
       })()`);
-      assert.equal(result.downloadClicks, 0);
       assert.equal(result.saving, false);
-      assert.equal(result.errors.length, 1);
-      assert.match(result.errors[0], /не поддерживает.*скачивание/i);
+      assert.deepEqual(result.errors, []);
+      assert.equal(result.downloads.length, 1);
+      assert.equal(result.downloads[0].name, 'canvas.paint');
+      assert.match(result.downloads[0].href, /^blob:/);
     },
   },
   {

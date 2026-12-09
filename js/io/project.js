@@ -52,7 +52,7 @@ function createProjectSnapshotLayerSurface(source, changedRects, signal) {
   try {
     if (sparseSource) {
       snapshot.baseColor = sparseSource.baseColor ? sparseSource.baseColor.slice() : null;
-      const sourceEntries = sparseSource.tileEntries();
+      const sourceEntries = sparseSource.tiles.values();
       for (const tile of sourceEntries) {
         throwIfDocumentSaveCancelled(signal);
         snapshot.tiles.set(tile.key, tile);
@@ -60,7 +60,7 @@ function createProjectSnapshotLayerSurface(source, changedRects, signal) {
         if (!row) snapshot.tilesByRow.set(tile.ty, row = new Map());
         row.set(tile.tx, tile);
       }
-      snapshot._tileEntriesCache = sourceEntries;
+      // Tile order is rebuilt by the cancellable row-index collector when saving.
 
       const detachedKeys = new Set();
       for (const rect of changedRects) {

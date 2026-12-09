@@ -5244,11 +5244,15 @@ module.exports = [
             surface.setSolidTile(tx, ty, [40 + tx, 90 + ty, 150, 255], false);
           }
         }
-        const entries = await collectProjectTileEntries(surface, new AbortController().signal);
-        const rowOrders = [...surface.tilesByRow].map(([ty, row]) => ({
+        const snapshotResult = createProjectSnapshotLayerSurface(surface, [], new AbortController().signal);
+        const snapshot = snapshotResult.surface;
+        const snapshotCacheInitiallyEmpty = snapshot._tileEntriesCache === null && surface._tileEntriesCache === null;
+        const entries = await collectProjectTileEntries(snapshot, new AbortController().signal);
+        const rowOrders = [...snapshot.tilesByRow].map(([ty, row]) => ({
           ty,
           values: row._orderedTiles?.map(tile => tile.tx) || null,
         }));
+        snapshotResult.dispose();
         const fallback = createLayerSurface(4 * LAYER_TILE_SIZE, 2 * LAYER_TILE_SIZE);
         fallback.setSolidTile(3, 1, [1, 2, 3, 255], false);
         fallback.setSolidTile(0, 0, [4, 5, 6, 255], false);
@@ -5257,8 +5261,10 @@ module.exports = [
         const fallbackEntries = await collectProjectTileEntries(fallback, new AbortController().signal);
         return {
           coordinates: entries.map(tile => [tile.ty, tile.tx]),
-          cacheStored: surface._tileEntriesCache === entries,
+          cacheStored: snapshot._tileEntriesCache === entries,
           cacheFrozen: Object.isFrozen(entries),
+          snapshotCacheInitiallyEmpty,
+          sourceCacheRemainedEmpty: surface._tileEntriesCache === null,
           rowOrders,
           fallbackCoordinates: fallbackEntries.map(tile => [tile.ty, tile.tx]),
           fallbackCacheStored: fallback._tileEntriesCache === fallbackEntries,
@@ -5268,6 +5274,8 @@ module.exports = [
       assert.deepEqual(result.coordinates, expected);
       assert.equal(result.cacheStored, true);
       assert.equal(result.cacheFrozen, true);
+      assert.equal(result.snapshotCacheInitiallyEmpty, true);
+      assert.equal(result.sourceCacheRemainedEmpty, true);
       assert.equal(result.rowOrders.length, 7);
       assert.ok(result.rowOrders.every(row =>
         row.values && row.values.length === 9 &&

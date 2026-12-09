@@ -2264,7 +2264,7 @@ module.exports = [
             errors: test.errors,
           };
         })()`);
-        assert.deepEqual(result.outputs.map(output => output.suggestedName), ['canvas.png', 'canvas.paint', 'canvas.png', 'canvas.paint'], 'Ctrl/Cmd+S saves PNG; Ctrl/Cmd+Shift+S saves the editable project.');
+        assert.deepEqual(result.outputs.map(output => output.suggestedName), ['canvas.png', 'canvas.paint', 'canvas.png', 'canvas.paint'], 'Ctrl+S saves PNG; Ctrl+Shift+S saves the editable project.');
         assert.ok(result.outputs.every(output => output.userActivation), 'Native pickers must be opened during the trusted save-button interaction.');
         assert.ok(result.outputs.every(output => output.closed && !output.aborted));
         assert.ok(result.outputs.every(output => output.excludeAcceptAllOption === true));
@@ -2478,8 +2478,8 @@ module.exports = [
       assert.match(result.recoveryState.pngTitle, /недоступно.*восстановления/i);
       assert.equal(result.recoveryState.projectEnabled, true);
       assert.equal(result.recoveryActions.pngCalls, 0, 'PNG must not be invoked while the document requires recovery.');
-      assert.equal(result.recoveryActions.projectCalls, 2, 'The project button and Ctrl/Cmd+Shift+S must remain available.');
-      assert.equal(result.recoveryActions.pngShortcutPrevented, true, 'Ctrl/Cmd+S must not open the browser Save Page dialog.');
+      assert.equal(result.recoveryActions.projectCalls, 2, 'The project button and Ctrl+Shift+S must remain available.');
+      assert.equal(result.recoveryActions.pngShortcutPrevented, true, 'Ctrl+S must not open the browser Save Page dialog.');
       assert.equal(result.recoveryActions.projectShortcutPrevented, true);
       assert.equal(result.recoveryBackupState.filename, 'canvas.paint');
       assert.equal(result.recoveryBackupState.type, 'application/x-single-file-paint');

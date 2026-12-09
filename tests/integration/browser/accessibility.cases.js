@@ -205,7 +205,7 @@ module.exports = [
       assert.match(result.saveTitle, /PNG.*Ctrl\/Cmd\+S/);
       assert.match(result.saveProjectTitle, /проект.*Ctrl\/Cmd\+Shift\+S/i);
       assert.equal(result.undoLabel, 'Отменить последнее действие');
-      assert.match(result.undoShortcuts, /Control\+Z.*Meta\+Z/);
+      assert.equal(result.undoShortcuts, 'Control+Z');
       assert.match(result.pasteTransformTitle, /Расширить холст.*не уменьшается/i);
       assert.match(result.pasteTransformLabel, /Расширить холст/i);
       assert.match(result.viewDescription, /Колесо мыши.*Средняя кнопка мыши/i);
@@ -922,8 +922,8 @@ module.exports = [
         assert.equal(handle.role, 'button');
         assert.ok(handle.label?.includes('маркер изменения размера'));
         assert.ok(handle.description?.includes('Shift и стрелка перемещают поле'));
-        assert.ok(handle.description?.includes('Ctrl/Cmd и стрелка'));
-        assert.ok(handle.shortcuts?.includes('Meta+ArrowRight'));
+        assert.ok(handle.description?.includes('Ctrl и стрелка'));
+        assert.ok(handle.shortcuts?.includes('Control+ArrowRight'));
         assert.ok(handle.shortcuts?.includes('Alt+ArrowRight'));
         assert.equal(handle.tabIndex, 0, `${handle.name} handle must be keyboard reachable.`);
 

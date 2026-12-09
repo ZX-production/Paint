@@ -127,3 +127,30 @@ test('the whole application remains aligned with the mouse-only Blink support co
   assert.match(workflow, /Chromium statement coverage and regression guard/);
   assert.match(workflow, /Required CI gate/);
 });
+
+test('the supported keyboard and CI contract is Windows 11 with Ctrl-only shortcuts', () => {
+  const scriptFiles = collectJavaScriptFiles(path.join(root, 'js'));
+  for (const filename of scriptFiles) {
+    const source = fs.readFileSync(filename, 'utf8');
+    assert.doesNotMatch(source, /\\bmetaKey\\b/,
+      path.relative(root, filename) + ' must not retain macOS modifier handling.');
+    assert.doesNotMatch(source, /Ctrl\\/Cmd|Meta\\+(?:S|Z|Arrow)/,
+      path.relative(root, filename) + ' must document only Windows keyboard shortcuts.');
+  }
+
+  const html = read('index.html');
+  assert.doesNotMatch(html, /\\bMeta\\+/,
+    'Canvas keyboard shortcut metadata must not advertise macOS bindings.');
+
+  const workflow = read('.github/workflows/rectangle-tests.yml');
+  assert.match(workflow, /runs-on:\\s*windows-11-arm/,
+    'CI must execute on a Windows 11 runner.');
+  assert.match(workflow, /chrome-version:\\s*stable/,
+    'CI must install the current stable Blink browser.');
+  assert.doesNotMatch(workflow, /ubuntu-|windows-latest|macos-/,
+    'CI must not spend resources on unsupported operating systems.');
+
+  const packageJson = JSON.parse(read('package.json'));
+  assert.equal(packageJson.engines.node, '>=26',
+    'The single supported CI runtime must be Node 26 or newer.');
+});

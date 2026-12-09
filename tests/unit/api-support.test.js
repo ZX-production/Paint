@@ -149,7 +149,7 @@ test('the supported keyboard and CI contract is Windows 11 with Ctrl-only shortc
     'CI must execute on a Windows 11 runner.');
   assert.match(workflow, /CHROMEDRIVER_BIN/,
     'CI must install the current stable Chrome and matching driver.');
-  assert.match(workflow, /last-known-good-versions\.json/,
+  assert.match(workflow, /last-known-good-versions-with-downloads\.json/,
     'CI must resolve the latest stable browser release at run time.');
   assert.doesNotMatch(workflow, /ubuntu-|windows-latest|macos-/,
     'CI must not spend resources on unsupported operating systems.');

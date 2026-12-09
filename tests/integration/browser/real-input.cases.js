@@ -120,12 +120,10 @@ module.exports = [
         const y = bounds.top + 25;
         const cases = [
           ['left-ctrl', 0, { ctrlKey: true }, 'add'],
-          ['left-meta', 0, { metaKey: true }, 'add'],
           ['left-alt', 0, { altKey: true }, 'subtract'],
           ['left-none', 0, {}, 'replace'],
           ['right-none', 2, {}, 'replace'],
           ['right-ctrl', 2, { ctrlKey: true }, 'invert'],
-          ['right-meta', 2, { metaKey: true }, 'invert'],
           ['right-alt', 2, { altKey: true }, 'intersect'],
         ];
         const modes = [];
@@ -292,7 +290,7 @@ module.exports = [
     },
   },
   {
-    name: 'Meta-click samples the visible composite with the matching primary or secondary color in brush and fill tools',
+    name: 'Ctrl-click samples the visible composite with the matching primary or secondary color in brush and fill tools',
     freshPage: true,
     run: async browser => {
       const result = await browser.evaluate(`(() => {
@@ -307,13 +305,13 @@ module.exports = [
         const bounds = getDocumentClientRect().documentBounds;
         const x = bounds.left + 12.5, y = bounds.top + 14.5;
         setTool('stylus');
-        __sendPointer(viewCanvas, 'pointerdown', x, y, 2750, 0, { metaKey: true });
+        __sendPointer(viewCanvas, 'pointerdown', x, y, 2750, 0, { ctrlKey: true });
         const primary = state.primary.slice();
         const drawingStarted = drawing !== null;
-        __sendPointer(viewCanvas, 'pointerup', x, y, 2750, 0, { metaKey: true });
+        __sendPointer(viewCanvas, 'pointerup', x, y, 2750, 0, { ctrlKey: true });
         setTool('colors');
-        __sendPointer(viewCanvas, 'pointerdown', x, y, 2751, 2, { metaKey: true });
-        __sendPointer(viewCanvas, 'pointerup', x, y, 2751, 2, { metaKey: true });
+        __sendPointer(viewCanvas, 'pointerdown', x, y, 2751, 2, { ctrlKey: true });
+        __sendPointer(viewCanvas, 'pointerup', x, y, 2751, 2, { ctrlKey: true });
         return {
           primary,
           secondary: state.secondary.slice(),
@@ -324,8 +322,8 @@ module.exports = [
       })()`);
       assert.deepEqual(result.primary, [120, 40, 210, 255]);
       assert.deepEqual(result.secondary, [120, 40, 210, 255]);
-      assert.equal(result.drawingStarted, false, 'Meta-click must sample rather than begin a brush stroke.');
-      assert.equal(result.drawingAfterFillPick, false, 'Meta-click must sample rather than start a fill operation.');
+      assert.equal(result.drawingStarted, false, 'Ctrl-click must sample rather than begin a brush stroke.');
+      assert.equal(result.drawingAfterFillPick, false, 'Ctrl-click must sample rather than start a fill operation.');
       assert.deepEqual(result.pixel, [120, 40, 210, 255], 'Sampling must not modify the source pixel.');
     },
   },

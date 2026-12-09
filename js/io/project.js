@@ -145,6 +145,18 @@ function releaseProjectTextRender(rendered) {
   try { canvas.width = 1; canvas.height = 1; } catch (_) {}
 }
 
+function retainOrderedProjectTileEntries(surface, tileMap, total, entries) {
+  const ordered = Object.freeze(entries);
+  if (!layerSurfaceIs(surface) || surface.tiles !== tileMap || tileMap.size !== total) return ordered;
+  // This is a derived index only. Cache it only while every collected entry
+  // is still the exact tile object held by the surface's map.
+  for (const tile of ordered) {
+    if (tileMap.get(tile.key) !== tile) return ordered;
+  }
+  if (!Array.isArray(surface._tileEntriesCache)) surface._tileEntriesCache = ordered;
+  return ordered;
+}
+
 async function collectProjectTileEntries(surface, signal, onProgress = null) {
   const cached = surface?._tileEntriesCache;
   if (Array.isArray(cached)) return cached;
@@ -167,7 +179,7 @@ async function collectProjectTileEntries(surface, signal, onProgress = null) {
   if (collected !== total || tileMap.size !== total) {
     throw createSaveOperationError('DOCUMENT_CHANGED_DURING_SAVE', 'Список тайлов изменился во время подготовки проекта.');
   }
-  if (entries.length < 2) return Object.freeze(entries);
+  if (entries.length < 2) return retainOrderedProjectTileEntries(surface, tileMap, total, entries);
 
   const estimatedSortOperations = entries.length * Math.ceil(Math.log2(entries.length));
   let completedSortOperations = 0;
@@ -242,7 +254,7 @@ async function collectProjectTileEntries(surface, signal, onProgress = null) {
   if (tileMap.size !== total) {
     throw createSaveOperationError('DOCUMENT_CHANGED_DURING_SAVE', 'Список тайлов изменился во время подготовки проекта.');
   }
-  return Object.freeze(source);
+  return retainOrderedProjectTileEntries(surface, tileMap, total, source);
 }
 
 function createDownloadSaveSink(filename, mimeType) {

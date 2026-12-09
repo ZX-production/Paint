@@ -2,15 +2,15 @@
 
 ## Requirements
 
-- Node.js **22 or newer** (CI checks 22, 24, and 26).
-- Current desktop Chrome/Chromium available on `PATH`, or set `CHROMIUM_BIN` / `CHROME_BIN` to its executable.
-- Install npm dependencies only for the Selenium smoke test: `npm install` installs the pinned `selenium-webdriver` development dependency.
+- Node.js **26 or newer**.
+- Current stable desktop Blink/Chromium available on `PATH`, or set `CHROMIUM_BIN` / `CHROME_BIN` to its executable.
+- Install npm dependencies for the Selenium smoke test: `npm install` installs the pinned `selenium-webdriver` development dependency.
 
-The application itself has no build step. The regular syntax, static, unit, integration, and CDP browser harnesses use the checked-in tooling.
+The application itself has no build step. Its supported runtime is Windows 11 with a keyboard and mouse; Node.js is needed only for development and tests.
 
 ## Run tests
 
-The full local suite is:
+The regular local suite is:
 
 ```sh
 npm test
@@ -61,7 +61,7 @@ To intentionally regenerate the baseline:
 1. Run `npm run test:coverage`, then `npm run test:coverage:baseline`.
 2. Review the diff in `tests/coverage-baseline.json` and commit it deliberately.
 
-In CI, a push commit containing `[coverage-baseline]` or a manual Paint CI run with `refresh_coverage_baseline` enabled uploads the candidate in the `paint-coverage-results` artifact. CI does not commit it automatically. `npm run test:coverage:check` checks the current baseline; `npm run test:coverage:report` rebuilds the report from existing captures.
+In CI, a push commit containing `[coverage-baseline]` or a manual Paint CI run with `refresh_coverage_baseline` enabled uploads the candidate in the `paint-windows-11-blink-results` artifact. CI does not commit it automatically. `npm run test:coverage:check` checks the current baseline; `npm run test:coverage:report` rebuilds the report from existing captures.
 
 ## Feature map
 
@@ -76,7 +76,9 @@ The check verifies test-file references, browser-case modules, scenario names, a
 
 ## CI
 
-[Paint CI](.github/workflows/rectangle-tests.yml) runs static/unit checks on Linux and Windows with Node 22, 24, and 26. The required gate also includes the full Chromium integration/browser suite and V8 coverage on Linux/Node 26, Chrome Stable interaction smoke, and a real Chromium `file://` smoke test on Windows/Node 26. Chrome's actual version is recorded in each browser job.
+[Paint CI](.github/workflows/rectangle-tests.yml) has one target: Windows 11 and the latest Stable Blink/Chromium release. It verifies the runner OS build, resolves the Stable Chrome for Testing revision at run time, installs the matching browser driver, and runs all static, unit, integration, trusted-input, browser, and coverage checks on that runner. Node 26 is the only CI runtime; other Node versions and operating systems are not part of the support contract.
+
+The GitHub-hosted Windows 11 runner is ARM64. The Chrome for Testing Windows x64 binary runs through Windows x64 emulation there; this avoids a separate operating-system matrix while exercising Blink on Windows 11. The application itself does not contain architecture-specific code.
 
 Actions are pinned to full commit SHAs. Dependabot checks for action updates weekly.
 

@@ -108,6 +108,13 @@ function updateTextFieldCaretAlignment(tf) {
   tf.el.style.paddingTop = `${centeredPadding}px`;
 }
 
+function splitTextGraphemes(text) {
+  return Array.from(getTextGraphemeSegmenter().segment(text), item => item.segment);
+}
+
+// Kept as a small diagnostic/compatibility helper for direct browser regression checks.
+void splitTextGraphemes;
+
 function getTextGraphemeBoundaries(text) {
   const boundaries = [];
   for (const item of getTextGraphemeSegmenter().segment(text)) boundaries.push(item.index);

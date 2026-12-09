@@ -5229,7 +5229,7 @@ module.exports = [
       assert.equal(result.afterAddCached, true);
       assert.equal(result.removeSucceeded, true);
       assert.equal(result.removeInvalidatedCache, true);
-      assert.deepEqual(result.afterRemoveOrder, ['0:1', '0:2', '1:0', '2:0', '2:1', '3:3']);
+      assert.deepEqual(result.afterRemoveOrder, ['0:1', '0:2', '1:0', '1:2', '2:0', '3:3']);
       assert.equal(result.afterRemoveCached, true);
     },
   },

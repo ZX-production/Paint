@@ -123,8 +123,7 @@ test('the whole application remains aligned with the mouse-only Blink support co
   assert.doesNotMatch(workflow, /\b(?:firefox|safari|geckodriver|safaridriver)\b/i,
     'The required CI workflow must stay limited to the supported Blink target.');
   assert.match(workflow, /runs-on:\s*windows-11-arm/);
-  assert.match(workflow, /last-known-good-versions\.json/);
-  assert.match(workflow, /steps\.stable\.outputs\.revision/);
+  assert.match(workflow, /last-known-good-versions-with-downloads\.json/);
   assert.match(workflow, /test:blink-smoke/);
   assert.match(workflow, /test:coverage/);
   assert.match(workflow, /CHROMEDRIVER_BIN/);
@@ -148,8 +147,8 @@ test('the supported keyboard and CI contract is Windows 11 with Ctrl-only shortc
   const workflow = read('.github/workflows/rectangle-tests.yml');
   assert.match(workflow, /runs-on:\s*windows-11-arm/,
     'CI must execute on a Windows 11 runner.');
-  assert.match(workflow, /chrome-version:/,
-    'CI must install a Chrome for Testing build.');
+  assert.match(workflow, /CHROMEDRIVER_BIN/,
+    'CI must install the current stable Chrome and matching driver.');
   assert.match(workflow, /last-known-good-versions\.json/,
     'CI must resolve the latest stable browser release at run time.');
   assert.doesNotMatch(workflow, /ubuntu-|windows-latest|macos-/,

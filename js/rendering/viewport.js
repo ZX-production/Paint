@@ -200,7 +200,6 @@ function rememberDragPoint(event) {
     clientY: event.clientY,
     shiftKey: !!event.shiftKey,
     ctrlKey: !!event.ctrlKey,
-    metaKey: !!event.metaKey,
   };
 }
 
@@ -209,7 +208,7 @@ function hasUnappliedDragEndPoint(event, lastPoint) {
   const point = rememberDragPoint(event);
   if (!point) return false;
   return !lastPoint || point.clientX !== lastPoint.clientX || point.clientY !== lastPoint.clientY ||
-    point.shiftKey !== lastPoint.shiftKey || point.ctrlKey !== lastPoint.ctrlKey || point.metaKey !== lastPoint.metaKey;
+    point.shiftKey !== lastPoint.shiftKey || point.ctrlKey !== lastPoint.ctrlKey;
 }
 
 function drag(e, onMove, onEnd, onCancel, cursor = null, options = null) {
@@ -561,7 +560,7 @@ function startCanvasResize(handle, e) {
 
 function resizeModifierFromEvent(e) {
   if (e?.shiftKey) return 'shift';
-  if (e?.ctrlKey || e?.metaKey) return 'ctrl';
+  if (e?.ctrlKey) return 'ctrl';
   return null;
 }
 
@@ -910,9 +909,9 @@ function startFloatingResize(handle, e, pendingResize = null) {
   drag(e, applyResizeEvent, finish, rollback, resizeCursorForHandle(handle, oa));
   if (pendingResize) {
     const pendingModifierChanged = pendingResize.shiftKey !== !!pendingResize.event?.shiftKey ||
-      pendingResize.ctrlKey !== !!pendingResize.event?.ctrlKey || pendingResize.metaKey !== !!pendingResize.event?.metaKey;
+      pendingResize.ctrlKey !== !!pendingResize.event?.ctrlKey;
     if (pendingResize.currentX !== pendingResize.startX || pendingResize.currentY !== pendingResize.startY || pendingModifierChanged) {
-      applyResizePoint({ x: pendingResize.currentX, y: pendingResize.currentY }, pendingResize.shiftKey ? 'shift' : pendingResize.ctrlKey || pendingResize.metaKey ? 'ctrl' : null);
+      applyResizePoint({ x: pendingResize.currentX, y: pendingResize.currentY }, pendingResize.shiftKey ? 'shift' : pendingResize.ctrlKey ? 'ctrl' : null);
     }
     if (pendingResize.released) {
       const completionEvent = new PointerEvent('pointerup', {
@@ -922,7 +921,6 @@ function startFloatingResize(handle, e, pendingResize = null) {
         clientY: pendingResize.releaseClientY,
         shiftKey: pendingResize.releaseShiftKey,
         ctrlKey: pendingResize.releaseCtrlKey,
-        metaKey: pendingResize.releaseMetaKey,
       });
       lastDragPoint = rememberDragPoint(completionEvent);
       lastMouseClient = { clientX: completionEvent.clientX, clientY: completionEvent.clientY };
@@ -985,7 +983,6 @@ function startFloatingRotate(e, pendingRotation = null) {
       clientY: pendingRotation.releaseClientY,
       shiftKey: pendingRotation.releaseShiftKey,
       ctrlKey: pendingRotation.releaseCtrlKey,
-      metaKey: pendingRotation.releaseMetaKey,
     });
     if (lastDragPoint) lastMouseClient = { clientX: lastDragPoint.clientX, clientY: lastDragPoint.clientY };
   }
@@ -1055,7 +1052,7 @@ function updateInfo() {
   zoomDisplay.setAttribute('aria-keyshortcuts', 'Enter Space');
 }
 
-let lastCursorModifiers = { shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
+let lastCursorModifiers = { shiftKey: false, altKey: false, ctrlKey: false };
 
 function updateCursor(event = null) {
   if (event && typeof event === 'object') {
@@ -1063,7 +1060,6 @@ function updateCursor(event = null) {
       shiftKey: !!event.shiftKey,
       altKey: !!event.altKey,
       ctrlKey: !!event.ctrlKey,
-      metaKey: !!event.metaKey,
     };
   }
   const t = state.tool;
@@ -1086,7 +1082,7 @@ function updateCursor(event = null) {
       const sy = lastMouseClient.clientY - viewCanvasRect.top;
       const canvasHandle = t === 'arrow' ? hitCanvasHandle(sx, sy) : null;
       const selectionHandle = hitSelHandle(sx, sy);
-      const selectionModeModifier = t === 'select' && (lastCursorModifiers.ctrlKey || lastCursorModifiers.metaKey || lastCursorModifiers.altKey);
+      const selectionModeModifier = t === 'select' && (lastCursorModifiers.ctrlKey || lastCursorModifiers.altKey);
       const selectionGestureActive = t === 'select' && typeof selecting !== 'undefined' && !!selecting;
       if (t === 'arrow') {
         if (lastCursorModifiers.altKey && canvasHandle) cursor = resizeCursorForHandle(canvasHandle);
@@ -1114,15 +1110,15 @@ function updateCursor(event = null) {
 }
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Shift' || event.key === 'Alt' || event.key === 'Control' || event.key === 'Meta') updateCursor(event);
+  if (event.key === 'Shift' || event.key === 'Alt' || event.key === 'Control') updateCursor(event);
 }, true);
 
 document.addEventListener('keyup', event => {
-  if (event.key === 'Shift' || event.key === 'Alt' || event.key === 'Control' || event.key === 'Meta') updateCursor(event);
+  if (event.key === 'Shift' || event.key === 'Alt' || event.key === 'Control') updateCursor(event);
 }, true);
 
 window.addEventListener('blur', () => {
-  lastCursorModifiers = { shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
+  lastCursorModifiers = { shiftKey: false, altKey: false, ctrlKey: false };
   updateCursor();
 });
 

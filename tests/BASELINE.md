@@ -193,3 +193,35 @@ Regression coverage now includes a unit test for the grouped CSS rules and inten
 The measurement environment was Chrome **159.0.8154.59** on hosted Windows 11 **ARM64**, running the Windows x64 Chrome binary under emulation. The optional native Windows 11 x64 job was skipped because a dedicated self-hosted runner and the `PAINT_NATIVE_WINDOWS_11_X64` repository variable are not configured. This successful run therefore verifies current Stable Blink behavior on Windows 11, but does not provide native x64 timing data.
 
 Stage 4 is a CSS deduplication and regression-control change; no runtime speedup is claimed and no new resource limits or application behavior were introduced.
+
+
+## Stage 5 — validated row-index ordering for project saves
+
+**Row-index implementation, regression coverage and benchmark comparison:** [462b04b](https://github.com/ZX-production/Paint/commit/462b04bee04ff14fe0b4c77bd8be11b7b0e1e63c)  
+**Snapshot and cache follow-ups:** [3b71573](https://github.com/ZX-production/Paint/commit/3b71573c1c) · [b98bcb7](https://github.com/ZX-production/Paint/commit/b98bcb7fe9203bfecf51a29726dc85b404a77b8b)  
+**Full verification:** [Paint CI #311](https://github.com/ZX-production/Paint/actions/runs/48404927457) — successful on 2026-12-09.
+
+Stage 3 retained a frozen row-major tile list between saves, but the first collection after invalidation still sorted the flat tile map as one global sequence. Stage 5 uses the existing `LayerSurface.tilesByRow` index to avoid that full sort when the row structure is trustworthy:
+
+- The collector validates row keys, row maps, tile coordinates, and exact object identity against both the row index and the main tile map. A row's `_orderedTiles` array is reused only when its length and every entry still match the live maps.
+- It sorts row keys only when row insertion order is not row-major, and sorts the contents only of rows whose tile order is not already valid. The cooperative merge sort retains progress reporting, event-loop yields, and cancellation checkpoints.
+- Row caches are published only after sorting, all cooperative yields, and the final identity/size checks complete. Cancellation or an invalid/incomplete row index cannot publish a partial cache; untrusted or unavailable row indexes use the compatibility path that globally sorts the tile map.
+- Layer mutations invalidate the global tile-order cache and the affected row cache. Snapshot preparation retains valid source ordering when unchanged and keeps changed copy-on-write snapshots separate from the source cache.
+
+The output remains the same deterministic row-major tile sequence. Project serialization, file bytes, metadata, and resource limits are unchanged.
+
+Regression coverage now includes reverse row and column insertion, sorted row-cache contents, snapshot cache reuse, copy-on-write tile detachment, fallback when the row index is removed, and cancellation during indexed-row collection without publishing either the global or row cache. The performance harness compares the validated row-index route with the prior global-sort path for **4,096 sparse solid tiles** inserted in reverse row-major order. Both paths use one warm-up and five measured samples.
+
+### Stage 5 CI verification — #311
+
+- Syntax, static analysis, and feature-map checks: **passed**.
+- Unit tests: **314 passed, 5 skipped, 0 failed**.
+- Integration tests: **25 passed, 0 failed**.
+- Chromium browser catalogue: **439 cases passed across 6/6 shards**.
+- Trusted desktop mouse/keyboard smoke: **6/6 passed**.
+- V8 statement coverage: **15,213 / 21,882 (69.5%)** across 30 modules. The coverage ratchet passed at **69.5%** against the **69.1%** baseline; all 30 modules were compared, with zero new or missing modules.
+- Performance baseline: completed and uploaded as `paint-windows-11-blink-results` (artifact ID `16336444102`).
+
+In the row-order benchmark, the global-sort reference measured **77.3 ms median / 81.2 ms p95**; the validated row-index path measured **64.0 ms median / 65.1 ms p95**. A repeated cached lookup measured **0.0 ms median / 0.1 ms p95**. These five-sample timings show the difference for this specific 4,096-tile workload on this runner, not a universal performance guarantee.
+
+The environment was Chrome **160.0.8195.19** on hosted Windows 11 **ARM64**, with the Windows x64 browser running under emulation. The optional native Windows 11 x64 job remained skipped because the dedicated self-hosted runner and `PAINT_NATIVE_WINDOWS_11_X64` repository variable are not configured. The run therefore validates Stable Blink on Windows 11 but does not provide native x64 timing data.

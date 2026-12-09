@@ -5,16 +5,16 @@
 - Node.js **22 or newer** (CI checks Node 22, 24 and 26).
 - Chromium or Google Chrome on `PATH`, or an explicit executable path in `CHROMIUM_BIN` / `CHROME_BIN`, for the current browser test harness.
 - The existing syntax, unit, integration, Chromium CDP, and coverage harnesses remain dependency-free.
-- The shared cross-browser suite uses the pinned development dependency `selenium-webdriver@4.54.0`. Install it with `npm install` before running `npm run test:cross-browser`. CI installs this dependency only in the cross-browser job.
-- Cross-browser CI obtains current Chrome Stable and Firefox Release builds, plus the Safari version installed on the current macOS runner. Selenium Manager obtains the required WebDriver executable.
+- The Blink smoke suite uses the pinned development dependency `selenium-webdriver@4.54.0`. Install it with `npm install` before running `npm run test:blink-smoke`. CI installs this dependency only in the Blink smoke job.
+- Blink smoke CI installs the current Chrome Stable build. Selenium Manager obtains the required ChromeDriver executable.
 
 On Windows, set `CHROMIUM_BIN` to the full path of `chrome.exe` when Chrome is not discoverable on `PATH`. The existing browser harness launches headless Chromium through the Chrome DevTools Protocol.
 
 ## Supported browser target
 
-The product target is the latest generally available stable desktop release of Blink (Chrome/Chromium), Gecko (Firefox), and WebKit (Safari). The dated version snapshot and desktop keyboard/mouse-only interaction contract are documented in [BROWSER-SUPPORT.md](BROWSER-SUPPORT.md).
+The product target is only the latest generally available stable desktop release of Blink (Chromium), with Google Chrome Stable as the reference browser. The dated version snapshot and desktop keyboard/mouse-only interaction contract are documented in [BROWSER-SUPPORT.md](BROWSER-SUPPORT.md).
 
-**Important status distinction:** the cross-engine shared suite runs on a local HTTP origin through Selenium WebDriver; the existing deeper Chromium integration and V8 coverage harnesses remain Chromium-specific. The dedicated real-file-protocol smoke checks remain Chromium-specific and do not imply that every browser's `file://` policy is identical.
+**Test layout:** the Blink smoke suite runs through Selenium WebDriver on an isolated local HTTP origin and uses trusted desktop mouse/keyboard actions. The deeper Chromium CDP integration and V8 coverage harnesses remain in place. The dedicated real-file-protocol smoke checks also remain Chromium-specific.
 
 ## Run the full suite
 
@@ -41,10 +41,10 @@ npm run test:browser
 npm run test:browser:isolated
 npm run test:coverage
 npm install
-PAINT_CROSS_BROWSER=chrome npm run test:cross-browser
+npm run test:blink-smoke
 ```
 
-Set `PAINT_CROSS_BROWSER` to `chrome`, `firefox`, or `safari`. Safari tests must run on macOS with native Safari WebDriver enabled. The suite automatically starts a temporary loopback HTTP server and runs the same six desktop scenarios in each browser using real WebDriver mouse and keyboard actions, PNG/project round trips, cancellation, OPFS/memory history selection, and the Blob-download fallback. Chrome and Firefox upload through WebDriver file selection; Safari assigns a real `File` to the same native input with `DataTransfer` and dispatches its `change` event because Safari's native WebDriver file-selection path is unreliable. The dedicated Chromium `file://` smoke remains separate.
+The Blink smoke suite automatically starts a temporary loopback HTTP server and runs six desktop scenarios in current Chrome Stable using real WebDriver mouse and keyboard actions, PNG/project round trips, save cancellation, OPFS/memory history selection, and the Blob-download fallback. Files are selected through the application's native file input using WebDriver file selection. The dedicated Chromium `file://` smoke remains separate.
 
 ## Browser test controls
 
@@ -110,7 +110,7 @@ The check verifies that all browser case modules are imported and represented in
 
 ## CI details
 
-The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 22, 24 and 26. The full browser suite and statement coverage continue to use Chromium on Linux / Node 26, with a real-file-protocol Chromium smoke test on Windows / Node 26. A separate three-engine matrix runs the shared WebDriver scenarios from an isolated loopback HTTP origin against current Chrome Stable (Blink) and Firefox Release (Gecko) on Linux, and the actual Safari installation (WebKit) on macOS. Safari uses Apple's native `safaridriver`, not a generic WebKit automation build. The shared suite covers initialization, real mouse drawing and drags, keyboard Undo/Redo/Select All, selection, layer Add/Remove, PNG import/export, project save/open, cancellation, OPFS/memory-history selection, and Blob-download fallback. Existing Chromium-only CDP scenarios and V8 coverage remain unchanged. Push-triggered CI is limited to `main`; pull requests targeting `main` run their own checks without an additional feature-branch push run. Each CI attempt gets a unique recorded shuffle seed so scheduled runs explore different orders while remaining reproducible.
+The workflow checks Linux on Node 22, 24 and 26, and Windows on Node 22, 24 and 26. The full browser suite and statement coverage continue to use Chromium on Linux / Node 26, with a real-file-protocol Chromium smoke test on Windows / Node 26. A separate Blink smoke job runs the WebDriver scenarios from an isolated loopback HTTP origin against current Chrome Stable on Linux. It covers initialization, real mouse drawing and drags, keyboard Undo/Redo/Select All, selection, layer Add/Remove, PNG import/export, project save/open, cancellation, OPFS/memory-history selection, and Blob-download fallback. Existing Chromium CDP scenarios, Windows file-protocol checks, and V8 coverage remain unchanged. Push-triggered CI is limited to `main`; pull requests targeting `main` run their own checks without an additional feature-branch push run. Each CI attempt gets a unique recorded shuffle seed so scheduled runs explore different orders while remaining reproducible.
 
 GitHub Actions dependencies are pinned to full commit SHAs. Dependabot checks for action updates weekly; review its update pull requests rather than following moving tags.
 

@@ -10,9 +10,9 @@ This inventory describes the application code at the audited revision above. The
 
 ## Supported product baseline
 
-The product target is a desktop application operated by one person with a conventional physical keyboard and mouse. The browser compatibility target is the latest generally available stable release of each of the three engine families: Blink (Chrome/Chromium), Gecko (Firefox), and WebKit (Safari). The dated version snapshot, release-channel policy, input-device scope, and explicit non-goals are maintained in BROWSER-SUPPORT.md.
+The product target is a desktop application operated by one person with a conventional physical keyboard and mouse. The only supported browser engine is the latest generally available stable desktop Blink/Chromium release, with Google Chrome Stable as the reference browser. The dated version snapshot, release-channel policy, input-device scope, and explicit non-goals are maintained in BROWSER-SUPPORT.md.
 
-This is a forward-looking support contract, not a statement that all three engines are already covered by CI. At this audit baseline, browser automation and V8 coverage are Chromium-specific; Firefox/Gecko and Safari/WebKit still require cross-engine validation.
+The support contract and CI now target the same engine: Blink/Chromium. Required browser automation, `file://` smoke checks, and V8 statement coverage use current Chrome Stable/Chromium. Firefox/Gecko and Safari/WebKit are outside the product support and release-validation scope.
 
 The supported input contract is keyboard and mouse. Pointer Events are retained as the standard event path for mouse interaction; they are not, by themselves, a requirement to support touchscreens, pens, or styluses. Device-specific touch, pen/stylus pressure or tilt, gamepad, motion, and voice input are outside the product scope. Preserve keyboard operation, ordinary mouse buttons and wheel behavior, focus handling, semantic controls, and accessible names/status information; these are part of the desktop interaction contract.
 
@@ -30,7 +30,7 @@ The core document model is sparse and tile-based. The current source does not sh
 
 The resource-limit work already implemented in phases 2–4 removed application-level raster and project import budgets, the palette multiplier ceiling, fixed JPEG/SVG prefix ceilings, the arbitrary font-family length check, and the 32-bit selection-outline index ceiling. The current save path streams directly to the native picker when available and uses a Blob-download fallback when it is not.
 
-The current checked-in statement-coverage baseline is 18,314 of 21,162 statements (86.5%) across 29 application modules, collected with Chromium/V8. CI currently checks syntax, static analysis, feature maps, unit/integration behavior, and Chromium browser scenarios. This baseline does not yet demonstrate equivalent behavior in Gecko or WebKit.
+The current checked-in statement-coverage baseline is 18,314 of 21,162 statements (86.5%) across 29 application modules, collected with Chromium/V8. CI checks syntax, static analysis, feature maps, unit/integration behavior, Chrome Stable/Blink interaction scenarios, Windows Chromium `file://` behavior, and Chromium/V8 statement coverage. Non-Blink engines are not release-validation targets.
 
 ## A. User-visible limits or input boundaries
 
@@ -102,7 +102,7 @@ The full CI workflow runs syntax/static checks, unit tests, Canvas/file-protocol
 
 ## E. Known issues and follow-up work
 
-1. **Cross-engine smoke matrix implemented; Safari 27.2 execution is pending hosted-runner allocation.** Chrome Stable and Firefox Release each pass all six shared desktop scenarios. The workflow targets native Safari/SafariDriver on standard Apple Silicon `macos-26`, whose current image includes Safari 27.2 and SafariDriver 27.2 ([runner image software list](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)). A version gate requires exactly Safari 27.2 before scenarios start. Do not describe WebKit as validated until the job is allocated and all six scenarios actually pass. The deeper Chromium CDP and V8 coverage remain Chromium-specific.
+1. **Blink-only CI implemented.** The required CI gate uses current Chrome Stable for the six Selenium desktop smoke scenarios on a loopback HTTP origin. The separate Chromium CDP suite, Windows Chromium `file://` smoke, and V8 coverage remain in place. Firefox and Safari runners and their version gates have been removed from the required workflow.
 2. **Desktop-only input simplification completed on 2026-12-09.** Mobile/touch declarations and mobile-only HTML hints are absent; standard `user-select`, `appearance`, and `backdrop-filter` properties are used. Number inputs retain standard `appearance: textfield` without WebKit-only spinner overrides. The remaining Blink/WebKit scrollbar and progress pseudo-elements are intentional visual styling with Gecko standard counterparts. Keep Pointer Events as the mouse event pipeline.
 3. **History memory-budget simplification needs measurements.** The history resident-memory budget consults navigator.deviceMemory when that API is available and otherwise uses a fallback. Before replacing this heuristic with a single desktop budget, compare RAM use, OPFS spill frequency, undo latency, and large-document behavior on representative desktop systems.
 4. **Do not weaken the existing document-safety invariants during cleanup.** Preserve atomic project replacement, integrity checks, cancellation, staged cleanup, rollback, full Undo/Redo retention, and graceful handling of real browser allocation failures.
@@ -113,9 +113,9 @@ The full CI workflow runs syntax/static checks, unit tests, Canvas/file-protocol
 - **Phase 3:** replaced fixed JPEG/SVG prefix probing with incremental parsing; removed the arbitrary font-family length check; changed selection-outline successor indices to exact safe-integer Float64 storage; and added tests for real format/storage boundaries.
 - **Phase 4:** added the Blob-backed download fallback for PNG and .paint output when the native save picker is absent. Native picker saves remain streamed; fallback chunks are released on abort/error, and the browser download begins only after successful finalization.
 
-## Stage 1 documentation baseline
+## Stage 1 and 2 support/CI baseline
 
-Stage 1 records the desktop-only interaction scope, the three target browser engines, the current stable version snapshot, and the cross-engine smoke-suite configuration. The Safari 27.2 job uses the standard Apple Silicon `macos-26` image and fails closed if the installed Safari version differs; a queued or cancelled job is not counted as a passing Safari result.
+Stage 1 records the desktop-only interaction scope, Blink-only browser target, Chrome Stable reference snapshot, and keyboard/mouse regression baseline. Stage 2 aligns the required CI matrix with that policy: the shared Selenium smoke job now runs Chrome Stable only, while deeper Chromium CDP scenarios, Windows `file://` smoke, and V8 coverage remain required. Firefox and Safari jobs are no longer part of the release gate.
 
 ## Phase 2 desktop-only style cleanup (2026-12-09)
 

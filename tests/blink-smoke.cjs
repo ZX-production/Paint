@@ -6,20 +6,14 @@ const os=require('node:os');
 const path=require('node:path');
 const {Builder,By,Key}=require('selenium-webdriver');
 const chrome=require('selenium-webdriver/chrome');
-const firefox=require('selenium-webdriver/firefox');
-
-const browser=String(process.env.PAINT_CROSS_BROWSER||'').toLowerCase();
-if(!['chrome','firefox','safari'].includes(browser))throw new Error('Set PAINT_CROSS_BROWSER to chrome, firefox, or safari.');
-if(browser==='safari'&&process.platform!=='darwin')throw new Error('Native Safari tests require macOS.');
+const browser='chrome';
 const root=path.resolve(__dirname,'..');
 let appUrl='';
-const outputDir=path.join(root,'test-results','cross-browser');
-const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'paint-cross-browser-'));
+const outputDir=path.join(root,'test-results','blink-smoke');
+const tempDir=fs.mkdtempSync(path.join(os.tmpdir(),'paint-blink-smoke-'));
 const modifier=process.platform==='darwin'?'\uE03D':'\uE009';
 let driver,passed=0;
-const log=s=>process.stdout.write('['+browser+'] '+s+'\n');
-
-
+const log=s=>process.stdout.write('[blink] '+s+'\n');
 function createStaticServer(){
   const contentTypes=new Map([
     ['.css','text/css; charset=utf-8'],
@@ -115,19 +109,10 @@ function createStaticServer(){
 }
 
 function builder(){
-  const b=new Builder().forBrowser(browser);
-  if(browser==='chrome'){
-    const o=new chrome.Options();
-    if(process.env.CHROME_BIN)o.setChromeBinaryPath(process.env.CHROME_BIN);
-    o.addArguments('--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--window-size=1280,900');
-    b.setChromeOptions(o);
-  }else if(browser==='firefox'){
-    const o=new firefox.Options();
-    if(process.env.FIREFOX_BIN)o.setBinary(process.env.FIREFOX_BIN);
-    o.addArguments('-headless');
-    b.setFirefoxOptions(o);
-  }
-  return b;
+  const options=new chrome.Options();
+  if(process.env.CHROME_BIN)options.setChromeBinaryPath(process.env.CHROME_BIN);
+  options.addArguments('--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--window-size=1280,900');
+  return new Builder().forBrowser('chrome').setChromeOptions(options);
 }
 async function evaluatePage(expression){
   return driver.executeScript('return window.eval(arguments[0]);',expression);
@@ -181,30 +166,10 @@ async function run(name,fn){
 async function upload(file){
   await driver.executeScript("document.getElementById('fileOpen').style.display='block';");
   try{
-    if(process.env.PAINT_CROSS_BROWSER==='safari'){
-      // Safari's native WebDriver file-input sendKeys path can leave the
-      // selected file without firing the input change handler. Keep the
-      // real application file input and exercise its FileList/change path.
-      const bytes=fs.readFileSync(file).toString('base64');
-      const name=path.basename(file);
-      const type=name.toLowerCase().endsWith('.paint')?'application/x-single-file-paint':'image/png';
-      const result=await driver.executeAsyncScript(String.raw`const done=arguments[0],base64=arguments[1],name=arguments[2],type=arguments[3];
-        try{
-          const binary=atob(base64),data=new Uint8Array(binary.length);
-          for(let index=0;index<binary.length;index++)data[index]=binary.charCodeAt(index);
-          const selected=new File([data],name,{type,lastModified:Date.now()});
-          const transfer=new DataTransfer();transfer.items.add(selected);
-          const input=document.getElementById('fileOpen');
-          input.files=transfer.files;
-          input.dispatchEvent(new Event('change',{bubbles:true}));
-          done({ok:true,count:input.files.length});
-        }catch(error){done({ok:false,error:String(error&&error.stack||error)});}`,bytes,name,type);
-      assert.equal(result.ok,true,result.error||'Safari could not assign the test file to the native input.');
-      assert.equal(result.count,1,'Safari file input must expose the selected fixture.');
-    }else{
-      await driver.findElement(By.id('fileOpen')).sendKeys(file);
-    }
-  }finally{await driver.executeScript("document.getElementById('fileOpen').style.display='none';");}
+    await driver.findElement(By.id('fileOpen')).sendKeys(file);
+  }finally{
+    await driver.executeScript("document.getElementById('fileOpen').style.display='none';");
+  }
 }
 async function picker(fileName,mime){
   await driver.executeScript(String.raw`const name=arguments[0],type=arguments[1];
@@ -337,7 +302,7 @@ async function main(){
     await run('PNG import and PNG export',imagePng);
     await run('project save open and Blob download fallback',projectAndFallback);
     await run('save cancellation and OPFS memory history selection',cancelAndStorage);
-    log('SUCCESS '+passed+' shared scenarios passed.');
+    log('SUCCESS '+passed+' Blink scenarios passed.');
   }finally{if(driver){try{await driver.quit();}catch(e){log('Shutdown warning '+e.message);}}if(server){await new Promise(resolve=>server.close(resolve));}fs.rmSync(tempDir,{recursive:true,force:true});}
 }
 main().catch(e=>{log('FAIL '+(e.stack||e.message));process.exitCode=1;});

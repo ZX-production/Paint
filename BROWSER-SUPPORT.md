@@ -112,11 +112,17 @@ The following scenarios define the minimum manual and automated regression basel
 - Preserve document integrity checks, atomic replacement, rollback, cancellation, complete Undo/Redo retention, and graceful handling of real browser allocation/storage failures.
 - Do not add touch/pen/gamepad test matrices or cross-engine test matrices to the supported release gate.
 
-## CI transition note
+## CI validation
 
-This document defines the product support contract. The repository's existing CI workflow may temporarily continue to contain Firefox/Safari jobs and Gecko/WebKit-specific assertions until the separate CI simplification stage is implemented. Those jobs are redundant with the new product target and are scheduled for removal in that later stage; their continued presence does not expand the supported browser contract. Until they are removed, the existing workflow may still treat their results as part of its current required CI gate.
+The required GitHub Actions release gate validates the current stable desktop release of Google Chrome (Blink) only.
 
-The supported browser verification target for the final CI configuration is current Chrome Stable/Blink only. Existing deep Chromium coverage, including trusted mouse-input, pixel/compositing regressions, file handling, and V8 statement coverage, should be preserved.
+- The Blink Selenium smoke job runs six desktop scenarios on Linux from an isolated loopback HTTP origin using real WebDriver mouse and keyboard actions.
+- The Chromium CDP browser job retains the full browser regression suite, including detailed drawing, pixel, compositing, project-I/O, and trusted mouse-input scenarios.
+- The Windows job retains the real Chromium `file://` smoke check.
+- The Chromium/V8 statement-coverage job and its per-module coverage ratchet remain required.
+- Static analysis, unit tests, integration tests, and the feature-map check remain required across the configured Node.js/Windows/Linux checks.
+
+Firefox/Gecko and Safari/WebKit jobs are not part of the CI matrix or required gate. They are not supported or release-tested browser targets.
 
 ## Previously completed desktop-only cleanup
 

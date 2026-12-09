@@ -2,7 +2,7 @@
   "name": "paint-test-suite",
   "version": "1.0.0",
   "private": true,
-  "description": "Paint application test and browser-integration tooling.",
+  "description": "Paint application test and Blink browser-integration tooling.",
   "type": "commonjs",
   "engines": {
     "node": ">=22"
@@ -24,7 +24,7 @@
     "test:coverage:baseline:print": "node tests/coverage-baseline.mjs --print",
     "test:coverage:check": "node tests/coverage-baseline.mjs --check",
     "test:windows-browser": "node --test --test-concurrency=1 tests/integration/file-open.test.js",
-    "test:cross-browser": "node tests/cross-browser-smoke.cjs"
+    "test:blink-smoke": "node tests/blink-smoke.cjs"
   },
   "devDependencies": {
     "selenium-webdriver": "4.54.0"

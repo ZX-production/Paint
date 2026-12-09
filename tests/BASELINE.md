@@ -134,3 +134,20 @@ A post-implementation review found that a remaining legacy `async function wrapT
 The first Stage 2 push run [#48355955385](https://github.com/ZX-production/Paint/actions/runs/48355955385) passed static checks, unit tests, and integration tests, and five of six browser shards passed. The remaining shard reported one 60 ms long task in the large-text preview responsiveness scenario, whose assertion threshold is 50 ms. The Stage 3 CI run re-executes that scenario after the asynchronous-worker correction; its outcome is recorded separately below when available.
 
 No new canvas, tile-count, text-length, project-size, or cache-size limit was introduced. The tile-order array is immutable derived metadata, and the existing structural invalidation rules are retained. The CI benchmark runs on hosted Windows 11 ARM64 with the Windows x64 Chrome binary under emulation; native Windows 11 x64 measurement still requires the dedicated self-hosted runner described in [TESTING.md](../TESTING.md).
+
+
+### Stage 3 verification — CI #289
+
+The final Stage 3 source and regression-test revision [1bcb786](https://github.com/ZX-production/Paint/commit/1bcb78690509744ba78ae6e4ec3aca59d2d22878) passed [CI run #289](https://github.com/ZX-production/Paint/actions/runs/48362170461) on 2026-12-09:
+
+- Static analysis, feature-map validation, unit tests (312 passed, 5 skipped), and integration tests (25 passed) succeeded.
+- All **436 Chromium browser scenarios** passed across **6/6 shards**; the newly added tile-order cache scenario and the existing direct grapheme-helper scenarios passed.
+- Trusted desktop mouse/keyboard smoke passed **6/6**.
+- V8 statement coverage: **15,085 / 21,781 (69.3%)** across 30 modules. The coverage ratchet passed against the **69.1%** baseline, with all 30 baseline modules compared and no missing/new modules.
+- Performance baseline completed and was uploaded as the `paint-windows-11-blink-results` artifact for this run.
+
+The Stage 3 tile workloads measured **78.0 ms median / 81.1 ms p95** for the first row-major ordering of 4,096 sparse solid tiles and **0.0 ms median / 0.1 ms p95** for a repeated cached lookup of the same tile list. These are five-sample timings on the hosted Windows 11 ARM64 runner with Chrome for Windows x64 under emulation, not native x64 measurements.
+
+For context, this run measured the ordinary ~30k-character asynchronous text-layout workload at **86.7 ms median / 95.6 ms p95**, and the 12,000-grapheme unbroken token at **57.5 ms median / 57.7 ms p95**. Do not compare these absolute values with earlier runs as a regression or speedup without matching runner architecture, browser build, workload, and contention.
+
+The optional native Windows 11 x64 job remained skipped because the dedicated self-hosted runner and `PAINT_NATIVE_WINDOWS_11_X64` repository variable are not configured. Therefore the successful run validates the app on Windows 11 with the current Stable Blink build, but its timing numbers are not native x64 measurements.

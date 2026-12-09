@@ -151,3 +151,34 @@ The Stage 3 tile workloads measured **78.0 ms median / 81.1 ms p95** for the fir
 For context, this run measured the ordinary ~30k-character asynchronous text-layout workload at **86.7 ms median / 95.6 ms p95**, and the 12,000-grapheme unbroken token at **57.5 ms median / 57.7 ms p95**. Do not compare these absolute values with earlier runs as a regression or speedup without matching runner architecture, browser build, workload, and contention.
 
 The optional native Windows 11 x64 job remained skipped because the dedicated self-hosted runner and `PAINT_NATIVE_WINDOWS_11_X64` repository variable are not configured. Therefore the successful run validates the app on Windows 11 with the current Stable Blink build, but its timing numbers are not native x64 measurements.
+
+
+## Stage 4 — shared save/load progress-panel styling
+
+**Application and regression-test source:** [c5f2457](https://github.com/ZX-production/Paint/commit/c5f24577fce1d8e4cda61fe42ccaf9a6c125ed74)  
+**Final verification:** [CI run #298](https://github.com/ZX-production/Paint/actions/runs/48371407225) — successful on 2026-12-09.
+
+The save-progress and document-load overlays previously repeated identical CSS declarations for their full-screen backdrops, open state, content panels, message blocks, progress elements, Blink progress tracks/fills, and reduced-motion behavior. Stage 4 groups these shared selectors in `styles.css`, removing **744 characters** of duplicated CSS (17,206 → 16,462 characters).
+
+The refactor deliberately preserves the user-visible differences:
+- Save overlay z-index remains **2100**; document-load overlay remains **2000**.
+- The cancellation buttons retain their distinct widths, padding, border treatment, and backgrounds.
+- A disabled save cancel control still uses the `progress` cursor; document-load cancellation retains `wait`.
+- Both progress bars keep the same Blink styling and reduced-motion transition behavior as before.
+
+Regression coverage now includes a unit test for the grouped CSS rules and intentional differences, plus a Chromium test that opens both overlays and compares their computed geometry, progress styles, pseudo-element styles, z-indexes, and cancel-button behavior. The feature map now contains **209 unique scenario references** and the complete browser catalogue contains **437 cases**.
+
+### Stage 4 CI verification — #298
+
+- Syntax, static analysis, and feature-map checks: **passed**.
+- Unit tests: **312 passed, 5 skipped, 0 failed**.
+- Integration tests: **25 passed, 0 failed**.
+- Chromium browser catalogue: **437 cases passed across 6/6 shards**. The new computed-style regression scenario passed.
+- Trusted desktop mouse/keyboard smoke: **6/6 passed**.
+- V8 statement coverage: **15,087 / 21,781 (69.3%)** across 30 modules.
+- Coverage ratchet: **passed**, above the **69.1%** baseline; all 30 modules compared, with no new or missing modules.
+- Performance baseline: **completed and uploaded** as `paint-windows-11-blink-results` (artifact ID `16320520002`).
+
+The measurement environment was Chrome **159.0.8154.59** on hosted Windows 11 **ARM64**, running the Windows x64 Chrome binary under emulation. The optional native Windows 11 x64 job was skipped because a dedicated self-hosted runner and the `PAINT_NATIVE_WINDOWS_11_X64` repository variable are not configured. This successful run therefore verifies current Stable Blink behavior on Windows 11, but does not provide native x64 timing data.
+
+Stage 4 is a CSS deduplication and regression-control change; no runtime speedup is claimed and no new resource limits or application behavior were introduced.

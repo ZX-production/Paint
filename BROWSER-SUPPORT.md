@@ -153,3 +153,10 @@ Completed for the current stable Blink target:
 
 The supported input/browser policy is unchanged. No file format, import compatibility, undo history, memory recovery, save/cancel, or data-integrity behavior was intentionally removed.
 
+
+
+## Stage 7: final support-contract regression guard (2026-12-09)
+
+The unit suite now scans the complete application `js/` tree and guards the final browser/input boundary: no browser-identity sniffing, no legacy `MediaQueryList.addListener`, and no runtime classification by `PointerEvent.pointerType`. The only allowed `pointerType` metadata in application code is the literal `mouse` value used when synthesizing pointer-up completion events after a deferred selection transform; `pointerId`, capture/release, cancellation, and mouse-button masks remain the actual gesture lifecycle controls.
+
+The same guard checks that the required workflow stays on current Chrome Stable for Blink smoke, retains Chromium/V8 coverage and its required gate, and does not add Firefox or Safari jobs. Standard scrollbar styling remains in CSS; the Blink-specific `::-webkit-progress-*` fill selectors are intentionally retained because they provide the supported Chrome progress-bar appearance. This is a regression guard, not an expansion of the supported browser or input matrix.

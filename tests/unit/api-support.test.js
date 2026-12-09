@@ -76,3 +76,53 @@ test('genuine optional-capability and resource-recovery fallbacks remain', () =>
   assert.match(core, /if \(!canvasAllocationRecoveryActive\)/);
   assert.match(history, /HISTORY_DEFAULT_MEMORY_BUDGET_BYTES/);
 });
+
+
+function collectJavaScriptFiles(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap(entry => {
+      const filename = path.join(directory, entry.name);
+      return entry.isDirectory()
+        ? collectJavaScriptFiles(filename)
+        : entry.isFile() && /\.(?:c?js|mjs)$/.test(entry.name) ? [filename] : [];
+    });
+}
+
+test('the whole application remains aligned with the mouse-only Blink support contract', () => {
+  const scriptFiles = collectJavaScriptFiles(path.join(root, 'js'));
+  const pointerTypeSites = [];
+
+  assert.ok(scriptFiles.length >= 20, 'The source-wide contract scan must include the complete application JS tree.');
+
+  for (const filename of scriptFiles) {
+    const relativePath = path.relative(root, filename).split(path.sep).join('/');
+    const source = fs.readFileSync(filename, 'utf8');
+
+    assert.doesNotMatch(source, /\bnavigator\.userAgent(?:Data)?\b/,
+      relativePath + ' must not select behavior by browser identity.');
+    assert.doesNotMatch(source, /\.addListener\s*\(/,
+      relativePath + ' must not restore the legacy MediaQueryList listener API.');
+
+    for (const line of source.split('\n')) {
+      if (!line.includes('pointerType')) continue;
+      assert.match(line,
+        /^\s*bubbles: false, pointerId: pending(?:Resize)?\.pid, pointerType: 'mouse', isPrimary: true,$/,
+        relativePath + ' may identify only the synthetic mouse completion event, not branch on device type.');
+      pointerTypeSites.push(relativePath);
+    }
+  }
+
+  assert.deepEqual(pointerTypeSites.sort(), [
+    'js/rendering/viewport.js',
+    'js/ui/canvas-interaction.js',
+  ], 'Pointer type metadata is allowed only on the two synthetic mouse pointer-up completion events.');
+
+  const workflow = read('.github/workflows/rectangle-tests.yml');
+  assert.doesNotMatch(workflow, /\b(?:firefox|safari|geckodriver|safaridriver)\b/i,
+    'The required CI workflow must stay limited to the supported Blink target.');
+  assert.match(workflow, /chrome-version:\s*stable/);
+  assert.match(workflow, /Blink interaction smoke \(Chrome Stable\)/);
+  assert.match(workflow, /Chromium statement coverage and regression guard/);
+  assert.match(workflow, /Required CI gate/);
+});

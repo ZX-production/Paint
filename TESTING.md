@@ -16,6 +16,8 @@ The product target is only the latest generally available stable desktop release
 
 **Test layout:** the Blink smoke suite runs through Selenium WebDriver on an isolated local HTTP origin and uses trusted desktop mouse/keyboard actions. The deeper Chromium CDP integration and V8 coverage harnesses remain in place. The dedicated real-file-protocol smoke checks also remain Chromium-specific.
 
+The unit suite also runs a source-wide support-contract guard from `tests/unit/api-support.test.js`. It scans every application JavaScript module for browser-identity sniffing and the legacy `MediaQueryList.addListener` API, restricts `pointerType` metadata to the two synthetic mouse completion events, and verifies that the required workflow contains Chrome Stable Blink smoke, Chromium coverage, and the final CI gate without Firefox/Safari jobs.
+
 ## Run the full suite
 
 ```sh

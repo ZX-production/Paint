@@ -25,267 +25,114 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    name: Static and unit tests (${{ matrix.os }} / Node ${{ matrix.node-version }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            node-version: '22'
-          - os: ubuntu-latest
-            node-version: '24'
-          - os: ubuntu-latest
-            node-version: '26'
-          - os: windows-latest
-            node-version: '22'
-          - os: windows-latest
-            node-version: '24'
-          - os: windows-latest
-            node-version: '26'
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: ${{ matrix.node-version }}
-          package-manager-cache: false
-
-      - name: Check syntax, static analysis and feature map
-        run: npm run test:checks
-
-      - name: Run unit and rectangle regression tests
-        run: npm run test:unit
-
-  browser:
-    name: Chromium integration and browser scenarios
-    needs: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+  windows-11-blink:
+    name: Windows 11 / current Stable Blink
+    runs-on: windows-11-arm
+    timeout-minutes: 180
     env:
       PAINT_TEST_ORDER: shuffle
       PAINT_TEST_SEED: ci-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
       PAINT_TEST_SHARD_CONCURRENCY: '1'
       PAINT_TEST_SHARD_TIMEOUT_MS: '720000'
       PAINT_TEST_REQUIRE_FILE_PROTOCOL: '1'
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '26'
-          package-manager-cache: false
-
-      - name: Install Chrome for Testing
-        id: chrome
-        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
-        with:
-          chrome-version: stable
-          install-dependencies: true
-
-      - name: Configure Chromium executable
-        run: echo "CHROMIUM_BIN=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
-
-      - name: Record Chromium version
-        run: '"$CHROMIUM_BIN" --version'
-
-      - name: Run browser-backed integration tests
-        run: npm run test:integration
-
-      - name: Run all browser scenarios in a reproducible shuffled order
-        run: npm run test:browser
-
-      - name: Upload browser failure diagnostics
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: paint-browser-test-results
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 14
-
-  blink-smoke:
-    name: Blink interaction smoke (Chrome Stable)
-    needs: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '26'
-          package-manager-cache: false
-
-      - name: Install pinned WebDriver dependency
-        run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
-
-      - name: Install current Chrome Stable
-        id: chrome
-        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
-        with:
-          chrome-version: stable
-          install-dependencies: true
-
-      - name: Configure Chrome binary
-        run: echo "CHROME_BIN=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
-
-      - name: Record Chrome Stable version
-        run: '"$CHROME_BIN" --version'
-
-      - name: Run Blink desktop scenarios
-        run: npm run test:blink-smoke
-
-      - name: Upload Blink smoke diagnostics
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: paint-blink-smoke-results
-          path: test-results/blink-smoke/
-          if-no-files-found: ignore
-          retention-days: 14
-
-  browser-windows:
-    name: Chromium file protocol smoke (Windows / Node 26)
-    needs: checks
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: '26'
-          package-manager-cache: false
-
-      - name: Install Chrome for Testing
-        id: chrome
-        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
-        with:
-          chrome-version: stable
-
-      - name: Configure Chromium executable
-        shell: pwsh
-        run: Add-Content -Path $env:GITHUB_ENV -Value 'CHROMIUM_BIN=${{ steps.chrome.outputs.chrome-path }}' -Encoding utf8
-
-      - name: Record Chromium version
-        shell: pwsh
-        run: '& "$env:CHROMIUM_BIN" --version'
-
-      - name: Run real file:// Chromium smoke test
-        run: npm run test:windows-browser
-        env:
-          PAINT_TEST_REQUIRE_FILE_PROTOCOL: '1'
-
-      - name: Upload Windows browser diagnostics
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: paint-windows-browser-results
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 14
-
-  coverage:
-    name: Chromium statement coverage and regression guard
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    env:
       PAINT_TEST_COVERAGE_CHILD_TIMEOUT_MS: '720000'
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Node.js
+      - name: Set up Node.js 26
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26'
           package-manager-cache: false
 
-      - name: Install Chrome for Testing
+      - name: Verify the Windows 11 runner
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          if ($os.Caption -notmatch 'Windows 11' -or [Environment]::OSVersion.Version.Build -lt 22000) {
+            throw "Paint CI requires a Windows 11 runner. Detected: $($os.Caption), build $([Environment]::OSVersion.Version.Build)."
+          }
+          Write-Host "$($os.Caption), build $([Environment]::OSVersion.Version.Build), architecture $env:PROCESSOR_ARCHITECTURE"
+          node --version
+
+      - name: Resolve the latest Stable Chrome for Testing revision
+        id: stable
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod 'https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json'
+          $channel = $release.channels.Stable
+          if (-not $channel.revision -or -not $channel.version) {
+            throw 'Chrome for Testing did not return a valid Stable revision.'
+          }
+          "revision=$($channel.revision)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$($channel.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Stable Chrome $($channel.version), Chromium revision $($channel.revision)"
+
+      - name: Install current Stable Blink and matching ChromeDriver
         id: chrome
         uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
         with:
-          chrome-version: stable
-          install-dependencies: true
+          chrome-version: ${{ steps.stable.outputs.revision }}
+          install-chromedriver: true
 
-      - name: Configure Chromium executable
-        run: echo "CHROMIUM_BIN=${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+      - name: Configure browser executables
+        shell: pwsh
+        run: |
+          Add-Content -Path $env:GITHUB_ENV -Value "CHROMIUM_BIN=${{ steps.chrome.outputs.chrome-path }}" -Encoding utf8
+          Add-Content -Path $env:GITHUB_ENV -Value "CHROME_BIN=${{ steps.chrome.outputs.chrome-path }}" -Encoding utf8
 
-      - name: Record Chromium version
-        run: '"$CHROMIUM_BIN" --version'
+      - name: Record browser and driver versions
+        shell: pwsh
+        run: |
+          & "$env:CHROME_BIN" --version
+          if (-not $?) { throw 'Unable to start the installed Stable Chrome binary.' }
+          if ("${{ steps.chrome.outputs.chromedriver-path }}" -ne '') {
+            & "${{ steps.chrome.outputs.chromedriver-path }}" --version
+          }
 
-      - name: Collect V8 statement coverage and build report
+      - name: Install the pinned Selenium test dependency
+        run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+
+      - name: Run syntax, static analysis and feature-map checks
+        run: npm run test:checks
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Run Canvas, file protocol, OPFS and resource integration tests
+        run: npm run test:integration
+
+      - name: Run all Chromium browser scenarios
+        run: npm run test:browser
+
+      - name: Run trusted desktop mouse and keyboard smoke scenarios
+        run: npm run test:blink-smoke
+
+      - name: Collect V8 statement coverage
         run: npm run test:coverage
 
-      - name: Print measured per-module coverage snapshot
+      - name: Print measured per-module coverage
         run: npm run test:coverage:baseline:print
 
       - name: Check or refresh the coverage baseline
-        shell: bash
+        shell: pwsh
         env:
           REFRESH_COVERAGE_BASELINE: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[coverage-baseline]')) || (github.event_name == 'workflow_dispatch' && inputs.refresh_coverage_baseline) }}
         run: |
-          if [ ! -f tests/coverage-baseline.json ] || [ "$REFRESH_COVERAGE_BASELINE" = "true" ]; then
+          if (-not (Test-Path 'tests/coverage-baseline.json') -or $env:REFRESH_COVERAGE_BASELINE -eq 'true') {
             npm run test:coverage:baseline
-          else
+          } else {
             npm run test:coverage:check
-          fi
+          }
 
-      - name: Upload coverage report and diagnostics
+      - name: Upload Windows 11 Blink diagnostics and coverage
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: paint-coverage-results
+          name: paint-windows-11-blink-results
           path: |
             test-results/
             tests/coverage-baseline.json
           if-no-files-found: ignore
           retention-days: 30
-
-  required-gate:
-    name: Required CI gate
-    if: always()
-    needs:
-      - checks
-      - browser
-      - blink-smoke
-      - browser-windows
-      - coverage
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Require every CI job to pass
-        env:
-          CHECKS_RESULT: ${{ needs.checks.result }}
-          BROWSER_RESULT: ${{ needs.browser.result }}
-          BLINK_RESULT: ${{ needs.blink-smoke.result }}
-          WINDOWS_BROWSER_RESULT: ${{ needs.browser-windows.result }}
-          COVERAGE_RESULT: ${{ needs.coverage.result }}
-        shell: bash
-        run: |
-          printf 'Static and unit tests: %s\n' "$CHECKS_RESULT"
-          printf 'Chromium integration and browser scenarios: %s\n' "$BROWSER_RESULT"
-          printf 'Blink Chrome Stable interaction smoke: %s\n' "$BLINK_RESULT"
-          printf 'Windows file protocol smoke: %s\n' "$WINDOWS_BROWSER_RESULT"
-          printf 'Chromium statement coverage: %s\n' "$COVERAGE_RESULT"
-          if [[ "$CHECKS_RESULT" != "success" ||
-                "$BROWSER_RESULT" != "success" ||
-                "$BLINK_RESULT" != "success" ||
-                "$WINDOWS_BROWSER_RESULT" != "success" ||
-                "$COVERAGE_RESULT" != "success" ]]; then
-            echo "::error::One or more required Paint CI jobs did not succeed."
-            exit 1
-          fi

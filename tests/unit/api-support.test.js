@@ -106,8 +106,9 @@ test('the whole application remains aligned with the mouse-only Blink support co
 
     for (const line of source.split('\n')) {
       if (!line.includes('pointerType')) continue;
-      assert.match(line,
-        /^\s*bubbles: false, pointerId: pending(?:Resize)?\.pid, pointerType: 'mouse', isPrimary: true,$/,
+      const normalizedLine = line.trim();
+      assert.match(normalizedLine,
+        /^bubbles: false, pointerId: pending(?:Resize)?\.pid, pointerType: 'mouse', isPrimary: true,$/,
         relativePath + ' may identify only the synthetic mouse completion event, not branch on device type.');
       pointerTypeSites.push(relativePath);
     }

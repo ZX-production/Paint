@@ -56,40 +56,44 @@ jobs:
           Write-Host "$($os.Caption), build $([Environment]::OSVersion.Version.Build), architecture $env:PROCESSOR_ARCHITECTURE"
           node --version
 
-      - name: Resolve the latest Stable Chrome for Testing revision
-        id: stable
+      - name: Download the latest Stable Windows x64 Chrome and ChromeDriver
         shell: pwsh
         run: |
-          $release = Invoke-RestMethod 'https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json'
-          $channel = $release.channels.Stable
-          if (-not $channel.revision -or -not $channel.version) {
-            throw 'Chrome for Testing did not return a valid Stable revision.'
+          $release = Invoke-RestMethod 'https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json'
+          $stable = $release.channels.Stable
+          $chromeAsset = $stable.downloads.chrome | Where-Object { $_.platform -eq 'win64' } | Select-Object -First 1
+          $driverAsset = $stable.downloads.chromedriver | Where-Object { $_.platform -eq 'win64' } | Select-Object -First 1
+          if (-not $chromeAsset -or -not $driverAsset) {
+            throw "Stable Chrome $($stable.version) does not publish both Windows x64 browser and driver assets."
           }
-          "revision=$($channel.revision)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "version=$($channel.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Stable Chrome $($channel.version), Chromium revision $($channel.revision)"
 
-      - name: Install current Stable Blink and matching ChromeDriver
-        id: chrome
-        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
-        with:
-          chrome-version: ${{ steps.stable.outputs.revision }}
-          install-chromedriver: true
+          $chromeArchive = Join-Path $env:RUNNER_TEMP 'paint-chrome-win64.zip'
+          $driverArchive = Join-Path $env:RUNNER_TEMP 'paint-chromedriver-win64.zip'
+          $chromeDirectory = Join-Path $env:RUNNER_TEMP 'paint-chrome'
+          $driverDirectory = Join-Path $env:RUNNER_TEMP 'paint-chromedriver'
+          Invoke-WebRequest -Uri $chromeAsset.url -OutFile $chromeArchive
+          Invoke-WebRequest -Uri $driverAsset.url -OutFile $driverArchive
+          Expand-Archive -Path $chromeArchive -DestinationPath $chromeDirectory -Force
+          Expand-Archive -Path $driverArchive -DestinationPath $driverDirectory -Force
 
-      - name: Configure browser executables
-        shell: pwsh
-        run: |
-          Add-Content -Path $env:GITHUB_ENV -Value "CHROMIUM_BIN=${{ steps.chrome.outputs.chrome-path }}" -Encoding utf8
-          Add-Content -Path $env:GITHUB_ENV -Value "CHROME_BIN=${{ steps.chrome.outputs.chrome-path }}" -Encoding utf8
+          $chromePath = Join-Path $chromeDirectory 'chrome-win64\chrome.exe'
+          $driverPath = Join-Path $driverDirectory 'chromedriver-win64\chromedriver.exe'
+          if (-not (Test-Path $chromePath) -or -not (Test-Path $driverPath)) {
+            throw 'The downloaded Chrome for Testing archives did not contain the expected Windows x64 executables.'
+          }
 
-      - name: Record browser and driver versions
+          "CHROMIUM_BIN=$chromePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CHROME_BIN=$chromePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CHROMEDRIVER_BIN=$driverPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Resolved Stable Chrome $($stable.version) for Windows x64 emulation on Windows 11 ARM64."
+
+      - name: Verify the installed Stable browser and driver
         shell: pwsh
         run: |
           & "$env:CHROME_BIN" --version
           if (-not $?) { throw 'Unable to start the installed Stable Chrome binary.' }
-          if ("${{ steps.chrome.outputs.chromedriver-path }}" -ne '') {
-            & "${{ steps.chrome.outputs.chromedriver-path }}" --version
-          }
+          & "$env:CHROMEDRIVER_BIN" --version
+          if (-not $?) { throw 'Unable to start the matching ChromeDriver binary.' }
 
       - name: Install the pinned Selenium test dependency
         run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund

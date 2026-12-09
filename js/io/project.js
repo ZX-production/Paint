@@ -42,7 +42,7 @@ async function waitForProjectSaveGestures(signal) {
   throwIfDocumentSaveCancelled(signal);
 }
 
-function createProjectSnapshotLayerSurface(source, changedRects, signal) {
+async function createProjectSnapshotLayerSurface(source, changedRects, signal) {
   if (!source || !Number.isSafeInteger(source.width) || !Number.isSafeInteger(source.height)) {
     throw new TypeError('Не удалось определить размеры слоя для снимка проекта.');
   }
@@ -52,7 +52,7 @@ function createProjectSnapshotLayerSurface(source, changedRects, signal) {
   try {
     if (sparseSource) {
       snapshot.baseColor = sparseSource.baseColor ? sparseSource.baseColor.slice() : null;
-      const sourceEntries = sparseSource.tiles.values();
+      const sourceEntries = await collectProjectTileEntries(sparseSource, signal);
       for (const tile of sourceEntries) {
         throwIfDocumentSaveCancelled(signal);
         snapshot.tiles.set(tile.key, tile);
@@ -60,7 +60,7 @@ function createProjectSnapshotLayerSurface(source, changedRects, signal) {
         if (!row) snapshot.tilesByRow.set(tile.ty, row = new Map());
         row.set(tile.tx, tile);
       }
-      // Tile order is rebuilt by the cancellable row-index collector when saving.
+      snapshot._tileEntriesCache = sourceEntries;
 
       const detachedKeys = new Set();
       for (const rect of changedRects) {
@@ -901,7 +901,7 @@ async function saveProject() {
         const operations = overlayOperations.get(index) || [];
         let surface = saved.canvas;
         if (operations.length || !layerSurfaceIs(surface)) {
-          const snapshotSurface = createProjectSnapshotLayerSurface(surface, operations.map(operation => operation.rect), saveSignal);
+          const snapshotSurface = await createProjectSnapshotLayerSurface(surface, operations.map(operation => operation.rect), saveSignal);
           temporaryLayerSnapshots.push(snapshotSurface);
           surface = snapshotSurface.surface;
           if (operations.length) {

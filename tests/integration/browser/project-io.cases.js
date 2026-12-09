@@ -5244,16 +5244,18 @@ module.exports = [
             surface.setSolidTile(tx, ty, [40 + tx, 90 + ty, 150, 255], false);
           }
         }
-        const snapshotResult = createProjectSnapshotLayerSurface(surface, [], new AbortController().signal);
+        const snapshotResult = await createProjectSnapshotLayerSurface(surface, [], new AbortController().signal);
         const snapshot = snapshotResult.surface;
-        const snapshotCacheInitiallyEmpty = snapshot._tileEntriesCache === null && surface._tileEntriesCache === null;
+        const snapshotCacheSeededFromSource = Array.isArray(snapshot._tileEntriesCache) &&
+          snapshot._tileEntriesCache === surface._tileEntriesCache;
         const entries = await collectProjectTileEntries(snapshot, new AbortController().signal);
-        const rowOrders = [...snapshot.tilesByRow].map(([ty, row]) => ({
+        const rowOrders = [...surface.tilesByRow].map(([ty, row]) => ({
           ty,
           values: row._orderedTiles?.map(tile => tile.tx) || null,
         }));
-        const cacheStored = snapshot._tileEntriesCache === entries;
+        const cacheStored = snapshot._tileEntriesCache === entries && surface._tileEntriesCache === entries;
         const cacheFrozen = Object.isFrozen(entries);
+        const sourceCacheRetained = surface._tileEntriesCache === entries;
         snapshotResult.dispose();
         const fallback = createLayerSurface(4 * LAYER_TILE_SIZE, 2 * LAYER_TILE_SIZE);
         fallback.setSolidTile(3, 1, [1, 2, 3, 255], false);
@@ -5265,8 +5267,8 @@ module.exports = [
           coordinates: entries.map(tile => [tile.ty, tile.tx]),
           cacheStored,
           cacheFrozen,
-          snapshotCacheInitiallyEmpty,
-          sourceCacheRemainedEmpty: surface._tileEntriesCache === null,
+          snapshotCacheSeededFromSource,
+          sourceCacheRetained,
           rowOrders,
           fallbackCoordinates: fallbackEntries.map(tile => [tile.ty, tile.tx]),
           fallbackCacheStored: fallback._tileEntriesCache === fallbackEntries,
@@ -5276,8 +5278,8 @@ module.exports = [
       assert.deepEqual(result.coordinates, expected);
       assert.equal(result.cacheStored, true);
       assert.equal(result.cacheFrozen, true);
-      assert.equal(result.snapshotCacheInitiallyEmpty, true);
-      assert.equal(result.sourceCacheRemainedEmpty, true);
+      assert.equal(result.snapshotCacheSeededFromSource, true);
+      assert.equal(result.sourceCacheRetained, true);
       assert.equal(result.rowOrders.length, 7);
       assert.ok(result.rowOrders.every(row =>
         row.values && row.values.length === 9 &&
